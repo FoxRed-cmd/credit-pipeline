@@ -1,0 +1,49 @@
+# Java / Maven
+target/
+*.class
+*.jar
+*.war
+!.mvn/wrapper/maven-wrapper.jar
+
+# Node / Vite
+node_modules/
+dist/
+dist-ssr/
+.vite/
+npm-debug.log*
+yarn-error.log*
+
+# IDE и редакторы
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# ОС
+.DS_Store
+Thumbs.db
+
+# Секреты и локальные настройки
+.env
+.env.*
+!.env.example
+application-local.yml
+
+# Логи и временные файлы
+*.log
+logs/
+tmp/
+docs/~$*
+*.tmp
+
+# Данные контейнеров, загрузки пользователей
+pgdata/
+postgres-data/
+data/
+uploads/
+
+# Локальная конфигурация AI-ассистента
+.agents/
+skills-lock.json
