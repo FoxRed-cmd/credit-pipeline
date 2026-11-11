@@ -22,6 +22,8 @@
     <module>shared-kernel</module>
     <module>contract</module>
     <module>app</module>
+    <module>modules/accounts</module>
+    <module>modules/clients</module>
     <module>modules/applications</module>
     <module>modules/documents</module>
   </modules>
@@ -50,7 +52,82 @@
       </dependency>
       <dependency>
         <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>accounts-api</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>accounts-domain</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>accounts-usecase</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>accounts-adapter-web</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>accounts-adapter-security</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>accounts-adapter-persistence</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>clients-api</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>clients-domain</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>clients-usecase</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>clients-adapter-web</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>clients-adapter-persistence</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
         <artifactId>applications-api</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>applications-domain</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>applications-usecase</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>applications-adapter-web</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>applications-adapter-persistence</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

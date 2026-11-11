@@ -18,5 +18,9 @@
 
   <modules>
     <module>applications-api</module>
+    <module>applications-domain</module>
+    <module>applications-usecase</module>
+    <module>applications-adapter-persistence</module>
+    <module>applications-adapter-web</module>
   </modules>
 </project>
