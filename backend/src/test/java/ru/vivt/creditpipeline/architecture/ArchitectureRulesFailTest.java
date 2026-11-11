@@ -27,4 +27,46 @@ class ArchitectureRulesFailTest {
                 .isInstanceOf(AssertionError.class)
                 .hasMessageContaining("fixtures.core.CoreFixture");
     }
+
+    @Test
+    void domainLayeringRuleFailsWhenDomainUsesApplication() {
+        assertThatThrownBy(() -> ArchitectureRules.DOMAIN_MUST_NOT_DEPEND_ON_OUTER_LAYERS.check(fixtures))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("fixtures.core.domain.model.DomainUsesApplicationFixture");
+    }
+
+    @Test
+    void domainFrameworkRuleFailsWhenDomainUsesSpring() {
+        assertThatThrownBy(() -> ArchitectureRules.DOMAIN_MUST_NOT_USE_FRAMEWORKS_OR_API_DTOS.check(fixtures))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("fixtures.core.domain.model.DomainUsesFrameworkFixture");
+    }
+
+    @Test
+    void applicationRuleFailsWhenApplicationUsesAdapter() {
+        assertThatThrownBy(() -> ArchitectureRules.APPLICATION_MUST_NOT_DEPEND_ON_ADAPTERS.check(fixtures))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("fixtures.core.application.service.ApplicationUsesAdapterFixture");
+    }
+
+    @Test
+    void applicationPersistenceRuleFailsWhenApplicationUsesSpringData() {
+        assertThatThrownBy(() -> ArchitectureRules.APPLICATION_MUST_NOT_USE_PERSISTENCE_TECHNOLOGY.check(fixtures))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("fixtures.core.application.service.ApplicationUsesSpringDataFixture");
+    }
+
+    @Test
+    void webAdapterRuleFailsWhenWebUsesPersistence() {
+        assertThatThrownBy(() -> ArchitectureRules.WEB_ADAPTER_MUST_NOT_USE_PERSISTENCE_ADAPTER.check(fixtures))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("fixtures.core.adapter.in.web.WebUsesPersistenceFixture");
+    }
+
+    @Test
+    void persistenceAdapterRuleFailsWhenPersistenceUsesWeb() {
+        assertThatThrownBy(() -> ArchitectureRules.PERSISTENCE_ADAPTER_MUST_NOT_USE_WEB_ADAPTER.check(fixtures))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("fixtures.core.adapter.out.persistence.adapter.PersistenceUsesWebFixture");
+    }
 }

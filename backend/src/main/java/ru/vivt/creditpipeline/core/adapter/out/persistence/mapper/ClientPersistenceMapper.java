@@ -5,10 +5,7 @@ import org.mapstruct.ReportingPolicy;
 import ru.vivt.creditpipeline.core.adapter.out.persistence.entity.ClientEntity;
 import ru.vivt.creditpipeline.core.domain.model.Client;
 
-@Mapper(
-        componentModel = "spring",
-        unmappedTargetPolicy = ReportingPolicy.ERROR,
-        uses = UserPersistenceMapper.class)
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR, uses = UserPersistenceMapper.class)
 public interface ClientPersistenceMapper {
 
     Client toDomain(ClientEntity entity);

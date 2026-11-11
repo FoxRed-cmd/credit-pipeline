@@ -12,24 +12,93 @@ import ru.vivt.creditpipeline.core.error.InvalidStatusTransitionException;
 public final class ApplicationTransitions {
 
     private static final List<Transition> TRANSITIONS = List.of(
-            new Transition(ApplicationStatus.DRAFT, ApplicationEvent.SUBMIT, ApplicationStatus.SUBMITTED, Initiator.CLIENT),
-            new Transition(ApplicationStatus.SUBMITTED, ApplicationEvent.AUTO_CHECK, ApplicationStatus.DOCUMENT_CHECK, Initiator.SYSTEM),
-            new Transition(ApplicationStatus.DOCUMENT_CHECK, ApplicationEvent.REQUEST_DOCUMENTS, ApplicationStatus.NEEDS_DOCUMENTS, Initiator.SYSTEM),
-            new Transition(ApplicationStatus.UNDER_REVIEW, ApplicationEvent.REQUEST_DOCUMENTS, ApplicationStatus.NEEDS_DOCUMENTS, Initiator.OFFICER),
-            new Transition(ApplicationStatus.NEEDS_DOCUMENTS, ApplicationEvent.RESUBMIT, ApplicationStatus.SUBMITTED, Initiator.SYSTEM),
-            new Transition(ApplicationStatus.DOCUMENT_CHECK, ApplicationEvent.START_SCORING, ApplicationStatus.SCORING, Initiator.SYSTEM),
-            new Transition(ApplicationStatus.SCORING, ApplicationEvent.APPROVE_AUTOMATICALLY, ApplicationStatus.APPROVED, Initiator.SYSTEM),
-            new Transition(ApplicationStatus.SCORING, ApplicationEvent.REJECT_AUTOMATICALLY, ApplicationStatus.REJECTED, Initiator.SYSTEM),
-            new Transition(ApplicationStatus.SCORING, ApplicationEvent.REFER_TO_OFFICER, ApplicationStatus.UNDER_REVIEW, Initiator.SYSTEM),
-            new Transition(ApplicationStatus.UNDER_REVIEW, ApplicationEvent.RERUN_SCORING, ApplicationStatus.SCORING, Initiator.OFFICER),
-            new Transition(ApplicationStatus.UNDER_REVIEW, ApplicationEvent.APPROVE, ApplicationStatus.APPROVED, Initiator.OFFICER),
-            new Transition(ApplicationStatus.UNDER_REVIEW, ApplicationEvent.REJECT, ApplicationStatus.REJECTED, Initiator.OFFICER),
-            new Transition(ApplicationStatus.APPROVED, ApplicationEvent.SIGN, ApplicationStatus.CONTRACT_SIGNED, Initiator.CLIENT),
-            new Transition(ApplicationStatus.APPROVED, ApplicationEvent.DECLINE, ApplicationStatus.CANCELLED, Initiator.CLIENT),
-            new Transition(ApplicationStatus.APPROVED, ApplicationEvent.EXPIRE_OFFER, ApplicationStatus.EXPIRED, Initiator.SYSTEM),
-            new Transition(ApplicationStatus.CONTRACT_SIGNED, ApplicationEvent.ISSUE, ApplicationStatus.ISSUED, Initiator.SYSTEM),
-            new Transition(ApplicationStatus.CONTRACT_SIGNED, ApplicationEvent.ISSUE_MANUALLY, ApplicationStatus.ISSUED, Initiator.OFFICER),
-            new Transition(ApplicationStatus.CONTRACT_SIGNED, ApplicationEvent.ISSUE_MANUALLY, ApplicationStatus.ISSUED, Initiator.ADMIN));
+            new Transition(
+                    ApplicationStatus.DRAFT, ApplicationEvent.SUBMIT, ApplicationStatus.SUBMITTED, Initiator.CLIENT),
+            new Transition(
+                    ApplicationStatus.SUBMITTED,
+                    ApplicationEvent.AUTO_CHECK,
+                    ApplicationStatus.DOCUMENT_CHECK,
+                    Initiator.SYSTEM),
+            new Transition(
+                    ApplicationStatus.DOCUMENT_CHECK,
+                    ApplicationEvent.REQUEST_DOCUMENTS,
+                    ApplicationStatus.NEEDS_DOCUMENTS,
+                    Initiator.SYSTEM),
+            new Transition(
+                    ApplicationStatus.UNDER_REVIEW,
+                    ApplicationEvent.REQUEST_DOCUMENTS,
+                    ApplicationStatus.NEEDS_DOCUMENTS,
+                    Initiator.OFFICER),
+            new Transition(
+                    ApplicationStatus.NEEDS_DOCUMENTS,
+                    ApplicationEvent.RESUBMIT,
+                    ApplicationStatus.SUBMITTED,
+                    Initiator.SYSTEM),
+            new Transition(
+                    ApplicationStatus.DOCUMENT_CHECK,
+                    ApplicationEvent.START_SCORING,
+                    ApplicationStatus.SCORING,
+                    Initiator.SYSTEM),
+            new Transition(
+                    ApplicationStatus.SCORING,
+                    ApplicationEvent.APPROVE_AUTOMATICALLY,
+                    ApplicationStatus.APPROVED,
+                    Initiator.SYSTEM),
+            new Transition(
+                    ApplicationStatus.SCORING,
+                    ApplicationEvent.REJECT_AUTOMATICALLY,
+                    ApplicationStatus.REJECTED,
+                    Initiator.SYSTEM),
+            new Transition(
+                    ApplicationStatus.SCORING,
+                    ApplicationEvent.REFER_TO_OFFICER,
+                    ApplicationStatus.UNDER_REVIEW,
+                    Initiator.SYSTEM),
+            new Transition(
+                    ApplicationStatus.UNDER_REVIEW,
+                    ApplicationEvent.RERUN_SCORING,
+                    ApplicationStatus.SCORING,
+                    Initiator.OFFICER),
+            new Transition(
+                    ApplicationStatus.UNDER_REVIEW,
+                    ApplicationEvent.APPROVE,
+                    ApplicationStatus.APPROVED,
+                    Initiator.OFFICER),
+            new Transition(
+                    ApplicationStatus.UNDER_REVIEW,
+                    ApplicationEvent.REJECT,
+                    ApplicationStatus.REJECTED,
+                    Initiator.OFFICER),
+            new Transition(
+                    ApplicationStatus.APPROVED,
+                    ApplicationEvent.SIGN,
+                    ApplicationStatus.CONTRACT_SIGNED,
+                    Initiator.CLIENT),
+            new Transition(
+                    ApplicationStatus.APPROVED,
+                    ApplicationEvent.DECLINE,
+                    ApplicationStatus.CANCELLED,
+                    Initiator.CLIENT),
+            new Transition(
+                    ApplicationStatus.APPROVED,
+                    ApplicationEvent.EXPIRE_OFFER,
+                    ApplicationStatus.EXPIRED,
+                    Initiator.SYSTEM),
+            new Transition(
+                    ApplicationStatus.CONTRACT_SIGNED,
+                    ApplicationEvent.ISSUE,
+                    ApplicationStatus.ISSUED,
+                    Initiator.SYSTEM),
+            new Transition(
+                    ApplicationStatus.CONTRACT_SIGNED,
+                    ApplicationEvent.ISSUE_MANUALLY,
+                    ApplicationStatus.ISSUED,
+                    Initiator.OFFICER),
+            new Transition(
+                    ApplicationStatus.CONTRACT_SIGNED,
+                    ApplicationEvent.ISSUE_MANUALLY,
+                    ApplicationStatus.ISSUED,
+                    Initiator.ADMIN));
 
     public static ApplicationStatus byUser(ApplicationStatus from, ApplicationEvent event, Role role) {
         return find(from, event, transition -> transition.initiator().allows(role))

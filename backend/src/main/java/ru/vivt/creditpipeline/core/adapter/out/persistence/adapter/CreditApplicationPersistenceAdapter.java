@@ -81,7 +81,8 @@ public class CreditApplicationPersistenceAdapter implements CreditApplicationRep
         }
 
         Sort.Direction direction = criteria.ascending() ? Sort.Direction.ASC : Sort.Direction.DESC;
-        PageRequest pageable = PageRequest.of(criteria.page(), criteria.size(), Sort.by(direction, criteria.sortProperty()));
+        PageRequest pageable =
+                PageRequest.of(criteria.page(), criteria.size(), Sort.by(direction, criteria.sortProperty()));
         Page<CreditApplicationEntity> result = repository.findAll(spec, pageable);
         List<CreditApplication> content =
                 result.getContent().stream().map(mapper::toDomain).toList();

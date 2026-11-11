@@ -20,7 +20,8 @@ public record CreditApplication(
         OffsetDateTime approvalExpiresAt) {
 
     /** Условия меняются только в черновике; проверка статуса — в прикладном слое. */
-    public CreditApplication withTerms(BigDecimal newAmount, Integer newTermMonths, String newPurpose, OffsetDateTime now) {
+    public CreditApplication withTerms(
+            BigDecimal newAmount, Integer newTermMonths, String newPurpose, OffsetDateTime now) {
         return new CreditApplication(
                 id,
                 number,

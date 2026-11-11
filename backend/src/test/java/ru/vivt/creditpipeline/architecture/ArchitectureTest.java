@@ -13,4 +13,27 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule domainMustNotUseWeb = ArchitectureRules.DOMAIN_MUST_NOT_USE_WEB;
+
+    @ArchTest
+    static final ArchRule domainMustNotDependOnOuterLayers = ArchitectureRules.DOMAIN_MUST_NOT_DEPEND_ON_OUTER_LAYERS;
+
+    @ArchTest
+    static final ArchRule domainMustNotUseFrameworksOrApiDtos =
+            ArchitectureRules.DOMAIN_MUST_NOT_USE_FRAMEWORKS_OR_API_DTOS;
+
+    @ArchTest
+    static final ArchRule applicationMustNotDependOnAdapters =
+            ArchitectureRules.APPLICATION_MUST_NOT_DEPEND_ON_ADAPTERS;
+
+    @ArchTest
+    static final ArchRule applicationMustNotUsePersistenceTechnology =
+            ArchitectureRules.APPLICATION_MUST_NOT_USE_PERSISTENCE_TECHNOLOGY;
+
+    @ArchTest
+    static final ArchRule webAdapterMustNotUsePersistenceAdapter =
+            ArchitectureRules.WEB_ADAPTER_MUST_NOT_USE_PERSISTENCE_ADAPTER;
+
+    @ArchTest
+    static final ArchRule persistenceAdapterMustNotUseWebAdapter =
+            ArchitectureRules.PERSISTENCE_ADAPTER_MUST_NOT_USE_WEB_ADAPTER;
 }

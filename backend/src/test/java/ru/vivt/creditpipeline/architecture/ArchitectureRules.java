@@ -5,7 +5,8 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import com.tngtech.archunit.lang.ArchRule;
 
 /**
- * Два правила, которые не проверяет Spring Modulith.
+ * Правила, которые не проверяет Spring Modulith: направление зависимостей между слоями
+ * {@code core} и технические ограничения домена.
  */
 public final class ArchitectureRules {
 
@@ -27,6 +28,54 @@ public final class ArchitectureRules {
             .dependOnClassesThat()
             .resideInAPackage("..web..")
             .because("домен не знает о web-слое");
+
+    public static final ArchRule DOMAIN_MUST_NOT_DEPEND_ON_OUTER_LAYERS = noClasses()
+            .that()
+            .resideInAPackage("..core.domain..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("..core.application..", "..core.adapter..")
+            .because("зависимости направлены внутрь: domain не знает о приложении и адаптерах");
+
+    public static final ArchRule DOMAIN_MUST_NOT_USE_FRAMEWORKS_OR_API_DTOS = noClasses()
+            .that()
+            .resideInAPackage("..core.domain..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("org.springframework..", "jakarta.persistence..", "ru.vivt.creditpipeline.api.model..")
+            .because("домен должен тестироваться и читаться без Spring, JPA и сгенерированного контракта");
+
+    public static final ArchRule APPLICATION_MUST_NOT_DEPEND_ON_ADAPTERS = noClasses()
+            .that()
+            .resideInAPackage("..core.application..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("..core.adapter..")
+            .because("приложение общается с внешним миром только через порты");
+
+    public static final ArchRule APPLICATION_MUST_NOT_USE_PERSISTENCE_TECHNOLOGY = noClasses()
+            .that()
+            .resideInAPackage("..core.application..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("org.springframework.data..", "jakarta.persistence..")
+            .because("Specification, Pageable и Sort — детали persistence-адаптера, а не сценария");
+
+    public static final ArchRule WEB_ADAPTER_MUST_NOT_USE_PERSISTENCE_ADAPTER = noClasses()
+            .that()
+            .resideInAPackage("..core.adapter.in.web..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("..core.adapter.out.persistence..")
+            .because("web-адаптер вызывает входные порты, а не persistence-адаптер");
+
+    public static final ArchRule PERSISTENCE_ADAPTER_MUST_NOT_USE_WEB_ADAPTER = noClasses()
+            .that()
+            .resideInAPackage("..core.adapter.out.persistence..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("..core.adapter.in.web..")
+            .because("адаптеры не знают друг о друге");
 
     private ArchitectureRules() {}
 }
