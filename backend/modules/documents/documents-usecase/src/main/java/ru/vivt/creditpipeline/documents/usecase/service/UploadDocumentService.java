@@ -50,7 +50,7 @@ public class UploadDocumentService implements UploadDocument {
 
         storage.put(storageKey, command.content(), file.mimeType());
         Document saved = documents.save(new Document(
-                0L,
+                null,
                 applicationId,
                 command.docType(),
                 file.fileName(),
