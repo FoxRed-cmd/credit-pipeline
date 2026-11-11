@@ -3,7 +3,6 @@ package ru.vivt.creditpipeline.applications.usecase.service;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Map;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.vivt.creditpipeline.accounts.api.model.CurrentUser;
@@ -22,6 +21,7 @@ import ru.vivt.creditpipeline.clients.api.error.ProfileRequiredException;
 import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
 import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
 import ru.vivt.creditpipeline.sharedkernel.FieldValidationException;
+import ru.vivt.creditpipeline.sharedkernel.ForbiddenOperationException;
 import ru.vivt.creditpipeline.sharedkernel.Money;
 
 @Service
@@ -57,7 +57,7 @@ public class CreateApplicationService implements CreateApplicationUseCase {
     public CreditApplication create(CreateApplicationCommand command) {
         CurrentUser account = currentUserQuery.requireCurrentUser();
         if (account.role() != Role.CLIENT) {
-            throw new AccessDeniedException("Создавать заявки может только клиент");
+            throw new ForbiddenOperationException("Создавать заявки может только клиент");
         }
 
         Map<String, String> errors = validator.validate(command);
