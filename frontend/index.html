@@ -5,9 +5,56 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light" />
     <title>Кредитный конвейер</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+      }
+      .boot-splash {
+        display: grid;
+        min-height: 100vh;
+        place-items: center;
+        background: #f6f4ef;
+        color: #5c6670;
+        font:
+          1rem/1.5 system-ui,
+          sans-serif;
+      }
+      .boot-splash__card {
+        text-align: center;
+      }
+      .boot-splash__mark {
+        display: block;
+        width: 42px;
+        height: 42px;
+        margin: 0 auto 1rem;
+        border-radius: 12px;
+        background: #0f6b5c;
+        animation: boot-pulse 1.4s ease-in-out infinite;
+      }
+      @keyframes boot-pulse {
+        0%,
+        100% {
+          opacity: 1;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 0.55;
+          transform: scale(0.92);
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot-splash">
+        <div class="boot-splash__card">
+          <span class="boot-splash__mark" aria-hidden="true"></span>
+          <span>Загружаем кредитный конвейер…</span>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

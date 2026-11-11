@@ -1,0 +1,74 @@
+package ru.vivt.creditpipeline.config.web;
+
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import ru.vivt.creditpipeline.api.model.FieldError;
+import ru.vivt.creditpipeline.core.FieldValidationException;
+import ru.vivt.creditpipeline.core.ProfileRequiredException;
+
+/** Переводит доменные ошибки в ProblemDetail с машинным {@code type}. */
+@RestControllerAdvice
+class ApiExceptionHandler {
+
+    @ExceptionHandler(FieldValidationException.class)
+    ResponseEntity<ProblemDetail> validationFailed(FieldValidationException exception) {
+        ProblemDetail problem = validationProblem("Запрос не прошёл проверку полей");
+        problem.setProperty(
+                "errors",
+                exception.getFieldErrors().entrySet().stream()
+                        .map(entry -> new FieldError(entry.getKey(), entry.getValue()))
+                        .toList());
+        return response(problem);
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ResponseEntity<ProblemDetail> beanValidationFailed(MethodArgumentNotValidException exception) {
+        List<FieldError> errors = exception.getBindingResult().getFieldErrors().stream()
+                .map(error -> new FieldError(
+                        error.getField(),
+                        error.getDefaultMessage() == null ? "Некорректное значение" : error.getDefaultMessage()))
+                .toList();
+        ProblemDetail problem = validationProblem("Запрос не прошёл проверку полей");
+        problem.setProperty("errors", errors);
+        return response(problem);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ProblemDetail> unreadableBody(HttpMessageNotReadableException exception) {
+        return response(validationProblem("Тело запроса не удалось разобрать как JSON"));
+    }
+
+    @ExceptionHandler(ProfileRequiredException.class)
+    ResponseEntity<ProblemDetail> profileRequired(ProfileRequiredException exception) {
+        ProblemDetail problem = ApiProblems.problem(
+                HttpStatus.CONFLICT,
+                "/errors/profile-required",
+                "Требуется профиль клиента",
+                "Заполните профиль клиента, чтобы создавать заявки");
+        problem.setProperty("profileUrl", "/profile");
+        return response(problem);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    ResponseEntity<ProblemDetail> accessDenied(AccessDeniedException exception) {
+        return response(ApiProblems.forbidden());
+    }
+
+    private static ProblemDetail validationProblem(String detail) {
+        return ApiProblems.problem(HttpStatus.BAD_REQUEST, "/errors/validation-failed", "Ошибка валидации", detail);
+    }
+
+    private static ResponseEntity<ProblemDetail> response(ProblemDetail problem) {
+        return ResponseEntity.status(problem.getStatus())
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
+    }
+}

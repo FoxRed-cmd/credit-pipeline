@@ -1,10 +1,28 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import App from "./App";
+import "bootstrap/dist/css/bootstrap.min.css";
 import "./styles.css";
+import App from "./App";
+import { StartupError } from "./components/StartupError";
+import { initKeycloak } from "./auth/keycloak";
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+const root = createRoot(document.getElementById("root")!);
+
+async function bootstrap() {
+  try {
+    await initKeycloak();
+    root.render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+  } catch (error) {
+    root.render(
+      <StrictMode>
+        <StartupError message={error instanceof Error ? error.message : "Неизвестная ошибка"} />
+      </StrictMode>,
+    );
+  }
+}
+
+void bootstrap();

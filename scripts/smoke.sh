@@ -19,13 +19,14 @@ curl -fsS "$REALM" >/dev/null
 echo "ok"
 
 check "Токен client1 (password grant)"
-TOKEN_JSON=$(
+token_for() {
   curl -fsS -d grant_type=password \
     -d client_id=credit-pipeline-cli \
-    -d username=client1 \
+    -d username="$1" \
     -d password=demo1234 \
     "$REALM/protocol/openid-connect/token"
-)
+}
+TOKEN_JSON=$(token_for client1)
 TOKEN=$(python_check 'import json,sys; print(json.load(sys.stdin)["access_token"])' <<<"$TOKEN_JSON")
 python_check '
 import base64, json, sys
@@ -40,7 +41,29 @@ echo "ok"
 
 check "GET /api/v1/me с токеном"
 ME=$(curl -fsS -H "Authorization: Bearer $TOKEN" "$API/api/v1/me")
-python_check 'import json,sys; d=json.load(sys.stdin); assert d["email"]=="client1@example.com"; assert d["role"]=="CLIENT"' <<<"$ME"
+python_check 'import json,sys; d=json.load(sys.stdin); assert d["email"]=="client1@example.com"; assert d["role"]=="CLIENT"; assert d["id"] > 0' <<<"$ME"
+echo "ok"
+
+check "PUT /api/v1/me/profile (client1)"
+PROFILE=$(curl -fsS -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"lastName":"Блинов","firstName":"Кирилл","middleName":"Дмитриевич","birthDate":"1998-04-12","phone":"+79001234567","passportSeries":"1234","passportNumber":"123456"}' \
+  "$API/api/v1/me/profile")
+python_check 'import json,sys; d=json.load(sys.stdin); assert d["lastName"]=="Блинов"; assert d["phone"]=="+79001234567"' <<<"$PROFILE"
+echo "ok"
+
+check "GET /api/v1/me возвращает профиль"
+ME=$(curl -fsS -H "Authorization: Bearer $TOKEN" "$API/api/v1/me")
+python_check 'import json,sys; d=json.load(sys.stdin); assert d["clientProfile"]["lastName"]=="Блинов"' <<<"$ME"
+echo "ok"
+
+check "PUT /api/v1/me/profile офицером — 403"
+OFFICER_TOKEN_JSON=$(token_for officer1)
+OFFICER_TOKEN=$(python_check 'import json,sys; print(json.load(sys.stdin)["access_token"])' <<<"$OFFICER_TOKEN_JSON")
+STATUS=$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H "Authorization: Bearer $OFFICER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"lastName":"Тест","firstName":"Тест","birthDate":"1998-04-12","phone":"+79001234567","passportSeries":"0000","passportNumber":"000000"}' \
+  "$API/api/v1/me/profile")
+[ "$STATUS" = "403" ]
 echo "ok"
 
 check "GET /api/v1/me без токена — 401"

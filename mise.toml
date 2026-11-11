@@ -24,8 +24,8 @@ npm --prefix frontend run build
 """
 
 [tasks.test]
-description = "Тесты backend: JUnit, ArchUnit, Spring Modulith"
-run = "./backend/mvnw -B -f backend/pom.xml test"
+description = "Тесты backend на Testcontainers: JUnit, ArchUnit, Spring Modulith"
+run = "./scripts/test-backend.sh -B test"
 
 [tasks.check]
 description = "Все проверки: линтеры, контракт, backend (scripts/check.sh)"

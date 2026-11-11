@@ -15,10 +15,11 @@ Mailpit, backend на Spring Boot и frontend на React.
 Полная очистка данных — `./run.sh down -v`. При первом запуске скрипт создаёт `.env`
 из [`.env.example`](.env.example) — см. [«Конфигурация и секреты»](#конфигурация-и-секреты).
 
-Требования: Docker с плагином Compose **или** rootless Podman с `podman-compose`. Для
-локальной разработки и проверок нужны JDK 25, Node.js 24 и `curl`. Версии JDK и Node.js
-зафиксированы в [`mise.toml`](mise.toml), но mise — необязательный инструмент: с системными
-JDK и Node всё работает так же.
+Требования: Docker с плагином Compose **или** rootless Podman с `podman-compose` — стенду
+и тестам backend нужен контейнер PostgreSQL (Testcontainers). Для локальной разработки и
+проверок нужны JDK 25, Node.js 24 и `curl`. Версии JDK и Node.js зафиксированы в
+[`mise.toml`](mise.toml), но mise — необязательный инструмент: с системными JDK и Node всё
+работает так же.
 
 ## Порты и адреса
 
@@ -159,23 +160,38 @@ mise tasks            # что вообще можно запустить
 
 ```bash
 cd backend
-./mvnw verify                 # тесты, ArchUnit, Spring Modulith, Spotless
+./mvnw verify                 # тесты на Testcontainers, ArchUnit, Spring Modulith, Spotless
 ./mvnw spotless:apply         # автоформатирование Java
-./mvnw spring-boot:run        # локальный запуск; нужен Keycloak на localhost:8081
+./mvnw spring-boot:run        # локальный запуск; нужны PostgreSQL и Keycloak
 ```
 
-Локально без compose переопределите адреса:
+`verify` поднимает PostgreSQL 16 в контейнере (Testcontainers) и прогоняет Flyway на той же
+схеме, что и стенд. В CI используется Docker; при rootless Podman сначала поднимите сокет, а
+скрипт `scripts/test-backend.sh` подставит адрес сам:
 
 ```bash
+systemctl --user start podman.socket
+./scripts/test-backend.sh -B verify
+```
+
+Локальный запуск без compose требует PostgreSQL на `localhost:5432` и Keycloak на
+`localhost:8081`. Проще поднять инфраструктуру через `./run.sh up` и остановить лишние
+сервисы, либо переопределить адреса:
+
+```bash
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/credit_pipeline \
+SPRING_DATASOURCE_USERNAME=credit_pipeline \
+SPRING_DATASOURCE_PASSWORD=credit_pipeline \
 APP_SECURITY_ISSUER=http://localhost:8081/realms/credit-pipeline \
 APP_SECURITY_JWK_SET_URI=http://localhost:8081/realms/credit-pipeline/protocol/openid-connect/certs \
 ./mvnw spring-boot:run
 ```
 
-`GET /api/v1/me` без токена возвращает `401`, с токеном — `email` и роль из
-`realm_access.roles`. Тест `ApiSurfaceTest` поднимает собственный JWKS и проверяет, что токен
-с issuer `http://localhost:8081/...` валидируется, а чужой issuer и просроченный токен
-отклоняются.
+Flyway применяет `V1__schema.sql` (15 таблиц спеки 02) при старте. `GET /api/v1/me` без токена
+возвращает `401`; с токеном — `id`, `email`, роль и профиль, а строку `users` создаёт при
+первом обращении. `PUT /api/v1/me/profile` доступен только роли `CLIENT`, проверяет паспорт
+и телефон и возвращает сохранённый профиль. Тесты `ApiSurfaceTest`, `MeApiTest` и
+`ApplicationApiTest` проверяют это на реальном PostgreSQL с JWT, подписанным тестовым ключом.
 
 ### Frontend
 
@@ -190,6 +206,13 @@ npm run lint
 Vite проксирует `/api` и `/ws` на backend, поэтому CORS для локальной разработки не нужен.
 В compose адрес прокси передаётся через `VITE_API_PROXY`/`VITE_WS_PROXY`.
 
+SPA стартует только после `keycloak.init()`: до этого первого запроса без токена не будет.
+Неаутентифицированный пользователь видит экран входа; после возврата с Keycloak роль
+определяет стартовый маршрут (`/my/applications`, `/officer/applications`, `/admin/users`).
+Клиент заполняет профиль на `/profile`, а без профиля экран заявок показывает ссылку
+«Заполнить профиль» — тот же путь возвращает backend в ошибке `409 /errors/profile-required`.
+Access-токен обновляется тихо через `keycloak.updateToken(30)` перед каждым запросом.
+
 ## Проверки качества
 
 ```bash
@@ -201,6 +224,7 @@ Vite проксирует `/api` и `/ws` на backend, поэтому CORS дл
 - **Spotless** (Palantir Java Format) — форматирование Java, проверка на фазе `verify`;
 - **Maven Enforcer** — Java 25 и Maven 3.9+;
 - **Spring Modulith** — границы модулей и отсутствие циклов;
+- **Testcontainers** — тесты идут на PostgreSQL 16, а не на H2, чтобы схема и SQL совпадали со стендом;
 - **ArchUnit** — web не обращается к репозиториям, домен не зависит от web; есть тесты,
   доказывающие, что правила действительно падают на нарушениях;
 - **ESLint + Prettier** — TypeScript/React, JSON, YAML и Markdown;

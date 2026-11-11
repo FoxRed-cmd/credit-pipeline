@@ -1,69 +1,98 @@
-const services = [
-  {
-    title: "Swagger UI",
-    description: "Контракт API из TypeSpec: 28 методов, 7 групп.",
-    href: "http://localhost:8080/swagger-ui.html",
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { ALL_ROLES } from "./auth/keycloak";
+import { RequireRole } from "./components/RequireRole";
+import { AdminLayout, ClientLayout, OfficerLayout, RoleLayout } from "./layouts/AppShell";
+import { ForbiddenPage, NotFoundPage } from "./pages/AccessPages";
+import { CallbackPage } from "./pages/CallbackPage";
+import { HomeRedirect } from "./pages/HomeRedirect";
+import { LoginPage } from "./pages/LoginPage";
+import { MyApplicationsPage } from "./pages/MyApplicationsPage";
+import { NewApplicationPage } from "./pages/NewApplicationPage";
+import {
+  AdminAuditPage,
+  AdminDeliveriesPage,
+  AdminUsersPage,
+  DashboardPage,
+  NotificationsPage,
+  OfficerApplicationsPage,
+} from "./pages/PlaceholderPages";
+import { ProfilePage } from "./pages/ProfilePage";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
   },
-  {
-    title: "Keycloak",
-    description: "Realm credit-pipeline, роли CLIENT / OFFICER / ADMIN.",
-    href: "http://localhost:8081/admin/",
-  },
-  {
-    title: "MinIO",
-    description: "Бакет documents для файлов заявок.",
-    href: "http://localhost:9001/",
-  },
-  {
-    title: "Mailpit",
-    description: "Письма outbox: договор готов, документы запрошены.",
-    href: "http://localhost:8025/",
-  },
-];
+});
 
 export default function App() {
   return (
-    <main className="page">
-      <header className="hero">
-        <p className="eyebrow">ВИВТ · курсовая работа</p>
-        <h1>Кредитный конвейер</h1>
-        <p className="lead">
-          Стенд поднят: PostgreSQL, Keycloak, MinIO, Mailpit, backend на Spring Boot и фронтенд на
-          React. Контракт API собран из TypeSpec, Java-интерфейсы и TypeScript-клиент сгенерированы
-          из <code>openapi.yaml</code>.
-        </p>
-      </header>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<HomeRedirect />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/auth/callback" element={<CallbackPage />} />
 
-      <section className="status" aria-label="Состояние стенда">
-        <span className="dot" aria-hidden="true" />
-        <div>
-          <strong>Инфраструктура готова</strong>
-          <p>
-            Вход, профиль клиента и экраны появятся в следующих задачах. Пока откройте Swagger UI,
-            чтобы увидеть контракт.
-          </p>
-        </div>
-      </section>
+          <Route
+            element={
+              <RequireRole roles={["CLIENT"]}>
+                <ClientLayout />
+              </RequireRole>
+            }
+          >
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/my/applications" element={<MyApplicationsPage />} />
+            <Route path="/my/applications/new" element={<NewApplicationPage />} />
+          </Route>
 
-      <section className="services" aria-label="Сервисы стенда">
-        {services.map((service) => (
-          <a className="card" key={service.title} href={service.href}>
-            <h2>{service.title}</h2>
-            <p>{service.description}</p>
-            <span className="arrow" aria-hidden="true">
-              →
-            </span>
-          </a>
-        ))}
-      </section>
+          <Route
+            element={
+              <RequireRole roles={["OFFICER"]}>
+                <OfficerLayout />
+              </RequireRole>
+            }
+          >
+            <Route path="/officer/applications" element={<OfficerApplicationsPage />} />
+          </Route>
 
-      <footer>
-        <p>
-          Backend: <code>:8080</code> · Frontend: <code>:5173</code> · Keycloak: <code>:8081</code>{" "}
-          · PostgreSQL: <code>:5432</code> · MinIO: <code>:9000/9001</code> · Mailpit:{" "}
-          <code>:8025</code>
-        </p>
-      </footer>
-    </main>
+          <Route
+            element={
+              <RequireRole roles={["ADMIN"]}>
+                <AdminLayout />
+              </RequireRole>
+            }
+          >
+            <Route path="/admin/users" element={<AdminUsersPage />} />
+            <Route path="/admin/audit" element={<AdminAuditPage />} />
+            <Route path="/admin/deliveries" element={<AdminDeliveriesPage />} />
+          </Route>
+
+          <Route
+            element={
+              <RequireRole roles={ALL_ROLES}>
+                <RoleLayout />
+              </RequireRole>
+            }
+          >
+            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route
+              path="/dashboard"
+              element={
+                <RequireRole roles={["OFFICER", "ADMIN"]}>
+                  <DashboardPage />
+                </RequireRole>
+              }
+            />
+          </Route>
+
+          <Route path="/403" element={<ForbiddenPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </BrowserRouter>
+    </QueryClientProvider>
   );
 }
