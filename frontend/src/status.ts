@@ -1,0 +1,51 @@
+import type { ApplicationStatus } from "./api/generated";
+
+export const STATUS_LABELS: Record<ApplicationStatus, string> = {
+  DRAFT: "Черновик",
+  SUBMITTED: "Отправлена",
+  DOCUMENT_CHECK: "Проверка документов",
+  NEEDS_DOCUMENTS: "Нужны документы",
+  SCORING: "Скоринг",
+  UNDER_REVIEW: "На рассмотрении",
+  APPROVED: "Одобрена",
+  REJECTED: "Отказ банка",
+  CANCELLED: "Отказ клиента",
+  EXPIRED: "Срок истёк",
+  CONTRACT_SIGNED: "Договор подписан",
+  ISSUED: "Кредит выдан",
+};
+
+export const STATUS_VARIANTS: Record<ApplicationStatus, string> = {
+  DRAFT: "secondary",
+  SUBMITTED: "info",
+  DOCUMENT_CHECK: "info",
+  NEEDS_DOCUMENTS: "warning",
+  SCORING: "info",
+  UNDER_REVIEW: "warning",
+  APPROVED: "success",
+  REJECTED: "danger",
+  CANCELLED: "dark",
+  EXPIRED: "dark",
+  CONTRACT_SIGNED: "success",
+  ISSUED: "success",
+};
+
+export const EVENT_LABELS: Record<string, string> = {
+  created: "Заявка создана",
+  submit: "Заявка отправлена",
+  autoCheck: "Автоматическая проверка документов",
+  requestDocuments: "Запрошены документы",
+  resubmit: "Заявка отправлена повторно",
+  startScoring: "Запущен скоринг",
+  approveAutomatically: "Автоматическое одобрение",
+  rejectAutomatically: "Автоматический отказ",
+  referToOfficer: "Передана специалисту",
+  rerunScoring: "Скоринг пересчитан",
+  approve: "Одобрено специалистом",
+  reject: "Отказ специалиста",
+  sign: "Договор подписан",
+  decline: "Клиент отказался",
+  expireOffer: "Срок одобрения истёк",
+  issue: "Кредит выдан",
+  issueManually: "Кредит выдан специалистом",
+};

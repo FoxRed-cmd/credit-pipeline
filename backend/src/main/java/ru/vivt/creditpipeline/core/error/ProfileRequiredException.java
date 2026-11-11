@@ -1,4 +1,4 @@
-package ru.vivt.creditpipeline.core;
+package ru.vivt.creditpipeline.core.error;
 
 /** У клиента нет профиля, поэтому создавать или отправлять заявку нельзя. */
 public class ProfileRequiredException extends RuntimeException {

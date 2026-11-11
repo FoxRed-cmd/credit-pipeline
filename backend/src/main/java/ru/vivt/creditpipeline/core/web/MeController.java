@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.RestController;
 import ru.vivt.creditpipeline.api.MeApi;
 import ru.vivt.creditpipeline.api.model.ClientProfileDto;
 import ru.vivt.creditpipeline.api.model.MeDto;
-import ru.vivt.creditpipeline.core.MeService;
+import ru.vivt.creditpipeline.core.api.MeService;
 
 @RestController
 public class MeController implements MeApi {

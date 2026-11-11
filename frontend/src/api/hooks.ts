@@ -1,10 +1,26 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchMe } from "./client";
+import { fetchApplication, fetchMe, listApplications } from "./client";
 
 export function useMe() {
   return useQuery({
     queryKey: ["me"],
     queryFn: fetchMe,
     staleTime: 60_000,
+  });
+}
+
+export function useApplications() {
+  return useQuery({
+    queryKey: ["applications"],
+    // В курсовом демо заявок единицы; берём максимум страницы, чтобы старые не терялись.
+    queryFn: () => listApplications({ size: 100 }),
+  });
+}
+
+export function useApplication(id: number) {
+  return useQuery({
+    queryKey: ["application", id],
+    queryFn: () => fetchApplication(id),
+    enabled: Number.isFinite(id),
   });
 }

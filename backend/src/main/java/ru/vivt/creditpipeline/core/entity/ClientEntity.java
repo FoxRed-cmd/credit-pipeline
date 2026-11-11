@@ -126,4 +126,13 @@ public class ClientEntity {
     public void setDocumentsVerifiedAt(OffsetDateTime documentsVerifiedAt) {
         this.documentsVerifiedAt = documentsVerifiedAt;
     }
+
+    /** ФИО одной строкой для реестра и карточки заявки. */
+    public String fullName() {
+        StringBuilder name = new StringBuilder(lastName).append(' ').append(firstName);
+        if (middleName != null && !middleName.isBlank()) {
+            name.append(' ').append(middleName);
+        }
+        return name.toString();
+    }
 }

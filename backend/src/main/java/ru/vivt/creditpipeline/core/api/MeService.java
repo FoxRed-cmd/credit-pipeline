@@ -1,4 +1,4 @@
-package ru.vivt.creditpipeline.core;
+package ru.vivt.creditpipeline.core.api;
 
 import ru.vivt.creditpipeline.api.model.ClientProfileDto;
 import ru.vivt.creditpipeline.api.model.MeDto;

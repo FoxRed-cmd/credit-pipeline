@@ -11,8 +11,11 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import ru.vivt.creditpipeline.api.model.FieldError;
-import ru.vivt.creditpipeline.core.FieldValidationException;
-import ru.vivt.creditpipeline.core.ProfileRequiredException;
+import ru.vivt.creditpipeline.core.error.ApplicationNotFoundException;
+import ru.vivt.creditpipeline.core.error.BorrowerProfileRequiredException;
+import ru.vivt.creditpipeline.core.error.FieldValidationException;
+import ru.vivt.creditpipeline.core.error.InvalidStatusTransitionException;
+import ru.vivt.creditpipeline.core.error.ProfileRequiredException;
 
 /** Переводит доменные ошибки в ProblemDetail с машинным {@code type}. */
 @RestControllerAdvice
@@ -55,6 +58,30 @@ class ApiExceptionHandler {
                 "Заполните профиль клиента, чтобы создавать заявки");
         problem.setProperty("profileUrl", "/profile");
         return response(problem);
+    }
+
+    @ExceptionHandler(BorrowerProfileRequiredException.class)
+    ResponseEntity<ProblemDetail> borrowerProfileRequired(BorrowerProfileRequiredException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.CONFLICT,
+                "/errors/borrower-profile-required",
+                "Требуется анкета заёмщика",
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(InvalidStatusTransitionException.class)
+    ResponseEntity<ProblemDetail> invalidStatusTransition(InvalidStatusTransitionException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.CONFLICT,
+                "/errors/invalid-status-transition",
+                "Недопустимый переход статуса",
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(ApplicationNotFoundException.class)
+    ResponseEntity<ProblemDetail> notFound(ApplicationNotFoundException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.NOT_FOUND, "/errors/not-found", "Заявка не найдена", exception.getMessage()));
     }
 
     @ExceptionHandler(AccessDeniedException.class)

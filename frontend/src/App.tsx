@@ -4,6 +4,7 @@ import { ALL_ROLES } from "./auth/keycloak";
 import { RequireRole } from "./components/RequireRole";
 import { AdminLayout, ClientLayout, OfficerLayout, RoleLayout } from "./layouts/AppShell";
 import { ForbiddenPage, NotFoundPage } from "./pages/AccessPages";
+import { ApplicationCardPage } from "./pages/ApplicationCardPage";
 import { CallbackPage } from "./pages/CallbackPage";
 import { HomeRedirect } from "./pages/HomeRedirect";
 import { LoginPage } from "./pages/LoginPage";
@@ -47,6 +48,7 @@ export default function App() {
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/my/applications" element={<MyApplicationsPage />} />
             <Route path="/my/applications/new" element={<NewApplicationPage />} />
+            <Route path="/my/applications/:id" element={<ApplicationCardPage />} />
           </Route>
 
           <Route

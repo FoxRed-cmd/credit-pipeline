@@ -357,6 +357,117 @@ code {
   border-radius: var(--radius);
 }
 
+/* --- Заявки: список, карточка, хронология --- */
+
+.status-badge {
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.applications-table {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.applications-table thead th {
+  border-bottom-color: var(--line);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.applications-table tbody td {
+  border-bottom-color: rgba(30, 35, 40, 0.07);
+}
+
+.summary-list {
+  display: grid;
+  grid-template-columns: minmax(9rem, 14rem) 1fr;
+  gap: 0.5rem 1rem;
+  margin: 1rem 0 0;
+}
+
+.summary-list dt {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.summary-list dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.timeline {
+  position: relative;
+  margin: 1rem 0 0;
+  padding: 0 0 0 1.4rem;
+  list-style: none;
+}
+
+.timeline::before {
+  position: absolute;
+  top: 0.35rem;
+  bottom: 0.35rem;
+  left: 0.32rem;
+  width: 1px;
+  background: var(--line);
+  content: "";
+}
+
+.timeline__item {
+  position: relative;
+  padding-bottom: 1rem;
+}
+
+.timeline__item:last-child {
+  padding-bottom: 0;
+}
+
+.timeline__dot {
+  position: absolute;
+  top: 0.35rem;
+  left: -1.38rem;
+  width: 0.65rem;
+  height: 0.65rem;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.calculation-card__payment {
+  margin: 0;
+  font-size: 1.9rem;
+  line-height: 1.2;
+}
+
+.calculation-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.4rem 1rem;
+  margin: 1rem 0;
+}
+
+.calculation-list dt {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.calculation-list dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.form-hint {
+  align-self: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 @media (max-width: 767px) {
   .app-user {
     align-items: flex-start;

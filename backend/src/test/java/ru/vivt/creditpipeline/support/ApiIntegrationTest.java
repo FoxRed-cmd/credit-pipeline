@@ -105,6 +105,13 @@ public abstract class ApiIntegrationTest {
         return send(request, bearerToken);
     }
 
+    protected HttpResponse<String> patch(String path, String bearerToken, String json) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url(path)))
+                .header("Content-Type", "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString(json));
+        return send(request, bearerToken);
+    }
+
     private HttpResponse<String> send(HttpRequest.Builder request, String bearerToken) throws Exception {
         if (bearerToken != null) {
             request.header("Authorization", "Bearer " + bearerToken);

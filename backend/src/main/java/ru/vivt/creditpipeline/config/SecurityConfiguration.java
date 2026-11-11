@@ -20,7 +20,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 import ru.vivt.creditpipeline.config.web.ApiSecurityHandlers;
-import ru.vivt.creditpipeline.core.Roles;
+import ru.vivt.creditpipeline.core.api.Roles;
 
 @Configuration
 @EnableWebSecurity

@@ -1,4 +1,4 @@
-package ru.vivt.creditpipeline.core;
+package ru.vivt.creditpipeline.core.error;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;

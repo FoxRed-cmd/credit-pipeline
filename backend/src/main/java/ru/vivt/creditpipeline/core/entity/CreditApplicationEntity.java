@@ -44,11 +44,23 @@ public class CreditApplicationEntity {
     @Column(nullable = false, length = 24)
     private ApplicationStatus status;
 
+    @Column(name = "current_score")
+    private Integer currentScore;
+
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
+
+    @Column(name = "submitted_at")
+    private OffsetDateTime submittedAt;
+
+    @Column(name = "decided_at")
+    private OffsetDateTime decidedAt;
+
+    @Column(name = "approval_expires_at")
+    private OffsetDateTime approvalExpiresAt;
 
     protected CreditApplicationEntity() {}
 
@@ -98,11 +110,47 @@ public class CreditApplicationEntity {
         return status;
     }
 
+    public Integer getCurrentScore() {
+        return currentScore;
+    }
+
     public OffsetDateTime getCreatedAt() {
         return createdAt;
     }
 
     public OffsetDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public OffsetDateTime getSubmittedAt() {
+        return submittedAt;
+    }
+
+    public OffsetDateTime getDecidedAt() {
+        return decidedAt;
+    }
+
+    public OffsetDateTime getApprovalExpiresAt() {
+        return approvalExpiresAt;
+    }
+
+    /** Условия меняются только в черновике; сервис проверяет статус до вызова. */
+    public void updateTerms(BigDecimal amount, Integer termMonths, String purpose, OffsetDateTime now) {
+        this.amount = amount;
+        this.termMonths = termMonths;
+        this.purpose = purpose;
+        this.updatedAt = now;
+    }
+
+    /** Новый статус выставляет только сервисный слой после проверки таблицы переходов. */
+    public void changeStatus(ApplicationStatus target, OffsetDateTime now) {
+        this.status = target;
+        this.updatedAt = now;
+        if (target == ApplicationStatus.SUBMITTED) {
+            this.submittedAt = now;
+        }
+        if (target == ApplicationStatus.APPROVED || target == ApplicationStatus.REJECTED) {
+            this.decidedAt = now;
+        }
     }
 }
