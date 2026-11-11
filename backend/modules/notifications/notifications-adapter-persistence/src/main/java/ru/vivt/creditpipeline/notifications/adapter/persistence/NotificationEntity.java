@@ -1,4 +1,4 @@
-package ru.vivt.creditpipeline.notification.internal.entity;
+package ru.vivt.creditpipeline.notifications.adapter.persistence;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -9,9 +9,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
-import ru.vivt.creditpipeline.api.model.NotificationType;
+import ru.vivt.creditpipeline.notifications.domain.model.NotificationType;
 
-/** Уведомление в личном списке пользователя. Ссылки на заявку и пользователя — только id. */
+/**
+ * Уведомление в схеме {@code notifications}. Связи с {@code accounts.users} и
+ * {@code applications.credit_applications} хранятся идентификаторами: это чужие схемы,
+ * и модуль не тянет их JPA-ассоциациями. Тип — доменный enum, без сгенерированного
+ * контракта.
+ */
 @Entity
 @Table(schema = "notifications", name = "notifications")
 public class NotificationEntity {
@@ -45,17 +50,21 @@ public class NotificationEntity {
     protected NotificationEntity() {}
 
     public NotificationEntity(
+            Long id,
             Long userId,
             Long applicationId,
             NotificationType type,
             String subject,
             String body,
+            OffsetDateTime readAt,
             OffsetDateTime createdAt) {
+        this.id = id;
         this.userId = userId;
         this.applicationId = applicationId;
         this.type = type;
         this.subject = subject;
         this.body = body;
+        this.readAt = readAt;
         this.createdAt = createdAt;
     }
 

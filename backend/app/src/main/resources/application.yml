@@ -24,6 +24,7 @@ spring:
       - classpath:db/migration/clients
       - classpath:db/migration/applications
       - classpath:db/migration/documents
+      - classpath:db/migration/notifications
   servlet:
     multipart:
       max-file-size: 10MB

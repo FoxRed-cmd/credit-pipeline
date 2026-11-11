@@ -1,7 +1,6 @@
--- ВРЕМЕННО (ticket 04). Таблицы уведомлений ещё живут в приложении: модуль notifications
--- появится в ticket 05. Тогда эта миграция переедет в
--- notifications-adapter-persistence/src/main/resources/db/migration/notifications/V5000__notifications_schema.sql.
--- TODO(ticket-05): удалить этот файл вместе с переносом notification.* в модуль.
+-- Схема уведомлений: уведомления пользователей и журнал их доставок.
+-- Модуль notifications владеет этой схемой; ссылки на users/credit_applications —
+-- BIGINT без cross-schema FK (ADR 0017). Внутри схемы FK сохраняется.
 CREATE SCHEMA IF NOT EXISTS notifications;
 
 CREATE TABLE notifications.notifications (

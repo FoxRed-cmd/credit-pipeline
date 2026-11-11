@@ -66,4 +66,12 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule documentsDomainMustBeFrameworkFree =
             ArchitectureRules.DOCUMENTS_DOMAIN_MUST_BE_FRAMEWORK_FREE;
+
+    @ArchTest
+    static final ArchRule notificationsDomainMustBeFrameworkFree =
+            ArchitectureRules.NOTIFICATIONS_DOMAIN_MUST_BE_FRAMEWORK_FREE;
+
+    @ArchTest
+    static final ArchRule notificationsEventAdapterMustNotUseApplicationsInternals =
+            ArchitectureRules.NOTIFICATIONS_EVENT_ADAPTER_MUST_NOT_USE_APPLICATIONS_INTERNALS;
 }

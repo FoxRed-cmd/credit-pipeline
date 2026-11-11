@@ -26,6 +26,7 @@
     <module>modules/clients</module>
     <module>modules/applications</module>
     <module>modules/documents</module>
+    <module>modules/notifications</module>
   </modules>
 
   <properties>
@@ -163,6 +164,26 @@
       <dependency>
         <groupId>ru.vivt.creditpipeline</groupId>
         <artifactId>documents-adapter-event</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>notifications-domain</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>notifications-usecase</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>notifications-adapter-persistence</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>notifications-adapter-event</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

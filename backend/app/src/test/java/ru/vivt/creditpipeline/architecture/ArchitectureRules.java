@@ -121,6 +121,22 @@ public final class ArchitectureRules {
     public static final ArchRule APPLICATIONS_DOMAIN_MUST_BE_FRAMEWORK_FREE =
             domainMustBeFrameworkFree(APPLICATIONS_DOMAIN_PACKAGE);
 
+    /** Домен уведомлений: только JDK и shared-kernel. */
+    public static final String NOTIFICATIONS_DOMAIN_PACKAGE = "ru.vivt.creditpipeline.notifications.domain..";
+
+    public static final ArchRule NOTIFICATIONS_DOMAIN_MUST_BE_FRAMEWORK_FREE =
+            domainMustBeFrameworkFree(NOTIFICATIONS_DOMAIN_PACKAGE);
+
+    /**
+     * Слушатель уведомлений видит только опубликованный {@code applications-api}: события,
+     * read-модели и ошибки. Внутренние кольца заявок для него закрыты.
+     */
+    public static final String NOTIFICATIONS_EVENT_ADAPTER_PACKAGE =
+            "ru.vivt.creditpipeline.notifications.adapter.event..";
+
+    public static final ArchRule NOTIFICATIONS_EVENT_ADAPTER_MUST_NOT_USE_APPLICATIONS_INTERNALS =
+            notificationsEventAdapterMustNotUseApplicationsInternals(NOTIFICATIONS_EVENT_ADAPTER_PACKAGE);
+
     /**
      * Контракт модуля — листовой: только JDK. Spring, JPA, сгенерированные DTO, shared-kernel
      * и собственные внешние слои запрещены; настоящую границу держит Maven, правило её
@@ -172,6 +188,23 @@ public final class ArchitectureRules {
     /** Домен документов не знает о Spring, JPA, сгенерированном контракте и внешних слоях. */
     public static ArchRule documentsDomainMustBeFrameworkFree(String domainPackage) {
         return domainMustBeFrameworkFree(domainPackage);
+    }
+
+    /**
+     * Event-адаптер уведомлений зависит от {@code applications-api}, но не от его домена,
+     * сценариев и адаптеров: межмодульный контракт — единственная разрешённая точка входа.
+     */
+    public static ArchRule notificationsEventAdapterMustNotUseApplicationsInternals(String eventAdapterPackage) {
+        return noClasses()
+                .that()
+                .resideInAPackage(eventAdapterPackage)
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(
+                        "ru.vivt.creditpipeline.applications.domain..",
+                        "ru.vivt.creditpipeline.applications.usecase..",
+                        "ru.vivt.creditpipeline.applications.adapter..")
+                .because("слушатель уведомлений знает только опубликованный applications-api");
     }
 
     private ArchitectureRules() {}
