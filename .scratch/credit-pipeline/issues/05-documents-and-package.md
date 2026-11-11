@@ -4,7 +4,7 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] `POST /applications/{id}/documents` (multipart: `file`, `docType`) → 201 с метаданными и presigned-ссылкой на 5 минут; доступен только в `DRAFT`/`SUBMITTED`/`DOCUMENT_CHECK`/`NEEDS_DOCUMENTS`/`UNDER_REVIEW`, в `APPROVED` и терминальных — 409
 - [x] Проверка MIME (PDF/JPEG/PNG) и размера 10 МБ до записи в хранилище: 413 и 415 с машинными `type`

@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] `compose.yaml` поднимает 6 сервисов; `run.sh` ждёт healthcheck'и и возвращает управление только при готовности
 - [x] Realm-import создаёт роли `CLIENT`/`OFFICER`/`ADMIN`, клиентов приложения и 6 демо-пользователей с фиксированными UUID, пароль `demo1234`

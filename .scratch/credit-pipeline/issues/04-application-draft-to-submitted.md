@@ -4,7 +4,7 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] `POST /applications` создаёт `DRAFT` с номером `КЗ-{год}-{6 цифр}` из последовательности года; `PATCH` доступен только владельцу и только в `DRAFT`
 - [ ] `PUT /applications/{id}/profile` создаёт или обновляет `borrower_profiles` в `DRAFT`; валидация дохода, занятости и даты начала (NULL при `UNEMPLOYED`); ответ — `BorrowerProfileDto`
@@ -16,3 +16,9 @@
 - [ ] Unit-тесты: каждый разрешённый переход проходит, каждый запрещённый — отклоняется; submit без анкеты отклоняется
 - [ ] Клиент видит список «мои заявки» и карточку с хронологией и `allowedOperations`
 - [ ] `DRAFT` не попадает в реестр специалиста
+
+## Комментарии
+
+- 2026-11-12: сценарий реализован в Maven-модуле `applications` (после разреза `core`),
+  покрыт `ApplicationLifecycleApiTest` и `SubmitApplicationServiceTest`; REST-контракт
+  и стейт-машина не менялись. Тикет закрыт при сведении трекера.
