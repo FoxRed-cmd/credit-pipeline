@@ -127,7 +127,7 @@ backend/
 | `<m>-adapter-web` | `<m>-usecase`, `<m>-api`, `contract` | `spring-web`, MapStruct |
 | `<m>-adapter-persistence` | `<m>-usecase`, `<m>-domain` | Spring Data JPA, PostgreSQL, MapStruct |
 | `<m>-adapter-event` | `<m>-usecase`, `<m>-domain`, `applications-api` | `spring-context` |
-| `<m>-adapter-storage` | `<m>-usecase` | MinIO |
+| `<m>-adapter-storage` | `<m>-usecase`, `<m>-api` | MinIO |
 | `<m>-adapter-security` | `<m>-usecase`, `<m>-api` | Spring Security OAuth2 |
 | `app` | все адаптеры, `contract`, `shared-kernel` | Spring Boot |
 | `contract` | Spring Web, validation, Swagger annotations | OpenAPI generator |
@@ -167,6 +167,7 @@ ru.vivt.creditpipeline.<module>.usecase.command
 ru.vivt.creditpipeline.<module>.usecase.query
 ru.vivt.creditpipeline.<module>.usecase.result
 ru.vivt.creditpipeline.<module>.usecase.service
+ru.vivt.creditpipeline.<module>.usecase.validation
 ru.vivt.creditpipeline.<module>.adapter.web
 ru.vivt.creditpipeline.<module>.adapter.web.mapper
 ru.vivt.creditpipeline.<module>.adapter.persistence

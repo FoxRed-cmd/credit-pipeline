@@ -22,6 +22,10 @@
     </dependency>
     <dependency>
       <groupId>ru.vivt.creditpipeline</groupId>
+      <artifactId>documents-domain</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>ru.vivt.creditpipeline</groupId>
       <artifactId>applications-api</artifactId>
     </dependency>
 
