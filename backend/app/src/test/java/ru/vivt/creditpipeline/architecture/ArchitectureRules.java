@@ -90,6 +90,17 @@ public final class ArchitectureRules {
 
     public static final ArchRule APPLICATIONS_API_MUST_BE_LEAF = apiMustBeLeaf(APPLICATIONS_API_PACKAGE);
 
+    /** Контракт документов: ошибки и лимиты файла. */
+    public static final String DOCUMENTS_API_PACKAGE = "ru.vivt.creditpipeline.documents.api..";
+
+    public static final ArchRule DOCUMENTS_API_MUST_BE_LEAF = documentsApiMustBeLeaf(DOCUMENTS_API_PACKAGE);
+
+    /** Домен документов: только JDK и shared-kernel. */
+    public static final String DOCUMENTS_DOMAIN_PACKAGE = "ru.vivt.creditpipeline.documents.domain..";
+
+    public static final ArchRule DOCUMENTS_DOMAIN_MUST_BE_FRAMEWORK_FREE =
+            documentsDomainMustBeFrameworkFree(DOCUMENTS_DOMAIN_PACKAGE);
+
     /**
      * Контракт модуля — листовой: только JDK. Spring, JPA, сгенерированные DTO и чужие
      * модули запрещены; настоящую границу держит Maven, правило её документирует.
@@ -109,6 +120,50 @@ public final class ArchitectureRules {
                         "ru.vivt.creditpipeline.notification..",
                         "ru.vivt.creditpipeline.config..")
                 .because("api — листовой контракт: только JDK, без Spring, JPA, сгенерированных DTO и чужих модулей");
+    }
+
+    /** {@code documents-api} — листовой модуль: только JDK, без Spring, JPA и соседних слоёв. */
+    public static ArchRule documentsApiMustBeLeaf(String apiPackage) {
+        return noClasses()
+                .that()
+                .resideInAPackage(apiPackage)
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(
+                        "org.springframework..",
+                        "jakarta..",
+                        "ru.vivt.creditpipeline.api.model..",
+                        "ru.vivt.creditpipeline.sharedkernel..",
+                        "ru.vivt.creditpipeline.core..",
+                        "ru.vivt.creditpipeline.applications..",
+                        "ru.vivt.creditpipeline.notification..",
+                        "ru.vivt.creditpipeline.config..",
+                        "ru.vivt.creditpipeline.documents.domain..",
+                        "ru.vivt.creditpipeline.documents.usecase..",
+                        "ru.vivt.creditpipeline.documents.adapter..")
+                .because("documents-api — листовой контракт: только JDK");
+    }
+
+    /**
+     * Домен документов не знает о Spring, JPA, сгенерированном контракте и внешних слоях
+     * собственного модуля. {@code shared-kernel} — единственная разрешённая зависимость.
+     */
+    public static ArchRule documentsDomainMustBeFrameworkFree(String domainPackage) {
+        return noClasses()
+                .that()
+                .resideInAPackage(domainPackage)
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(
+                        "org.springframework..",
+                        "jakarta..",
+                        "ru.vivt.creditpipeline.api.model..",
+                        "ru.vivt.creditpipeline.documents.api..",
+                        "ru.vivt.creditpipeline.documents.usecase..",
+                        "ru.vivt.creditpipeline.documents.adapter..",
+                        "ru.vivt.creditpipeline.applications..",
+                        "ru.vivt.creditpipeline.config..")
+                .because("домен документов зависит только от JDK и shared-kernel");
     }
 
     private ArchitectureRules() {}
