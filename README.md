@@ -89,18 +89,21 @@ curl -s -d grant_type=password \
 
 ```
 api/          TypeSpec-источник контракта и сгенерированный openapi.yaml
-backend/      Spring Boot 4.1, Spring Modulith, Spring Security OAuth2 Resource Server
+backend/      Maven-агрегатор: app, contract, shared-kernel (Spring Boot 4.1)
 frontend/     React 19 + TypeScript + Vite, TypeScript-клиент из openapi.yaml
 infra/        Keycloak realm-export и другие файлы инфраструктуры
 scripts/      проверки качества
 docs/         спецификации, ADR, материалы ПЗ
 ```
 
-Backend разложен на модули `core`, `documents`, `scoring`, `decision`, `notification`,
-`audit`; зависимости идут только «спутник → `core`» (ADR
-[0006](docs/adr/0006-modular-monolith.md), [0009](docs/adr/0009-spring-modulith-and-split-rules.md)).
-Границы проверяют `ApplicationModules.verify()` и два правила ArchUnit. Web-слой лежит
-в `*.web`, инфраструктурная конфигурация — в пакете `config`.
+Backend — Maven-агрегатор `backend/pom.xml`: `app` (Spring Boot, security, обработчик
+ошибок, Flyway, статический OpenAPI), `contract` (сгенерированные из `openapi.yaml`
+интерфейсы `ru.vivt.creditpipeline.api`) и `shared-kernel` (`Money`,
+`FieldValidationException`). Бизнес-код разложен на пакеты `core`, `documents`, `scoring`,
+`decision`, `notification`, `audit`; зависимости идут только «спутник → `core`» (ADR
+[0006](docs/adr/0006-modular-monolith.md), [0017](docs/adr/0017-maven-modules-and-schema-per-module.md)).
+Границы держат Maven-зависимости и правила ArchUnit. Web-слой лежит в `*.web`,
+инфраструктурная конфигурация — в пакете `config`.
 
 ## Контракт API
 
@@ -132,7 +135,7 @@ mise tasks            # что вообще можно запустить
 | Команда                 | Что делает                                             |
 | ----------------------- | ------------------------------------------------------ |
 | `mise run build`        | собрать backend (jar) и frontend (dist)                |
-| `mise run test`         | тесты backend: JUnit, ArchUnit, Spring Modulith        |
+| `mise run test`         | тесты backend: JUnit, ArchUnit                         |
 | `mise run check`        | все проверки: линтеры, контракт, Spotless, тесты       |
 | `mise run lint`         | ESLint, Prettier, TypeSpec                             |
 | `mise run format`       | автоформатирование Prettier и Spotless                 |
@@ -159,10 +162,10 @@ mise tasks            # что вообще можно запустить
 ### Backend
 
 ```bash
-cd backend
-./mvnw verify                 # тесты на Testcontainers, ArchUnit, Spring Modulith, Spotless
-./mvnw spotless:apply         # автоформатирование Java
-./mvnw spring-boot:run        # локальный запуск; нужны PostgreSQL и Keycloak
+./backend/mvnw -B -f backend/pom.xml verify      # тесты на Testcontainers, ArchUnit, Spotless
+./backend/mvnw -B -f backend/pom.xml spotless:apply   # автоформатирование Java
+./backend/mvnw -B -q -f backend/pom.xml -DskipTests install
+./backend/mvnw -B -f backend/pom.xml -pl app spring-boot:run   # нужны PostgreSQL и Keycloak
 ```
 
 `verify` поднимает PostgreSQL 16 в контейнере (Testcontainers) и прогоняет Flyway на той же
@@ -184,7 +187,7 @@ SPRING_DATASOURCE_USERNAME=credit_pipeline \
 SPRING_DATASOURCE_PASSWORD=credit_pipeline \
 APP_SECURITY_ISSUER=http://localhost:8081/realms/credit-pipeline \
 APP_SECURITY_JWK_SET_URI=http://localhost:8081/realms/credit-pipeline/protocol/openid-connect/certs \
-./mvnw spring-boot:run
+./backend/mvnw -B -f backend/pom.xml -pl app spring-boot:run
 ```
 
 Flyway применяет `V1__schema.sql` (15 таблиц спеки 02) при старте. `GET /api/v1/me` без токена
@@ -223,7 +226,7 @@ Access-токен обновляется тихо через `keycloak.updateTok
 
 - **Spotless** (Palantir Java Format) — форматирование Java, проверка на фазе `verify`;
 - **Maven Enforcer** — Java 25 и Maven 3.9+;
-- **Spring Modulith** — границы модулей и отсутствие циклов;
+- **Maven-модули** — `app`, `contract`, `shared-kernel`: граница слоя видна на компиляции;
 - **Testcontainers** — тесты идут на PostgreSQL 16, а не на H2, чтобы схема и SQL совпадали со стендом;
 - **ArchUnit** — web не обращается к репозиториям, домен не зависит от web; есть тесты,
   доказывающие, что правила действительно падают на нарушениях;

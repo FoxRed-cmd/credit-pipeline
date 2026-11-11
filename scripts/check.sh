@@ -10,7 +10,7 @@ npm run lint
 echo "==> Контракт TypeSpec"
 npm --prefix api run spec:check
 
-echo "==> Java: Spotless, тесты, ArchUnit и Spring Modulith (Testcontainers)"
+echo "==> Java: Spotless, тесты и ArchUnit (Testcontainers)"
 ./scripts/test-backend.sh -B verify
 
 echo "Все проверки пройдены."
