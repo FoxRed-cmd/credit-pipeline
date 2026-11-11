@@ -1,0 +1,39 @@
+@startuml
+' Рисунок 5.1 — подача и автоматическое прохождение заявки.
+!include style.puml
+autonumber
+
+participant "ApplicationsApi" as Api
+participant "CreditApplicationService" as App
+participant "AutoDecisionPolicy" as Policy
+participant "ScoringService" as Scoring
+
+[-> Api : submit(id)
+activate Api
+Api -> App : submit(id)
+activate App
+App -> App : registerApplication(...)
+App -> Scoring : calculateScore(profile)
+activate Scoring
+Scoring --> App : score: int
+deactivate Scoring
+App -> Scoring : calculateDebtLoad(income, obligations, amount, termMonths)
+activate Scoring
+Scoring --> App : pdn: BigDecimal
+deactivate Scoring
+App -> Policy : decide(application, scoring, clientDocumentsVerifiedAt)
+activate Policy
+Policy --> App : outcome: ApplicationEvent
+deactivate Policy
+App -> App : applyTransition(AUTO_APPROVED)
+App --> Api : dto: ApplicationDto
+deactivate App
+[<-- Api : 201 Created, dto
+deactivate Api
+
+note over App
+  notifyClient(...) вызывает слушатель события
+  после applyTransition(...) — вне четырёх объектов.
+end note
+
+@enduml

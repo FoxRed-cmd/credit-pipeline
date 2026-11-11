@@ -1,0 +1,99 @@
+' Общий стиль всех диаграмм курсовой работы.
+' Подключается первой строкой каждого файла: !include style.puml
+' Палитра: тёмно-синий #1F4E79, синий #2E75B6, светло-голубой #DEEBF7.
+
+skinparam dpi 300
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam backgroundColor #FFFFFF
+skinparam padding 4
+skinparam ArrowColor #1F4E79
+
+skinparam actor {
+  BackgroundColor #DEEBF7
+  BorderColor #1F4E79
+  FontColor #17365D
+}
+
+skinparam usecase {
+  BackgroundColor #E8F1FB
+  BorderColor #2E75B6
+  FontColor #17365D
+  ArrowColor #1F4E79
+}
+
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #2E75B6
+  FontColor #17365D
+  ArrowColor #1F4E79
+  AttributeFontColor #333333
+  StereotypeFontColor #7F7F7F
+}
+
+skinparam package {
+  BackgroundColor #F7FAFD
+  BorderColor #9DC3E6
+  FontColor #1F4E79
+}
+
+skinparam state {
+  BackgroundColor #E8F1FB
+  BorderColor #2E75B6
+  FontColor #17365D
+  ArrowColor #1F4E79
+  StartColor #1F4E79
+  EndColor #1F4E79
+}
+
+skinparam sequenceMessageAlign left
+
+skinparam sequence {
+  ArrowColor #1F4E79
+  LifeLineBorderColor #9DC3E6
+  LifeLineBackgroundColor #F2F7FC
+  ParticipantBorderColor #1F4E79
+  ParticipantBackgroundColor #DEEBF7
+  ParticipantFontColor #17365D
+  ActorBorderColor #1F4E79
+  ActorBackgroundColor #DEEBF7
+  GroupBorderColor #9DC3E6
+  GroupBackgroundColor #F7FAFD
+  DividerBackgroundColor #E8F1FB
+  DividerFontColor #17365D
+  NoteBackgroundColor #FFF2CC
+  NoteBorderColor #BF9000
+}
+
+skinparam activity {
+  BackgroundColor #E8F1FB
+  BorderColor #2E75B6
+  FontColor #17365D
+  DiamondBackgroundColor #FFF2CC
+  DiamondBorderColor #BF9000
+  DiamondFontColor #17365D
+  BarColor #1F4E79
+  ArrowColor #1F4E79
+}
+
+skinparam swimlane {
+  BorderColor #9DC3E6
+  TitleBackgroundColor #1F4E79
+  TitleFontColor #FFFFFF
+  TitleFontSize 14
+}
+
+skinparam note {
+  BackgroundColor #FFF2CC
+  BorderColor #BF9000
+  FontColor #333333
+}
+
+skinparam legend {
+  BackgroundColor #FFFFFF
+  BorderColor #DDDDDD
+  FontColor #555555
+  FontSize 11
+}

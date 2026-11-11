@@ -213,5 +213,6 @@ Vite проксирует `/api` и `/ws` на backend, поэтому CORS дл
 
 - [`GLOSSARY.md`](GLOSSARY.md) — словарь предметной области;
 - [`docs/spec/`](docs/spec/) — домен, данные, API, UI, диаграммы, структура ПЗ;
+- [`diagrams/`](diagrams/) — исходники PlantUML и PNG диаграмм для ПЗ;
 - [`docs/adr/`](docs/adr/) — принятые архитектурные решения;
 - [`.scratch/credit-pipeline/`](.scratch/credit-pipeline/) — спека и задачи реализации.

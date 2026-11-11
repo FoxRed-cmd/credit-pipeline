@@ -1,0 +1,55 @@
+@startuml
+' Рисунок 5.4 — решение, договор и подписание.
+!include style.puml
+autonumber
+
+participant "ApplicationsApi" as Api
+participant "CreditDecisionService" as Decision
+participant "ContractService" as Contract
+participant "IdentityVerificationService" as Identity
+
+[-> Api : makeDecision(applicationId, decision, officer)
+activate Api
+Api -> Decision : makeDecision(applicationId, decision, officer)
+activate Decision
+Decision -> Decision : saveDecision(...)
+Decision -> Contract : generateContract(decision)
+activate Contract
+Contract --> Decision : contract: CreditContract
+deactivate Contract
+Decision --> Api : contract: CreditContract
+deactivate Decision
+
+Api -> Identity : verifyIdentity(application, actor)
+activate Identity
+Identity --> Api : challenge: IdentityVerification
+deactivate Identity
+Api -> Identity : confirmCode(challenge, code)
+activate Identity
+Identity --> Api : confirmed: boolean
+deactivate Identity
+
+Api -> Contract : sign(contract, actor)
+activate Contract
+Contract --> Api : signedContract: CreditContract
+deactivate Contract
+Api -> Contract : issue(contract)
+activate Contract
+Contract --> Api : issuedContract: CreditContract
+deactivate Contract
+[<-- Api : 200 OK, issuedContract
+deactivate Api
+
+note right of Identity
+  Внутри вызывается мок-шлюз SmsGateway;
+  на диаграмме не показан, чтобы
+  осталось четыре объекта.
+end note
+
+note right of Contract
+  Письмо о готовом договоре отправляет
+  слушатель события через outbox —
+  вне рамок этой диаграммы.
+end note
+
+@enduml

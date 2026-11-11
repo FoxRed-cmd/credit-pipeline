@@ -1,0 +1,40 @@
+@startuml
+' Рисунок 5.2 — проверка документов и запрос дополнительных.
+!include style.puml
+autonumber
+
+participant "ApplicationsApi" as Api
+participant "DocumentService" as Doc
+participant "DocumentStorage\n(порт MinIO)" as Store
+participant "NotificationService" as Notify
+
+[-> Api : upload(file, type)
+activate Api
+Api -> Doc : upload(file, type)
+activate Doc
+Doc -> Doc : validateMimeAndSize(file, type)
+Doc -> Store : store(key)
+activate Store
+Store --> Doc : document: ApplicationDocument
+deactivate Store
+Doc --> Api : document: ApplicationDocument
+deactivate Doc
+
+Api -> Doc : completePackage(applicationId)
+activate Doc
+Doc -> Doc : validatePackage(application)
+Doc --> Api : packageStatus: INCOMPLETE
+deactivate Doc
+
+Api -> Doc : requestDocuments(application, missingTypes)
+activate Doc
+Doc -> Notify : notifyClient(client, template, payload)
+activate Notify
+Notify --> Doc : notificationId: UUID
+deactivate Notify
+Doc --> Api : status: NEEDS_DOCUMENTS
+deactivate Doc
+[<-- Api : 202 Accepted
+deactivate Api
+
+@enduml

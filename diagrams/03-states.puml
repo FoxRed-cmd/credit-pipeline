@@ -1,0 +1,54 @@
+@startuml
+' Рисунок 3.2 — диаграмма состояний кредитной заявки.
+!include style.puml
+hide empty description
+
+state "APPROVED" as APPROVED #FFF2CC
+state "CONTRACT_SIGNED" as CONTRACT_SIGNED #E2F0D9
+state "REJECTED" as REJECTED #FBE5D6
+state "CANCELLED" as CANCELLED #FBE5D6
+state "EXPIRED" as EXPIRED #FBE5D6
+state "ISSUED" as ISSUED #C6E0B4
+
+[*] --> DRAFT
+
+DRAFT --> SUBMITTED : submit / создать запись истории
+SUBMITTED --> DOCUMENT_CHECK : autoCheck / проверить пакет
+DOCUMENT_CHECK --> NEEDS_DOCUMENTS : requestDocuments [пакет неполный] / уведомить
+NEEDS_DOCUMENTS --> SUBMITTED : resubmit [пакет полный] / уведомить
+DOCUMENT_CHECK --> SCORING : startScoring / запросить БКИ, рассчитать
+
+SCORING --> APPROVED : approveAutomatically\n[известный клиент, пороги] / договор
+SCORING --> REJECTED : rejectAutomatically\n[балл < 350 или ПДН > 65] / уведомить
+SCORING --> UNDER_REVIEW : referToOfficer [иначе] / поставить в очередь
+
+UNDER_REVIEW --> SCORING : rerunScoring / пересчитать
+UNDER_REVIEW --> APPROVED : approve / договор
+UNDER_REVIEW --> REJECTED : reject / уведомить
+UNDER_REVIEW --> NEEDS_DOCUMENTS : requestDocuments / уведомить
+
+APPROVED --> CONTRACT_SIGNED : sign [срок не истёк] / зафиксировать подпись
+APPROVED --> CANCELLED : decline [срок не истёк] / уведомить клиента и специалиста
+APPROVED --> EXPIRED : expireOffer [прошло 14 дней] / уведомить клиента
+
+CONTRACT_SIGNED --> ISSUED : issue / выдать, уведомить
+CONTRACT_SIGNED --> ISSUED : issueManually [аварийный путь] / выдать
+
+REJECTED --> [*]
+CANCELLED --> [*]
+EXPIRED --> [*]
+ISSUED --> [*]
+
+note right of APPROVED
+  Одобрение действует 14 дней.
+  По истечении — EXPIRED,
+  подписание недоступно.
+end note
+
+note left of CONTRACT_SIGNED
+  Подписание доступно только
+  при действующем подтверждении
+  личности (IdentityVerification).
+end note
+
+@enduml

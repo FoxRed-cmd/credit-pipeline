@@ -1,0 +1,283 @@
+@startuml
+' Рисунок 3.1 — диаграмма классов.
+!include style.puml
+hide empty members
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+
+package "core.domain" as domain {
+  abstract class UserProfile {
+    - id : UUID
+    - email : String
+    - fullName : String
+    - role : UserRole
+    + getDisplayName() : String
+  }
+
+  class User {
+    - keycloakId : UUID
+    - email : String
+    - role : UserRole
+    + isActive() : boolean
+  }
+
+  class Client {
+    - clientSince : LocalDate
+    - segment : ClientSegment
+    - profileCompleted : boolean
+    + completeProfile(profile : BorrowerProfile) : void
+  }
+
+  class Employee {
+    - position : String
+    - department : String
+  }
+
+  class CreditApplication {
+    - id : UUID
+    - number : String
+    - status : ApplicationStatus
+    - amount : BigDecimal
+    - termMonths : int
+    - score : Integer
+    - pdn : BigDecimal
+    - approvalExpiresAt : Instant
+    + submit() : void
+    + applyTransition(event : ApplicationEvent, actor : UserProfile) : void
+    + isOfferExpired(now : Instant) : boolean
+  }
+
+  class BorrowerProfile {
+    - fullName : String
+    - birthDate : LocalDate
+    - income : BigDecimal
+    - obligations : BigDecimal
+    - employmentType : String
+    + monthlyPayment(amount : BigDecimal, termMonths : int, rate : BigDecimal) : BigDecimal
+  }
+
+  class ApplicationStatusHistory {
+    - fromStatus : ApplicationStatus
+    - toStatus : ApplicationStatus
+    - event : ApplicationEvent
+    - actorId : UUID
+    - occurredAt : Instant
+  }
+
+  class Notification {
+    - id : UUID
+    - type : NotificationType
+    - payload : String
+    - status : DeliveryStatus
+    - createdAt : Instant
+    + markSent() : void
+  }
+
+  class NotificationDelivery {
+    - channel : DeliveryChannel
+    - address : String
+    - attempts : int
+    - sentAt : Instant
+    - lastError : String
+  }
+
+  class AuditEntry {
+    - actorId : UUID
+    - action : String
+    - entityType : String
+    - entityId : UUID
+    - details : String
+    - occurredAt : Instant
+  }
+
+  class AuditService {
+    + record(actor, action, entityType, entityId, details) : AuditEntry
+  }
+
+  class IdentityVerification {
+    - id : UUID
+    - status : VerificationStatus
+    - sentAt : Instant
+    - expiresAt : Instant
+    - confirmedAt : Instant
+    - validUntil : Instant
+    + isActive(now : Instant) : boolean
+  }
+}
+
+package "core.policy" as policy {
+  enum ApplicationStatus {
+    DRAFT
+    SUBMITTED
+    DOCUMENT_CHECK
+    NEEDS_DOCUMENTS
+    SCORING
+    UNDER_REVIEW
+    APPROVED
+    REJECTED
+    CANCELLED
+    EXPIRED
+    CONTRACT_SIGNED
+    ISSUED
+  }
+
+  enum ApplicationEvent {
+    SUBMIT
+    AUTO_CHECK
+    REQUEST_DOCUMENTS
+    RESUBMIT
+    START_SCORING
+    APPROVE_AUTOMATICALLY
+    REJECT_AUTOMATICALLY
+    REFER_TO_OFFICER
+    RERUN_SCORING
+    APPROVE
+    REJECT
+    SIGN
+    DECLINE
+    EXPIRE_OFFER
+    ISSUE
+    ISSUE_MANUALLY
+  }
+
+  class StatusTransitionService {
+    - history : ApplicationStatusHistoryRepository
+    + fire(application : CreditApplication, event : ApplicationEvent, actor : UserProfile) : void
+    + canFire(application : CreditApplication, event : ApplicationEvent) : boolean
+  }
+
+  class AutoDecisionPolicy {
+    + decide(application : CreditApplication, scoring : ScoringRun, clientDocumentsVerifiedAt : Instant) : ApplicationEvent
+    - isKnownClient(client : Client) : boolean
+    - passesThresholds(scoring : ScoringRun) : boolean
+  }
+}
+
+package "scoring" as scoring {
+  class ScoringRun {
+    - id : UUID
+    - score : int
+    - pdn : BigDecimal
+    - annuity : BigDecimal
+    - bureauReport : BureauReport
+    - createdAt : Instant
+  }
+
+  class ScoringService {
+    + calculateScore(profile : BorrowerProfile, bureauReport : String) : int
+    + calculateDebtLoad(income : BigDecimal, obligations : BigDecimal, amount : BigDecimal, termMonths : int) : BigDecimal
+    + rerunScoring(application : CreditApplication) : ScoringRun
+  }
+
+  interface CreditBureauClient {
+    + fetchReport(client : Client) : BureauReport
+  }
+}
+
+package "decision" as decision {
+  class CreditDecision {
+    - id : UUID
+    - decision : DecisionType
+    - reason : String
+    - decidedBy : UserProfile
+    - decidedAt : Instant
+    - version : int
+  }
+
+  class CreditContract {
+    - id : UUID
+    - number : String
+    - signedAt : Instant
+    - issuedAt : Instant
+    - status : ContractStatus
+  }
+
+  class ContractService {
+    + generateContract(decision : CreditDecision) : CreditContract
+    + sign(contract : CreditContract, actor : UserProfile) : CreditContract
+    + issue(contract : CreditContract) : CreditContract
+  }
+}
+
+package "documents" as documents {
+  class ApplicationDocument {
+    - id : UUID
+    - type : DocumentType
+    - objectKey : String
+    - mimeType : String
+    - sizeBytes : long
+    - uploadedAt : Instant
+    - verified : boolean
+  }
+
+  class DocumentService {
+    + validateMimeAndSize(file : MultipartFile, type : DocumentType) : void
+    + validatePackage(application : CreditApplication) : PackageStatus
+    + requestDocuments(application : CreditApplication, missing : Set<DocumentType>) : void
+  }
+}
+
+package "notification" as notification {
+  class NotificationService {
+    + notifyClient(client : Client, template : String, payload : Map) : Notification
+    + notifyStaff(application : CreditApplication, template : String) : Notification
+  }
+
+  interface EmailSender {
+    + send(message : EmailMessage) : void
+  }
+}
+
+package "identity" as identity {
+  class IdentityVerificationService {
+    + verifyIdentity(application : CreditApplication, actor : UserProfile) : IdentityVerification
+    + confirmCode(challenge : IdentityVerification, code : String) : boolean
+  }
+
+  interface SmsGateway {
+    + sendCode(phone : String, code : String) : void
+  }
+}
+
+' --- Наследование ---
+UserProfile <|-- Client
+UserProfile <|-- Employee
+
+' --- Композиция ---
+CreditApplication "1" *-- "1" BorrowerProfile
+CreditApplication "1" *-- "*" ApplicationStatusHistory
+
+' --- Ассоциации ---
+User "1" -- "0..1" Client : учётная запись
+Client "1" -- "*" CreditApplication : подаёт
+CreditApplication "1" -- "0..1" CreditDecision
+CreditApplication "1" -- "0..1" CreditContract
+CreditApplication "1" -- "*" ApplicationDocument
+CreditApplication "1" -- "*" ScoringRun
+CreditApplication "1" -- "0..1" IdentityVerification
+CreditDecision "1" -- "1" ScoringRun
+CreditContract "1" -- "1" CreditDecision
+Notification "1" -- "*" NotificationDelivery
+
+' --- Зависимости ---
+StatusTransitionService ..> CreditApplication : меняет статус
+StatusTransitionService ..> ApplicationStatusHistory : пишет
+StatusTransitionService ..> AuditService : пишет аудит
+AuditService ..> AuditEntry
+AutoDecisionPolicy ..> ScoringService
+ScoringService ..> CreditBureauClient
+ContractService ..> DocumentService
+ContractService ..> IdentityVerificationService
+DocumentService ..> ApplicationDocument
+NotificationService ..> Notification
+NotificationService ..> EmailSender
+IdentityVerificationService ..> SmsGateway
+IdentityVerificationService ..> IdentityVerification
+
+legend right
+  UserProfile — абстрактный профиль участника;
+  Client и Employee наследуют его.
+  User хранит привязку к Keycloak.
+endlegend
+
+@enduml

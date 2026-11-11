@@ -1,0 +1,86 @@
+@startuml
+' Рисунок 2.1 — диаграмма вариантов использования.
+!include style.puml
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Клиент" as Client
+actor "Сотрудник банка" as Employee
+actor "Кредитный специалист" as Officer
+actor "Администратор" as Admin
+actor "Система\n(автоматический конвейер)" as System
+actor "Бюро кредитных\nисторий" as Bureau
+
+Employee <|-- Officer
+
+usecase "1. Войти в систему" as UC1
+usecase "2. Заполнить профиль клиента" as UC2
+usecase "3. Заполнить анкету заёмщика" as UC3
+usecase "4. Подать кредитную заявку" as UC4
+usecase "5. Загрузить документы" as UC5
+usecase "6. Подписать договор" as UC6
+usecase "7. Просмотреть статус заявки" as UC7
+usecase "8. Просмотреть уведомления" as UC8
+usecase "9. Проверить комплектность документов" as UC9
+usecase "10. Запросить дополнительные документы" as UC10
+usecase "11. Рассчитать скоринг и ПДН" as UC11
+usecase "12. Применить правила кредитной политики" as UC12
+usecase "13. Запросить кредитную историю" as UC13
+usecase "14. Вынести кредитное решение" as UC14
+usecase "15. Сформировать договор" as UC15
+usecase "16. Подтвердить выдачу кредита" as UC16
+usecase "17. Администрировать пользователей" as UC17
+usecase "18. Просмотреть журнал аудита" as UC18
+usecase "19. Подтвердить личность перед подписанием" as UC19
+
+' --- Ассоциации «актёр — вариант использования» ---
+Client --- UC1
+Client --- UC2
+Client --- UC3
+Client --- UC4
+Client --- UC5
+Client --- UC6
+Client --- UC7
+Client --- UC8
+Client --- UC19
+
+Employee --- UC1
+Employee --- UC8
+
+Officer --- UC9
+Officer --- UC10
+Officer --- UC14
+
+Admin --- UC1
+Admin --- UC17
+Admin --- UC18
+
+System --- UC9
+System --- UC11
+System --- UC12
+System --- UC13
+System --- UC14
+System --- UC15
+System --- UC16
+
+Bureau --- UC13
+
+' --- Включения ---
+UC4 .[#C55A11].> UC2 : <<include>>
+UC4 .[#C55A11].> UC3 : <<include>>
+UC6 .[#C55A11].> UC19 : <<include>>
+UC12 .[#C55A11].> UC11 : <<include>>
+UC14 .[#C55A11].> UC12 : <<include>>
+
+' --- Расширения ---
+UC10 .[#548235].> UC9 : <<extend>>\n[пакет неполный]
+UC6 .[#548235].> UC15 : <<extend>>\n[клиент отложил подписание]
+
+legend right
+  Ассоциация — сплошная линия
+  Включение — пунктир с <<include>>
+  Расширение — пунктир с <<extend>>
+  Обобщение — сплошная линия со стрелкой
+endlegend
+
+@enduml
