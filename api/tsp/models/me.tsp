@@ -2,7 +2,9 @@ namespace CreditPipeline;
 
 @doc("Текущий пользователь: учётная запись и связанный профиль.")
 model MeDto {
-  id: int64;
+  @doc("Заполняется после ленивого создания строки users; в скелете может быть null.")
+  id?: int64;
+
   email: string;
   role: Role;
   clientProfile?: ClientProfileDto;

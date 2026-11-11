@@ -124,6 +124,7 @@ class ApiSurfaceTest {
         assertThat(redirect.headers().firstValue("Location").orElseThrow()).contains("/swagger-ui/index.html");
 
         assertThat(get("/swagger-ui/index.html", null).statusCode()).isEqualTo(200);
+        assertThat(get("/v3/api-docs/swagger-config", null).statusCode()).isEqualTo(200);
     }
 
     @Test

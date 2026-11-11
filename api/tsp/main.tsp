@@ -23,6 +23,7 @@ import "./routes/admin.tsp";
 using TypeSpec.Http;
 using TypeSpec.OpenAPI;
 
+@useAuth(BearerAuth)
 @service(#{ title: "Credit Pipeline API" })
 @info(#{ version: "1.0.0" })
 namespace CreditPipeline;

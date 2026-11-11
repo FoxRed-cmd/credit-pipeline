@@ -90,13 +90,15 @@
 
 | Модель | Поля |
 |---|---|
-| `MeDto` | `id`, `email`, `role`, `clientProfile?`, `employeeProfile?` |
+| `MeDto` | `id?`, `email`, `role`, `clientProfile?`, `employeeProfile?` |
 | `ClientDto` | `id`, `fullName`, `phone`, `email`, `passportMasked`, `birthDate?` |
 | `ClientProfileDto` | `lastName`, `firstName`, `middleName?`, `birthDate`, `phone`, `passportSeries`, `passportNumber`, `documentsVerifiedAt?` |
 | `BorrowerProfileDto` | `monthlyIncome`, `incomeConfirmation`, `employmentType`, `employmentStartDate?`, `existingMonthlyPayments` |
 | `UpsertBorrowerProfileRequest` | те же пять полей; `employmentStartDate` обязателен, кроме `employmentType = UNEMPLOYED` |
 | `ApplicationDto` | `id`, `number`, `status`, `amount`, `termMonths`, `purpose`, `createdAt`, `updatedAt` |
 | `StatusChangeDto` | `from?`, `to`, `event`, `comment?`, `changedBy?`, `changedAt` |
+
+`MeDto.id` заполняется после ленивого создания строки `users` (тикет 03); в скелете поле может быть `null`.
 
 `ApplicationDto` — не карточка: это краткий ответ на создание, правку и отправку.
 `ApplicationCardDto` агрегирует скоринг, договор, документы и историю.

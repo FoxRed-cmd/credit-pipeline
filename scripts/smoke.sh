@@ -21,7 +21,7 @@ echo "ok"
 check "Токен client1 (password grant)"
 TOKEN_JSON=$(
   curl -fsS -d grant_type=password \
-    -d client_id=credit-pipeline-frontend \
+    -d client_id=credit-pipeline-cli \
     -d username=client1 \
     -d password=demo1234 \
     "$REALM/protocol/openid-connect/token"
@@ -49,13 +49,34 @@ STATUS=$(curl -s -o /dev/null -w '%{http_code}' "$API/api/v1/me")
 echo "ok"
 
 check "Redirect URI с query (?action=sign)"
-LOCATION=$(
-  curl -s -o /dev/null -D - \
-    "$REALM/protocol/openid-connect/auth?client_id=credit-pipeline-frontend&response_type=code&scope=openid&redirect_uri=http%3A%2F%2Flocalhost%3A5173%2Fauth%2Fcallback%3Faction%3Dsign&code_challenge=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&code_challenge_method=S256&state=smoke" |
-    tr -d '\r' | awk 'tolower($1)=="location:" {print $2}'
+VALID=$(
+  curl -s -w '\n%{http_code}' -G "$REALM/protocol/openid-connect/auth" \
+    --data-urlencode "client_id=credit-pipeline-frontend" \
+    --data-urlencode "response_type=code" \
+    --data-urlencode "scope=openid" \
+    --data-urlencode "redirect_uri=http://localhost:5173/auth/callback?action=sign" \
+    --data-urlencode "code_challenge=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" \
+    --data-urlencode "code_challenge_method=S256" \
+    --data-urlencode "state=smoke"
 )
-if grep -qi 'invalid_redirect_uri' <<<"$LOCATION"; then
-  echo "redirect_uri отклонён"
+VALID_CODE=${VALID##*$'\n'}
+if [ "$VALID_CODE" != "200" ] || grep -qi 'invalid_redirect_uri\|Invalid parameter: redirect_uri' <<<"$VALID"; then
+  echo "redirect_uri отклонён (HTTP $VALID_CODE)"
+  exit 1
+fi
+
+INVALID=$(
+  curl -s -w '\n%{http_code}' -G "$REALM/protocol/openid-connect/auth" \
+    --data-urlencode "client_id=credit-pipeline-frontend" \
+    --data-urlencode "response_type=code" \
+    --data-urlencode "scope=openid" \
+    --data-urlencode "redirect_uri=http://evil.example/auth/callback" \
+    --data-urlencode "code_challenge=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" \
+    --data-urlencode "code_challenge_method=S256" \
+    --data-urlencode "state=smoke"
+)
+if ! grep -qi 'invalid_redirect_uri\|Invalid parameter: redirect_uri' <<<"$INVALID"; then
+  echo "негативная проверка redirect_uri не сработала"
   exit 1
 fi
 echo "ok"
@@ -65,7 +86,7 @@ curl -fsS -o /dev/null -L "$API/swagger-ui.html"
 echo "ok"
 
 check "openapi.yaml отдаётся"
-curl -fsS "$API/openapi.yaml" | grep -q '^openapi: 3.0.0'
+[ "$(curl -fsS "$API/openapi.yaml" | sed -n '1p')" = "openapi: 3.0.0" ]
 echo "ok"
 
 check "MinIO health"
@@ -74,6 +95,10 @@ echo "ok"
 
 check "MinIO console"
 curl -fsS -o /dev/null "http://localhost:9001/"
+echo "ok"
+
+check "Бакет documents существует (403 = закрыт)"
+[ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:9000/documents/)" = "403" ]
 echo "ok"
 
 check "Mailpit API"

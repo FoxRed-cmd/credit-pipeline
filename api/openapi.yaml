@@ -812,6 +812,8 @@ paths:
           description: 'There is no content to send for this request, but the headers may be useful. '
       tags:
         - Notifications
+security:
+  - BearerAuth: []
 components:
   schemas:
     ApplicationCardDto:
@@ -1422,13 +1424,13 @@ components:
     MeDto:
       type: object
       required:
-        - id
         - email
         - role
       properties:
         id:
           type: integer
           format: int64
+          description: Заполняется после ленивого создания строки users; в скелете может быть null.
         email:
           type: string
         role:
@@ -1699,3 +1701,7 @@ components:
           type: string
           format: date-time
       description: Учётная запись в справочнике администратора.
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: Bearer

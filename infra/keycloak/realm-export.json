@@ -21,9 +21,18 @@
   "internationalizationEnabled": false,
   "roles": {
     "realm": [
-      { "name": "CLIENT", "description": "Клиент — физическое лицо, подающее заявку" },
-      { "name": "OFFICER", "description": "Кредитный специалист" },
-      { "name": "ADMIN", "description": "Администратор" }
+      {
+        "name": "CLIENT",
+        "description": "Клиент — физическое лицо, подающее заявку"
+      },
+      {
+        "name": "OFFICER",
+        "description": "Кредитный специалист"
+      },
+      {
+        "name": "ADMIN",
+        "description": "Администратор"
+      }
     ]
   },
   "clients": [
@@ -37,7 +46,7 @@
       "bearerOnly": false,
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
-      "directAccessGrantsEnabled": true,
+      "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "consentRequired": false,
       "rootUrl": "http://localhost:5173",
@@ -80,6 +89,20 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false
+    },
+    {
+      "clientId": "credit-pipeline-cli",
+      "name": "Кредитный конвейер — smoke/CLI",
+      "description": "Публичный клиент для дымовых проверок и отладки: только direct grant",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "bearerOnly": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "consentRequired": false
     }
   ],
   "users": [
@@ -91,7 +114,13 @@
       "enabled": true,
       "firstName": "Алексей",
       "lastName": "Администратов",
-      "credentials": [{ "type": "password", "value": "demo1234", "temporary": false }],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo1234",
+          "temporary": false
+        }
+      ],
       "realmRoles": ["ADMIN"],
       "requiredActions": []
     },
@@ -103,7 +132,13 @@
       "enabled": true,
       "firstName": "Анна",
       "lastName": "Смирнова",
-      "credentials": [{ "type": "password", "value": "demo1234", "temporary": false }],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo1234",
+          "temporary": false
+        }
+      ],
       "realmRoles": ["OFFICER"],
       "requiredActions": []
     },
@@ -115,7 +150,13 @@
       "enabled": true,
       "firstName": "Павел",
       "lastName": "Орлов",
-      "credentials": [{ "type": "password", "value": "demo1234", "temporary": false }],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo1234",
+          "temporary": false
+        }
+      ],
       "realmRoles": ["OFFICER"],
       "requiredActions": []
     },
@@ -127,7 +168,13 @@
       "enabled": true,
       "firstName": "Кирилл",
       "lastName": "Блинов",
-      "credentials": [{ "type": "password", "value": "demo1234", "temporary": false }],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo1234",
+          "temporary": false
+        }
+      ],
       "realmRoles": ["CLIENT"],
       "requiredActions": []
     },
@@ -139,7 +186,13 @@
       "enabled": true,
       "firstName": "Мария",
       "lastName": "Петрова",
-      "credentials": [{ "type": "password", "value": "demo1234", "temporary": false }],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo1234",
+          "temporary": false
+        }
+      ],
       "realmRoles": ["CLIENT"],
       "requiredActions": []
     },
@@ -151,7 +204,13 @@
       "enabled": true,
       "firstName": "Иван",
       "lastName": "Соколов",
-      "credentials": [{ "type": "password", "value": "demo1234", "temporary": false }],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo1234",
+          "temporary": false
+        }
+      ],
       "realmRoles": ["CLIENT"],
       "requiredActions": []
     }

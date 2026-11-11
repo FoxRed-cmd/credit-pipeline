@@ -1,8 +1,8 @@
-package fixtures.domain;
+package fixtures.core;
 
 import fixtures.web.WebFixture;
 
-public class DomainFixture {
+public class CoreFixture {
 
     private final WebFixture web = new WebFixture();
 }

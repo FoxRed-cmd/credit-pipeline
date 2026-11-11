@@ -19,16 +19,14 @@ public final class ArchitectureRules {
 
     public static final ArchRule DOMAIN_MUST_NOT_USE_WEB = noClasses()
             .that()
-            .resideInAPackage("..domain..")
+            .resideInAnyPackage(
+                    "..core..", "..documents..", "..scoring..", "..decision..", "..notification..", "..audit..")
+            .and()
+            .resideOutsideOfPackage("..web..")
             .should()
             .dependOnClassesThat()
             .resideInAPackage("..web..")
-            .because("домен не знает о web-слое")
-            .allowEmptyShould(true);
+            .because("домен не знает о web-слое");
 
     private ArchitectureRules() {}
-
-    public static ArchRule[] all() {
-        return new ArchRule[] {WEB_MUST_NOT_USE_REPOSITORIES, DOMAIN_MUST_NOT_USE_WEB};
-    }
 }

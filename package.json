@@ -4,7 +4,7 @@
   "private": true,
   "description": "Кредитный конвейер — общие проверки качества",
   "scripts": {
-    "lint": "npm run format:check && npm --prefix api run lint && npm --prefix frontend run lint",
+    "lint": "npm run format:check && npm --prefix api run lint && npm --prefix frontend run lint && npm --prefix frontend run format:check",
     "format": "prettier --write \"*.{json,yml,yaml,md}\" \"infra/**/*.json\" \"api/**/*.{json,yaml}\" \"frontend/**/*.{ts,tsx,js,json,css,html}\" && npm --prefix api run format && npm --prefix frontend run format",
     "format:check": "prettier --check \"*.{json,yml,yaml,md}\" \"infra/**/*.json\" \"api/**/*.{json,yaml}\" \"frontend/**/*.{ts,tsx,js,json,css,html}\""
   },

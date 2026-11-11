@@ -25,6 +25,6 @@ class ArchitectureRulesFailTest {
     void domainRuleFailsWhenDomainUsesWeb() {
         assertThatThrownBy(() -> ArchitectureRules.DOMAIN_MUST_NOT_USE_WEB.check(fixtures))
                 .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("fixtures.domain.DomainFixture");
+                .hasMessageContaining("fixtures.core.CoreFixture");
     }
 }

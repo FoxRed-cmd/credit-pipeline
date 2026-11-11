@@ -14,7 +14,8 @@ Mailpit, backend на Spring Boot и frontend на React.
 `./run.sh down`, посмотреть логи: `./run.sh logs`, состояние: `./run.sh ps`.
 Полная очистка данных — `./run.sh down -v`.
 
-Нужен Docker с плагином Compose **или** rootless Podman с `podman-compose`.
+Требования: Docker с плагином Compose **или** rootless Podman с `podman-compose`. Для
+локальной разработки и проверок нужны JDK 21+, Node.js 24 и `curl`.
 
 ## Порты и адреса
 
@@ -52,13 +53,15 @@ Mailpit, backend на Spring Boot и frontend на React.
 
 Realm `credit-pipeline`: access-токен 15 минут, refresh — 8 часов. Клиент
 `credit-pipeline-frontend` — публичный, Authorization Code + PKCE (`S256`); в мапперах
-есть `auth_time` для проверки повторного входа перед подписанием.
+есть `auth_time` для проверки повторного входа перед подписанием. Парольный grant
+включён только у служебного клиента `credit-pipeline-cli`, чтобы smoke-проверки не
+обходили браузерный вход SPA.
 
 Быстрая проверка токена без браузера:
 
 ```bash
 curl -s -d grant_type=password \
-  -d client_id=credit-pipeline-frontend \
+  -d client_id=credit-pipeline-cli \
   -d username=client1 -d password=demo1234 \
   http://localhost:8081/realms/credit-pipeline/protocol/openid-connect/token
 ```

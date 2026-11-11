@@ -3,7 +3,7 @@
 Контракт API пишется на TypeSpec (`api/tsp/`), эмиттер `@typespec/openapi3` с
 `openapi-versions: 3.0.0` выдаёт `api/openapi.yaml`. Спека коммитится. Из неё генерируются
 Java-интерфейсы и модели (`openapi-generator-maven-plugin`, генератор `spring`,
-`interfaceOnly=true`, `useSpringBoot3=true`, `openApiNullable=false`) и TypeScript-клиент
+`interfaceOnly=true`, `useSpringBoot4=true`, `openApiNullable=false`) и TypeScript-клиент
 (`typescript-fetch`). Swagger UI отдаёт тот же файл спеки, а не собирает её из аннотаций.
 
 Альтернативы: писать YAML руками (работает, но модели дублируются и легко расходятся),

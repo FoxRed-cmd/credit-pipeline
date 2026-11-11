@@ -31,3 +31,10 @@
   Spotless, ESLint, Prettier, TypeSpec.
 - `./scripts/smoke.sh` проверяет Keycloak, `/me`, 401, redirect URI, Swagger UI, MinIO,
   Mailpit и фронтенд. Бакет `documents` создан автоматически.
+
+2026-11-11, после ревью: контракт получил Bearer-auth (`@useAuth`) и Authorize в Swagger UI;
+`/v3/api-docs/**` открыт для UI; парольный grant вынесен в отдельный клиент
+`credit-pipeline-cli`, SPA осталась на Authorization Code + PKCE; smoke-проверка
+redirect URI стала двусторонней (валидный URI принимается, чужой отклоняется) и проверяет
+бакет `documents`; правило ArchUnit «домен не знает о web» переведено на реальные пакеты
+модулей; ADR 0006/0007/0009 уточнены под Spring Boot 4 и инфраструктурные модули.
