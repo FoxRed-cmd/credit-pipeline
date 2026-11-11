@@ -23,6 +23,7 @@ import ru.vivt.creditpipeline.documents.api.error.DocumentStorageException;
 import ru.vivt.creditpipeline.documents.api.error.DocumentTooLargeException;
 import ru.vivt.creditpipeline.documents.api.error.UnsupportedMediaTypeException;
 import ru.vivt.creditpipeline.sharedkernel.FieldValidationException;
+import ru.vivt.creditpipeline.sharedkernel.ForbiddenOperationException;
 
 /** Переводит доменные ошибки в ProblemDetail с машинным {@code type}. */
 @RestControllerAdvice
@@ -127,8 +128,8 @@ class ApiExceptionHandler {
                 "Повторите загрузку позже"));
     }
 
-    @ExceptionHandler(AccessDeniedException.class)
-    ResponseEntity<ProblemDetail> accessDenied(AccessDeniedException exception) {
+    @ExceptionHandler({AccessDeniedException.class, ForbiddenOperationException.class})
+    ResponseEntity<ProblemDetail> accessDenied(RuntimeException exception) {
         return response(ApiProblems.forbidden());
     }
 

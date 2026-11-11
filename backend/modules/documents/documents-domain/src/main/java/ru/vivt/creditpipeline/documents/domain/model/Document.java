@@ -7,7 +7,7 @@ import java.time.OffsetDateTime;
  * идентификаторами: это чужие модули, и документ не тянет их модели.
  */
 public record Document(
-        long id,
+        Long id,
         long applicationId,
         DocumentType docType,
         String fileName,

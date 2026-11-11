@@ -9,13 +9,13 @@ import ru.vivt.creditpipeline.api.ApplicationsApi;
 import ru.vivt.creditpipeline.api.model.ApplicationCardDto;
 import ru.vivt.creditpipeline.api.model.ApplicationDto;
 import ru.vivt.creditpipeline.api.model.ApplicationListItemDto;
-import ru.vivt.creditpipeline.api.model.ApplicationStatus;
 import ru.vivt.creditpipeline.api.model.ApplicationsListApplications200Response;
 import ru.vivt.creditpipeline.api.model.BorrowerProfileDto;
 import ru.vivt.creditpipeline.api.model.CreateApplicationRequest;
 import ru.vivt.creditpipeline.api.model.UpdateApplicationRequest;
 import ru.vivt.creditpipeline.api.model.UpsertBorrowerProfileRequest;
 import ru.vivt.creditpipeline.applications.adapter.web.mapper.ApplicationsWebMapper;
+import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.applications.usecase.port.in.CreateApplicationUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.GetApplicationCardUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.ListApplicationsUseCase;
@@ -57,15 +57,17 @@ public class ApplicationsController implements ApplicationsApi {
     @Override
     @PreAuthorize("hasAnyRole('CLIENT', 'OFFICER', 'ADMIN')")
     public ResponseEntity<ApplicationsListApplications200Response> applicationsListApplications(
-            Integer page, Integer size, String sort, String scope, ApplicationStatus status) {
+            Integer page,
+            Integer size,
+            String sort,
+            String scope,
+            ru.vivt.creditpipeline.api.model.ApplicationStatus status) {
         ApplicationPage result = listApplications.list(new ListApplicationsQuery(
                 page == null ? 0 : page,
                 size == null ? 20 : size,
                 sort,
                 scope,
-                status == null
-                        ? null
-                        : ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus.valueOf(status.name())));
+                status == null ? null : ApplicationStatus.valueOf(status.name())));
         List<ApplicationListItemDto> content =
                 result.content().stream().map(mapper::toListItem).toList();
         return ResponseEntity.ok(new ApplicationsListApplications200Response(

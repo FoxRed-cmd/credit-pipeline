@@ -1,7 +1,6 @@
 package ru.vivt.creditpipeline.clients.usecase.service;
 
 import java.util.Map;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.vivt.creditpipeline.accounts.api.model.CurrentUser;
@@ -13,6 +12,7 @@ import ru.vivt.creditpipeline.clients.usecase.port.in.UpdateMyProfile;
 import ru.vivt.creditpipeline.clients.usecase.port.out.ClientRepository;
 import ru.vivt.creditpipeline.clients.usecase.validation.ProfileRequestValidator;
 import ru.vivt.creditpipeline.sharedkernel.FieldValidationException;
+import ru.vivt.creditpipeline.sharedkernel.ForbiddenOperationException;
 
 @Service
 @Transactional
@@ -33,7 +33,7 @@ public class UpdateMyProfileService implements UpdateMyProfile {
     public Client updateProfile(UpdateClientProfileCommand command) {
         CurrentUser account = currentUserQuery.requireCurrentUser();
         if (account.role() != Role.CLIENT) {
-            throw new AccessDeniedException("Профиль клиента доступен только роли CLIENT");
+            throw new ForbiddenOperationException("Профиль клиента доступен только роли CLIENT");
         }
 
         Map<String, String> errors = validator.validate(command);

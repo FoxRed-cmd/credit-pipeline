@@ -17,6 +17,7 @@ import ru.vivt.creditpipeline.applications.domain.model.ApplicationEvent;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
 import ru.vivt.creditpipeline.applications.domain.model.StatusHistory;
+import ru.vivt.creditpipeline.applications.domain.service.ApplicationDocumentPolicy;
 import ru.vivt.creditpipeline.applications.domain.service.ApplicationTransitions;
 import ru.vivt.creditpipeline.applications.usecase.port.out.CreditApplicationRepository;
 import ru.vivt.creditpipeline.applications.usecase.port.out.StatusHistoryRepository;
@@ -30,16 +31,6 @@ import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
 @Service
 @Transactional
 public class ApplicationDocumentFlowService implements ApplicationDocumentFlow {
-
-    private static final List<ApplicationStatus> UPLOAD_STATUSES = List.of(
-            ApplicationStatus.DRAFT,
-            ApplicationStatus.SUBMITTED,
-            ApplicationStatus.DOCUMENT_CHECK,
-            ApplicationStatus.NEEDS_DOCUMENTS,
-            ApplicationStatus.UNDER_REVIEW);
-
-    private static final List<ApplicationStatus> DELETE_STATUSES =
-            List.of(ApplicationStatus.DRAFT, ApplicationStatus.NEEDS_DOCUMENTS);
 
     private final CurrentUserQuery currentUserQuery;
     private final ApplicationAccessService access;
@@ -70,7 +61,7 @@ public class ApplicationDocumentFlowService implements ApplicationDocumentFlow {
     public long requireUploadAllowed(long applicationId) {
         CurrentUser account = currentUserQuery.requireCurrentUser();
         CreditApplication application = access.requireOwned(applicationId, account);
-        if (!UPLOAD_STATUSES.contains(application.status())) {
+        if (!ApplicationDocumentPolicy.canUpload(application.status())) {
             throw new InvalidStatusTransitionException(
                     "Загрузка документов недоступна в статусе %s".formatted(application.status()));
         }
@@ -81,7 +72,7 @@ public class ApplicationDocumentFlowService implements ApplicationDocumentFlow {
     public void requireDeleteAllowed(long applicationId) {
         CurrentUser account = currentUserQuery.requireCurrentUser();
         CreditApplication application = access.requireOwned(applicationId, account);
-        if (!DELETE_STATUSES.contains(application.status())) {
+        if (!ApplicationDocumentPolicy.canDelete(application.status())) {
             throw new InvalidStatusTransitionException(
                     "Удаление документов доступно только в DRAFT и NEEDS_DOCUMENTS, сейчас %s"
                             .formatted(application.status()));

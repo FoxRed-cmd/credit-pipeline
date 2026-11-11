@@ -69,8 +69,9 @@
 
 > **Актуальная раскладка после ADR 0017.** Модуля `core` больше нет: доменные модели
 > лежат в `accounts.domain.model` (`User`, `Employee`), `clients.domain.model` (`Client`),
-> `applications.domain.model` (`CreditApplication`, `BorrowerProfile`, `StatusHistory`) и
-> `notifications.domain.model` (`Notification`, `NotificationDelivery`). Статусы, события
+> `applications.domain.model` (`CreditApplication`, `BorrowerProfile`, `StatusHistory`),
+> `documents.domain.model` (`Document`, `DocumentType`) и
+> `notifications.domain.model` (`Notification`, `NotificationType`). Статусы, события
 > и переходы — `applications.domain.service` (`ApplicationStatus`, `ApplicationEvent`,
 > `ApplicationTransitions`); `ApplicationStatusHistory` в коде называется `StatusHistory`.
 > Классы будущих модулей (`scoring`, `decision`, `audit`, `identity`) остаются в целевой
@@ -83,13 +84,14 @@
 | `accounts.domain.model`                     | `User`, `Employee`                                                                      |
 | `clients.domain.model`                      | `Client`                                                                                |
 | `applications.domain.model`                 | `CreditApplication`, `BorrowerProfile`, `StatusHistory`                                 |
-| `notifications.domain.model`                | `Notification`, `NotificationDelivery`                                                  |
+| `notifications.domain.model`                | `Notification`, `NotificationType`                                                      |
 | `audit.domain.model` (позже)                | `AuditEntry`                                                                            |
 | `identity.domain.model` (позже)             | `IdentityVerification`                                                                  |
 | `applications.domain.service`               | `ApplicationStatus`, `ApplicationEvent`, `ApplicationTransitions`, `AutoDecisionPolicy` |
 | `scoring` (позже)                           | `ScoringRun`, `ScoringService`, `CreditBureauClient`                                    |
 | `decision` (позже)                          | `CreditDecision`, `CreditContract`, `ContractService`                                   |
-| `documents.domain.model / .usecase.service` | `ApplicationDocument`, `DocumentService`                                                |
+| `documents.domain.model`                    | `Document`, `DocumentType`                                                              |
+| `documents.usecase.service`                 | `UploadDocument`, `GetDocument`, `DeleteDocument`                                       |
 | `notifications.usecase.service`             | `NotificationService`                                                                   |
 | `notifications.adapter.email` (позже)       | `EmailSender`                                                                           |
 | `identity` (позже)                          | `IdentityVerificationService`, `SmsGateway`                                             |
@@ -104,7 +106,7 @@
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Наследование | `Client` и `Employee` → `UserProfile` (абстрактный)                                                                                                                          |
 | Композиция   | `CreditApplication` ◆— `BorrowerProfile`, `StatusHistory`                                                                                                                    |
-| Ассоциация   | `CreditApplication` — `CreditDecision`, `CreditContract`; `Notification` — `NotificationDelivery`                                                                            |
+| Ассоциация   | `CreditApplication` — `CreditDecision`, `CreditContract`                                                                                                                     |
 | Зависимость  | `AutoDecisionPolicy` ⇢ `ScoringService`; `ContractService` ⇢ `DocumentService`; `ContractService` ⇢ `IdentityVerificationService`; `ApplicationTransitions` ⇢ `AuditService` |
 
 **Существенные атрибуты и методы** (для таблицы описания классов в ПЗ): у

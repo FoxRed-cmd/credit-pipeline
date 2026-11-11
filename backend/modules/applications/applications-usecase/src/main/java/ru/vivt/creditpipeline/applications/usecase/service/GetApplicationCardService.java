@@ -12,6 +12,7 @@ import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.applications.domain.model.BorrowerProfile;
 import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
 import ru.vivt.creditpipeline.applications.domain.model.StatusHistory;
+import ru.vivt.creditpipeline.applications.domain.service.ApplicationDocumentPolicy;
 import ru.vivt.creditpipeline.applications.usecase.port.in.GetApplicationCardUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.out.BorrowerProfileRepository;
 import ru.vivt.creditpipeline.applications.usecase.port.out.StatusHistoryRepository;
@@ -22,16 +23,6 @@ import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
 @Service
 @Transactional
 public class GetApplicationCardService implements GetApplicationCardUseCase {
-
-    private static final List<ApplicationStatus> UPLOAD_STATUSES = List.of(
-            ApplicationStatus.DRAFT,
-            ApplicationStatus.SUBMITTED,
-            ApplicationStatus.DOCUMENT_CHECK,
-            ApplicationStatus.NEEDS_DOCUMENTS,
-            ApplicationStatus.UNDER_REVIEW);
-
-    private static final List<ApplicationStatus> DELETE_STATUSES =
-            List.of(ApplicationStatus.DRAFT, ApplicationStatus.NEEDS_DOCUMENTS);
 
     private final CurrentUserQuery currentUserQuery;
     private final ApplicationAccessService access;
@@ -59,7 +50,9 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
     public ApplicationCard get(long id) {
         CurrentUser account = currentUserQuery.requireCurrentUser();
         CreditApplication application = access.requireVisible(id, account);
-        ClientProfile client = clients.findById(application.clientId()).orElse(null);
+        ClientProfile client = clients.findById(application.clientId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "У заявки %d нет клиента %d".formatted(application.id(), application.clientId())));
         BorrowerProfile profile = borrowerProfiles.findByApplicationId(id).orElse(null);
         List<StatusHistory> changes = history.findByApplicationId(id);
         return new ApplicationCard(
@@ -84,10 +77,10 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
                 operations.add("submit");
             }
         }
-        if (UPLOAD_STATUSES.contains(status)) {
+        if (ApplicationDocumentPolicy.canUpload(status)) {
             operations.add("uploadDocuments");
         }
-        if (DELETE_STATUSES.contains(status)) {
+        if (ApplicationDocumentPolicy.canDelete(status)) {
             operations.add("deleteDocument");
         }
         return List.copyOf(operations);

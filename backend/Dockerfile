@@ -2,8 +2,51 @@ FROM docker.io/library/maven:3.9.16-eclipse-temurin-25-noble AS build
 
 WORKDIR /workspace
 
-COPY backend backend
+# Сначала только контракт, обёртка Maven и POM-ы всех модулей: слой с зависимостями
+# переиспользуется, пока не меняются POM-ы, а правка Java-исходников его не сбрасывает.
 COPY api api
+COPY backend/pom.xml backend/pom.xml
+COPY backend/mvnw backend/mvnw
+COPY backend/.mvn backend/.mvn
+COPY backend/app/pom.xml backend/app/pom.xml
+COPY backend/contract/pom.xml backend/contract/pom.xml
+COPY backend/shared-kernel/pom.xml backend/shared-kernel/pom.xml
+COPY backend/modules/accounts/pom.xml backend/modules/accounts/pom.xml
+COPY backend/modules/accounts/accounts-api/pom.xml backend/modules/accounts/accounts-api/pom.xml
+COPY backend/modules/accounts/accounts-domain/pom.xml backend/modules/accounts/accounts-domain/pom.xml
+COPY backend/modules/accounts/accounts-usecase/pom.xml backend/modules/accounts/accounts-usecase/pom.xml
+COPY backend/modules/accounts/accounts-adapter-web/pom.xml backend/modules/accounts/accounts-adapter-web/pom.xml
+COPY backend/modules/accounts/accounts-adapter-security/pom.xml backend/modules/accounts/accounts-adapter-security/pom.xml
+COPY backend/modules/accounts/accounts-adapter-persistence/pom.xml backend/modules/accounts/accounts-adapter-persistence/pom.xml
+COPY backend/modules/clients/pom.xml backend/modules/clients/pom.xml
+COPY backend/modules/clients/clients-api/pom.xml backend/modules/clients/clients-api/pom.xml
+COPY backend/modules/clients/clients-domain/pom.xml backend/modules/clients/clients-domain/pom.xml
+COPY backend/modules/clients/clients-usecase/pom.xml backend/modules/clients/clients-usecase/pom.xml
+COPY backend/modules/clients/clients-adapter-web/pom.xml backend/modules/clients/clients-adapter-web/pom.xml
+COPY backend/modules/clients/clients-adapter-persistence/pom.xml backend/modules/clients/clients-adapter-persistence/pom.xml
+COPY backend/modules/applications/pom.xml backend/modules/applications/pom.xml
+COPY backend/modules/applications/applications-api/pom.xml backend/modules/applications/applications-api/pom.xml
+COPY backend/modules/applications/applications-domain/pom.xml backend/modules/applications/applications-domain/pom.xml
+COPY backend/modules/applications/applications-usecase/pom.xml backend/modules/applications/applications-usecase/pom.xml
+COPY backend/modules/applications/applications-adapter-web/pom.xml backend/modules/applications/applications-adapter-web/pom.xml
+COPY backend/modules/applications/applications-adapter-persistence/pom.xml backend/modules/applications/applications-adapter-persistence/pom.xml
+COPY backend/modules/documents/pom.xml backend/modules/documents/pom.xml
+COPY backend/modules/documents/documents-api/pom.xml backend/modules/documents/documents-api/pom.xml
+COPY backend/modules/documents/documents-domain/pom.xml backend/modules/documents/documents-domain/pom.xml
+COPY backend/modules/documents/documents-usecase/pom.xml backend/modules/documents/documents-usecase/pom.xml
+COPY backend/modules/documents/documents-adapter-web/pom.xml backend/modules/documents/documents-adapter-web/pom.xml
+COPY backend/modules/documents/documents-adapter-persistence/pom.xml backend/modules/documents/documents-adapter-persistence/pom.xml
+COPY backend/modules/documents/documents-adapter-storage/pom.xml backend/modules/documents/documents-adapter-storage/pom.xml
+COPY backend/modules/documents/documents-adapter-event/pom.xml backend/modules/documents/documents-adapter-event/pom.xml
+COPY backend/modules/notifications/pom.xml backend/modules/notifications/pom.xml
+COPY backend/modules/notifications/notifications-domain/pom.xml backend/modules/notifications/notifications-domain/pom.xml
+COPY backend/modules/notifications/notifications-usecase/pom.xml backend/modules/notifications/notifications-usecase/pom.xml
+COPY backend/modules/notifications/notifications-adapter-persistence/pom.xml backend/modules/notifications/notifications-adapter-persistence/pom.xml
+COPY backend/modules/notifications/notifications-adapter-event/pom.xml backend/modules/notifications/notifications-adapter-event/pom.xml
+
+RUN ./backend/mvnw -B -q -DskipTests -f backend/pom.xml dependency:go-offline
+
+COPY backend backend
 
 RUN ./backend/mvnw -B -q -DskipTests -f backend/pom.xml package
 

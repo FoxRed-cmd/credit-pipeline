@@ -28,11 +28,11 @@ import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
 import ru.vivt.creditpipeline.applications.domain.model.EmploymentType;
 import ru.vivt.creditpipeline.applications.domain.model.IncomeConfirmation;
 import ru.vivt.creditpipeline.applications.domain.model.StatusHistory;
+import ru.vivt.creditpipeline.applications.usecase.port.out.ApplicationRows;
 import ru.vivt.creditpipeline.applications.usecase.port.out.BorrowerProfileRepository;
 import ru.vivt.creditpipeline.applications.usecase.port.out.CreditApplicationRepository;
 import ru.vivt.creditpipeline.applications.usecase.port.out.StatusHistoryRepository;
 import ru.vivt.creditpipeline.applications.usecase.query.ApplicationSearchCriteria;
-import ru.vivt.creditpipeline.applications.usecase.result.ApplicationPage;
 import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
 import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
 
@@ -192,7 +192,7 @@ class SubmitApplicationServiceTest {
         }
 
         @Override
-        public ApplicationPage find(ApplicationSearchCriteria criteria) {
+        public ApplicationRows find(ApplicationSearchCriteria criteria) {
             throw new AssertionError("Реестр в этом сценарии не запрашивается");
         }
     }
