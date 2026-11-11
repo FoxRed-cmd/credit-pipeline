@@ -65,7 +65,7 @@ class SubmitApplicationServiceTest {
         CurrentUserService currentUserService = new CurrentUserService(users, currentUserProvider, CLOCK);
         ApplicationAccessService access = new ApplicationAccessService(applications);
         service = new SubmitApplicationService(
-                currentUserService, access, clients, applications, borrowerProfiles, history, CLOCK);
+                currentUserService, access, clients, applications, borrowerProfiles, history, event -> {}, CLOCK);
     }
 
     @Test

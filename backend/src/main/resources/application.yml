@@ -18,6 +18,10 @@ spring:
           time_zone: UTC
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
 
 management:
   endpoints:
@@ -39,3 +43,11 @@ app:
   security:
     issuer: ${APP_SECURITY_ISSUER:http://localhost:8081/realms/credit-pipeline}
     jwk-set-uri: ${APP_SECURITY_JWK_SET_URI:http://keycloak:8080/realms/credit-pipeline/protocol/openid-connect/certs}
+  documents:
+    endpoint: ${APP_DOCUMENTS_ENDPOINT:http://localhost:9000}
+    public-endpoint: ${APP_DOCUMENTS_PUBLIC_ENDPOINT:http://localhost:9000}
+    access-key: ${MINIO_ROOT_USER:minioadmin}
+    secret-key: ${MINIO_ROOT_PASSWORD:minioadmin}
+    bucket: ${APP_DOCUMENTS_BUCKET:documents}
+    region: ${APP_DOCUMENTS_REGION:us-east-1}
+    presigned-ttl: 5m

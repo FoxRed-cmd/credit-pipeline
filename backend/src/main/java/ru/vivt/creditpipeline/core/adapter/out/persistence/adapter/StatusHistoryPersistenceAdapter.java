@@ -44,7 +44,9 @@ public class StatusHistoryPersistenceAdapter implements StatusHistoryRepository 
                 history.to(),
                 history.event(),
                 history.comment(),
-                users.findByEmail(history.changedByEmail()).orElse(null),
+                history.changedByEmail() == null
+                        ? null
+                        : users.findByEmail(history.changedByEmail()).orElse(null),
                 history.changedAt());
         return mapper.toDomain(repository.saveAndFlush(entity));
     }

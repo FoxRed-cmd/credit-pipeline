@@ -2,8 +2,10 @@ package ru.vivt.creditpipeline.core.application.service;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.vivt.creditpipeline.core.api.ApplicationSubmittedEvent;
 import ru.vivt.creditpipeline.core.application.port.in.SubmitApplicationUseCase;
 import ru.vivt.creditpipeline.core.application.port.out.BorrowerProfileRepository;
 import ru.vivt.creditpipeline.core.application.port.out.ClientRepository;
@@ -29,6 +31,7 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
     private final CreditApplicationRepository applications;
     private final BorrowerProfileRepository borrowerProfiles;
     private final StatusHistoryRepository history;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public SubmitApplicationService(
@@ -38,6 +41,7 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
             CreditApplicationRepository applications,
             BorrowerProfileRepository borrowerProfiles,
             StatusHistoryRepository history,
+            ApplicationEventPublisher events,
             Clock clock) {
         this.currentUserService = currentUserService;
         this.access = access;
@@ -45,6 +49,7 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
         this.applications = applications;
         this.borrowerProfiles = borrowerProfiles;
         this.history = history;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -69,6 +74,8 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
         CreditApplication saved = applications.save(application.withStatus(target, now));
         history.append(new StatusHistory(
                 null, saved.id(), from, target, ApplicationEvent.SUBMIT.code(), null, account.email(), now));
-        return saved;
+        events.publishEvent(new ApplicationSubmittedEvent(saved.id()));
+        // Слушатель документов синхронно двигает статус дальше по конвейеру; отдаём актуальный.
+        return applications.findById(saved.id()).orElseThrow();
     }
 }

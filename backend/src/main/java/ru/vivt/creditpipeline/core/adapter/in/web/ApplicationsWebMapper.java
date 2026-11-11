@@ -12,11 +12,14 @@ import ru.vivt.creditpipeline.api.model.BorrowerProfileDto;
 import ru.vivt.creditpipeline.api.model.ClientDto;
 import ru.vivt.creditpipeline.api.model.ClientProfileDto;
 import ru.vivt.creditpipeline.api.model.CreateApplicationRequest;
+import ru.vivt.creditpipeline.api.model.DocumentDto;
+import ru.vivt.creditpipeline.api.model.DocumentType;
 import ru.vivt.creditpipeline.api.model.EmployeeProfileDto;
 import ru.vivt.creditpipeline.api.model.MeDto;
 import ru.vivt.creditpipeline.api.model.StatusChangeDto;
 import ru.vivt.creditpipeline.api.model.UpdateApplicationRequest;
 import ru.vivt.creditpipeline.api.model.UpsertBorrowerProfileRequest;
+import ru.vivt.creditpipeline.core.api.DocumentSummary;
 import ru.vivt.creditpipeline.core.application.command.CreateApplicationCommand;
 import ru.vivt.creditpipeline.core.application.command.UpdateApplicationCommand;
 import ru.vivt.creditpipeline.core.application.command.UpdateClientProfileCommand;
@@ -61,6 +64,9 @@ public interface ApplicationsWebMapper {
 
     BorrowerProfileDto toBorrowerProfileDto(BorrowerProfile profile);
 
+    @Mapping(target = "docType", source = "docType", qualifiedByName = "documentType")
+    DocumentDto toDocumentDto(DocumentSummary summary);
+
     ClientProfileDto toClientProfileDto(Client client);
 
     EmployeeProfileDto toEmployeeProfileDto(Employee employee);
@@ -88,5 +94,10 @@ public interface ApplicationsWebMapper {
     @Named("maskedPassport")
     default String maskedPassport(String passportNumber) {
         return PassportMasker.mask(passportNumber);
+    }
+
+    @Named("documentType")
+    default DocumentType documentType(String code) {
+        return DocumentType.valueOf(code);
     }
 }

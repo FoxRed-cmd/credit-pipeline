@@ -10,6 +10,7 @@ import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpServer;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
@@ -18,6 +19,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
@@ -28,11 +30,15 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.utility.DockerImageName;
 
 /**
- * Интеграционный тест на реальном PostgreSQL: Flyway, JPA и HTTP-слой проверяются
- * на той же схеме, что и стенд. Контейнер поднимается один раз на JVM.
+ * Интеграционный тест на реальных PostgreSQL и MinIO: Flyway, JPA, S3 и HTTP-слой
+ * проверяются на тех же контейнерах-образах, что и стенд. Контейнеры поднимаются один раз
+ * на JVM.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public abstract class ApiIntegrationTest {
@@ -47,11 +53,20 @@ public abstract class ApiIntegrationTest {
             .withUsername("credit_pipeline")
             .withPassword("credit_pipeline");
 
+    @SuppressWarnings("resource")
+    private static final GenericContainer<?> MINIO = new GenericContainer<>(
+                    DockerImageName.parse("bitnamilegacy/minio:2025.5.24"))
+            .withEnv("MINIO_ROOT_USER", "minioadmin")
+            .withEnv("MINIO_ROOT_PASSWORD", "minioadmin")
+            .withExposedPorts(9000)
+            .waitingFor(Wait.forHttp("/minio/health/live").forPort(9000).withStartupTimeout(Duration.ofMinutes(2)));
+
     private static final RSAKey SIGNING_KEY;
     private static final HttpServer JWKS_SERVER;
 
     static {
         POSTGRES.start();
+        MINIO.start();
         try {
             SIGNING_KEY = new RSAKeyGenerator(2048).keyID("test-key").generate();
             JWKS_SERVER = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -66,6 +81,7 @@ public abstract class ApiIntegrationTest {
             JWKS_SERVER.start();
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 JWKS_SERVER.stop(0);
+                MINIO.stop();
                 POSTGRES.stop();
             }));
         } catch (IOException | JOSEException exception) {
@@ -85,6 +101,15 @@ public abstract class ApiIntegrationTest {
         registry.add(
                 "app.security.jwk-set-uri",
                 () -> "http://127.0.0.1:" + JWKS_SERVER.getAddress().getPort() + "/certs");
+        registry.add("app.documents.endpoint", ApiIntegrationTest::minioUrl);
+        registry.add("app.documents.public-endpoint", ApiIntegrationTest::minioUrl);
+        registry.add("app.documents.access-key", () -> "minioadmin");
+        registry.add("app.documents.secret-key", () -> "minioadmin");
+        registry.add("app.documents.bucket", () -> "documents");
+    }
+
+    private static String minioUrl() {
+        return "http://" + MINIO.getHost() + ":" + MINIO.getMappedPort(9000);
     }
 
     protected HttpResponse<String> get(String path, String bearerToken) throws Exception {
@@ -110,6 +135,40 @@ public abstract class ApiIntegrationTest {
                 .header("Content-Type", "application/json")
                 .method("PATCH", HttpRequest.BodyPublishers.ofString(json));
         return send(request, bearerToken);
+    }
+
+    protected HttpResponse<String> delete(String path, String bearerToken) throws Exception {
+        return send(HttpRequest.newBuilder(URI.create(url(path))).DELETE(), bearerToken);
+    }
+
+    protected HttpResponse<String> postMultipart(
+            String path, String bearerToken, String docType, String fileName, String contentType, byte[] content)
+            throws Exception {
+        String boundary = "----creditpipeline" + UUID.randomUUID();
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        writeAscii(body, "--" + boundary + "\r\n");
+        writeAscii(body, "Content-Disposition: form-data; name=\"docType\"\r\n\r\n" + docType + "\r\n");
+        writeAscii(body, "--" + boundary + "\r\n");
+        writeAscii(
+                body,
+                "Content-Disposition: form-data; name=\"file\"; filename=\"" + fileName + "\"\r\n" + "Content-Type: "
+                        + contentType + "\r\n\r\n");
+        body.write(content);
+        writeAscii(body, "\r\n--" + boundary + "--\r\n");
+
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url(path)))
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()));
+        return send(request, bearerToken);
+    }
+
+    protected HttpResponse<byte[]> download(String url) throws Exception {
+        return HTTP.send(
+                HttpRequest.newBuilder(URI.create(url)).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+    }
+
+    private static void writeAscii(ByteArrayOutputStream body, String text) throws IOException {
+        body.write(text.getBytes(StandardCharsets.US_ASCII));
     }
 
     private HttpResponse<String> send(HttpRequest.Builder request, String bearerToken) throws Exception {

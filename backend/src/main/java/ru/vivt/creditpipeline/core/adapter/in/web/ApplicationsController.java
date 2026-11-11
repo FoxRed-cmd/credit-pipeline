@@ -84,6 +84,7 @@ public class ApplicationsController implements ApplicationsApi {
         ApplicationCardDto dto = mapper.toCard(card.application());
         dto.setHistory(card.history().stream().map(mapper::toStatusChange).toList());
         dto.setAllowedOperations(card.allowedOperations());
+        dto.setDocuments(card.documents().stream().map(mapper::toDocumentDto).toList());
         if (card.profile() != null) {
             dto.setProfile(mapper.toBorrowerProfileDto(card.profile()));
         }

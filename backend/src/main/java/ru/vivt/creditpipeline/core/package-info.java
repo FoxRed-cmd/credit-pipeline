@@ -13,7 +13,9 @@
  * <p>Зависимости направлены внутрь: {@code adapter → application → domain}. Наружу открыты
  * только {@code api/} и {@code error/}; остальное скрыто Spring Modulith.
  *
- * <p>Ядро не знает о спутниках; зависимости идут только «спутник → core».
+ * <p>Ядро не знает о спутниках; зависимости идут только «спутник → core». Для карточки
+ * заявки ядро объявляет порт {@code core.api.ApplicationDocumentsView}, а реализует его
+ * модуль документов: компиляционной зависимости на него нет.
  */
 @org.springframework.modulith.ApplicationModule(displayName = "Ядро", allowedDependencies = "api")
 package ru.vivt.creditpipeline.core;

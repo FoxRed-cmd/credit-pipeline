@@ -145,7 +145,7 @@ class ApplicationLifecycleApiTest extends ApiIntegrationTest {
     }
 
     @Test
-    void submitMovesDraftToSubmittedAndWritesHistory() throws Exception {
+    void submitStartsPipelineAndApplicationRequestsDocuments() throws Exception {
         String token = clientWithProfile();
         long id = createDraft(token);
         assertThat(put("/api/v1/applications/" + id + "/profile", token, BORROWER_PROFILE)
@@ -155,18 +155,26 @@ class ApplicationLifecycleApiTest extends ApiIntegrationTest {
         var submit = post("/api/v1/applications/" + id + "/submit", token, "");
 
         assertThat(submit.statusCode()).isEqualTo(200);
-        assertThat((String) JsonPath.read(submit.body(), "$.status")).isEqualTo("SUBMITTED");
+        assertThat((String) JsonPath.read(submit.body(), "$.status")).isEqualTo("NEEDS_DOCUMENTS");
 
         var card = get("/api/v1/applications/" + id, token);
-        assertThat((String) JsonPath.read(card.body(), "$.status")).isEqualTo("SUBMITTED");
+        assertThat((String) JsonPath.read(card.body(), "$.status")).isEqualTo("NEEDS_DOCUMENTS");
         List<Map<String, Object>> history = JsonPath.read(card.body(), "$.history");
-        assertThat(history).hasSize(2);
+        assertThat(history).hasSize(4);
         assertThat(history.get(1))
                 .containsEntry("from", "DRAFT")
                 .containsEntry("to", "SUBMITTED")
                 .containsEntry("event", "submit");
+        assertThat(history.get(2))
+                .containsEntry("from", "SUBMITTED")
+                .containsEntry("to", "DOCUMENT_CHECK")
+                .containsEntry("event", "autoCheck");
+        assertThat(history.get(3))
+                .containsEntry("from", "DOCUMENT_CHECK")
+                .containsEntry("to", "NEEDS_DOCUMENTS")
+                .containsEntry("event", "requestDocuments");
         assertThat((List<String>) JsonPath.read(card.body(), "$.allowedOperations"))
-                .isEmpty();
+                .containsExactly("uploadDocuments", "deleteDocument");
     }
 
     @Test
@@ -269,7 +277,7 @@ class ApplicationLifecycleApiTest extends ApiIntegrationTest {
         var card = get("/api/v1/applications/" + id, token("OFFICER"));
 
         assertThat(card.statusCode()).isEqualTo(200);
-        assertThat((String) JsonPath.read(card.body(), "$.status")).isEqualTo("SUBMITTED");
+        assertThat((String) JsonPath.read(card.body(), "$.status")).isEqualTo("NEEDS_DOCUMENTS");
         assertThat((String) JsonPath.read(card.body(), "$.client.passportMasked"))
                 .startsWith("****");
     }

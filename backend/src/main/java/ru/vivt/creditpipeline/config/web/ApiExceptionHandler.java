@@ -1,6 +1,8 @@
 package ru.vivt.creditpipeline.config.web;
 
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -10,16 +12,23 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import ru.vivt.creditpipeline.api.model.FieldError;
 import ru.vivt.creditpipeline.core.error.ApplicationNotFoundException;
 import ru.vivt.creditpipeline.core.error.BorrowerProfileRequiredException;
 import ru.vivt.creditpipeline.core.error.FieldValidationException;
 import ru.vivt.creditpipeline.core.error.InvalidStatusTransitionException;
 import ru.vivt.creditpipeline.core.error.ProfileRequiredException;
+import ru.vivt.creditpipeline.documents.error.DocumentNotFoundException;
+import ru.vivt.creditpipeline.documents.error.DocumentStorageException;
+import ru.vivt.creditpipeline.documents.error.DocumentTooLargeException;
+import ru.vivt.creditpipeline.documents.error.UnsupportedMediaTypeException;
 
 /** Переводит доменные ошибки в ProblemDetail с машинным {@code type}. */
 @RestControllerAdvice
 class ApiExceptionHandler {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     @ExceptionHandler(FieldValidationException.class)
     ResponseEntity<ProblemDetail> validationFailed(FieldValidationException exception) {
@@ -82,6 +91,40 @@ class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> notFound(ApplicationNotFoundException exception) {
         return response(ApiProblems.problem(
                 HttpStatus.NOT_FOUND, "/errors/not-found", "Заявка не найдена", exception.getMessage()));
+    }
+
+    @ExceptionHandler(DocumentNotFoundException.class)
+    ResponseEntity<ProblemDetail> documentNotFound(DocumentNotFoundException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.NOT_FOUND, "/errors/not-found", "Документ не найден", exception.getMessage()));
+    }
+
+    @ExceptionHandler({MaxUploadSizeExceededException.class, DocumentTooLargeException.class})
+    ResponseEntity<ProblemDetail> documentTooLarge(Exception exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.PAYLOAD_TOO_LARGE,
+                "/errors/document-too-large",
+                "Файл слишком большой",
+                "Максимальный размер документа — 10 МБ"));
+    }
+
+    @ExceptionHandler(UnsupportedMediaTypeException.class)
+    ResponseEntity<ProblemDetail> unsupportedMediaType(UnsupportedMediaTypeException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                "/errors/unsupported-media-type",
+                "Неподдерживаемый тип файла",
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(DocumentStorageException.class)
+    ResponseEntity<ProblemDetail> documentStorageUnavailable(DocumentStorageException exception) {
+        LOG.warn("Документ не сохранён в хранилище", exception);
+        return response(ApiProblems.problem(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "/errors/storage-unavailable",
+                "Хранилище документов недоступно",
+                "Повторите загрузку позже"));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
