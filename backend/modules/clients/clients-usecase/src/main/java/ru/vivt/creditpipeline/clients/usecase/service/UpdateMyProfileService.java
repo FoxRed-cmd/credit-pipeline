@@ -4,13 +4,14 @@ import java.util.Map;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ru.vivt.creditpipeline.accounts.api.CurrentUser;
-import ru.vivt.creditpipeline.accounts.api.CurrentUserQuery;
-import ru.vivt.creditpipeline.accounts.api.Role;
+import ru.vivt.creditpipeline.accounts.api.model.CurrentUser;
+import ru.vivt.creditpipeline.accounts.api.model.Role;
+import ru.vivt.creditpipeline.accounts.api.port.CurrentUserQuery;
 import ru.vivt.creditpipeline.clients.domain.model.Client;
 import ru.vivt.creditpipeline.clients.usecase.command.UpdateClientProfileCommand;
 import ru.vivt.creditpipeline.clients.usecase.port.in.UpdateMyProfile;
 import ru.vivt.creditpipeline.clients.usecase.port.out.ClientRepository;
+import ru.vivt.creditpipeline.clients.usecase.validation.ProfileRequestValidator;
 import ru.vivt.creditpipeline.sharedkernel.FieldValidationException;
 
 @Service

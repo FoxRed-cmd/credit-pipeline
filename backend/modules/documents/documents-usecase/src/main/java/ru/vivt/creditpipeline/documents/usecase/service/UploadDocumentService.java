@@ -5,7 +5,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ru.vivt.creditpipeline.applications.api.ApplicationDocumentFlow;
+import ru.vivt.creditpipeline.applications.api.port.ApplicationDocumentFlow;
 import ru.vivt.creditpipeline.documents.domain.model.Document;
 import ru.vivt.creditpipeline.documents.domain.service.DocumentPackagePolicy;
 import ru.vivt.creditpipeline.documents.usecase.command.UploadDocumentCommand;
@@ -14,6 +14,7 @@ import ru.vivt.creditpipeline.documents.usecase.port.out.DocumentRepository;
 import ru.vivt.creditpipeline.documents.usecase.port.out.DocumentStorage;
 import ru.vivt.creditpipeline.documents.usecase.result.DocumentWithLink;
 import ru.vivt.creditpipeline.documents.usecase.result.ValidatedFile;
+import ru.vivt.creditpipeline.documents.usecase.validation.DocumentFileValidator;
 
 /**
  * Проверяет доступ и файл, кладёт объект в хранилище и сохраняет метаданные.

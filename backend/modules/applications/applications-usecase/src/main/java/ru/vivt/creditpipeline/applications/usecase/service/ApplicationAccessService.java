@@ -1,13 +1,13 @@
 package ru.vivt.creditpipeline.applications.usecase.service;
 
 import org.springframework.stereotype.Service;
-import ru.vivt.creditpipeline.accounts.api.CurrentUser;
-import ru.vivt.creditpipeline.accounts.api.Role;
+import ru.vivt.creditpipeline.accounts.api.model.CurrentUser;
+import ru.vivt.creditpipeline.accounts.api.model.Role;
 import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
 import ru.vivt.creditpipeline.applications.usecase.port.out.CreditApplicationRepository;
-import ru.vivt.creditpipeline.clients.api.ClientDirectory;
+import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
 
 /**
  * Правила видимости заявки для текущего пользователя. Вызывается внутри транзакции

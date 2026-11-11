@@ -5,6 +5,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 import ru.vivt.creditpipeline.api.ClientProfileApi;
 import ru.vivt.creditpipeline.api.model.ClientProfileDto;
+import ru.vivt.creditpipeline.clients.adapter.web.mapper.ClientProfileWebMapper;
 import ru.vivt.creditpipeline.clients.usecase.port.in.UpdateMyProfile;
 
 @RestController

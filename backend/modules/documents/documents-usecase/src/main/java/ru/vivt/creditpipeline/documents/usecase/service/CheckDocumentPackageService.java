@@ -2,7 +2,7 @@ package ru.vivt.creditpipeline.documents.usecase.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ru.vivt.creditpipeline.applications.api.ApplicationDocumentFlow;
+import ru.vivt.creditpipeline.applications.api.port.ApplicationDocumentFlow;
 import ru.vivt.creditpipeline.documents.domain.model.DocumentType;
 import ru.vivt.creditpipeline.documents.domain.service.DocumentPackagePolicy;
 import ru.vivt.creditpipeline.documents.usecase.port.in.CheckDocumentPackage;

@@ -10,9 +10,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
-import ru.vivt.creditpipeline.accounts.api.UserDirectory;
-import ru.vivt.creditpipeline.accounts.api.UserSummary;
-import ru.vivt.creditpipeline.clients.api.ClientProfile;
+import ru.vivt.creditpipeline.accounts.api.model.UserSummary;
+import ru.vivt.creditpipeline.accounts.api.port.UserDirectory;
+import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
 import ru.vivt.creditpipeline.clients.domain.model.Client;
 import ru.vivt.creditpipeline.clients.usecase.port.out.ClientRepository;
 

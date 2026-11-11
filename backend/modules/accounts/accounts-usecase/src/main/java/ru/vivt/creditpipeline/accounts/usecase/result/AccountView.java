@@ -1,6 +1,6 @@
 package ru.vivt.creditpipeline.accounts.usecase.result;
 
-import ru.vivt.creditpipeline.accounts.api.CurrentUser;
+import ru.vivt.creditpipeline.accounts.api.model.CurrentUser;
 import ru.vivt.creditpipeline.accounts.domain.model.Employee;
 
 /**

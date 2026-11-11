@@ -6,13 +6,13 @@ import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ru.vivt.creditpipeline.accounts.api.CurrentUser;
-import ru.vivt.creditpipeline.accounts.api.CurrentUserQuery;
-import ru.vivt.creditpipeline.applications.api.ApplicationDocumentFlow;
-import ru.vivt.creditpipeline.applications.api.DocumentTypeLabels;
+import ru.vivt.creditpipeline.accounts.api.model.CurrentUser;
+import ru.vivt.creditpipeline.accounts.api.port.CurrentUserQuery;
 import ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException;
 import ru.vivt.creditpipeline.applications.api.event.ApplicationSubmittedEvent;
 import ru.vivt.creditpipeline.applications.api.event.DocumentsRequestedEvent;
+import ru.vivt.creditpipeline.applications.api.model.DocumentTypeLabels;
+import ru.vivt.creditpipeline.applications.api.port.ApplicationDocumentFlow;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationEvent;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
@@ -20,8 +20,8 @@ import ru.vivt.creditpipeline.applications.domain.model.StatusHistory;
 import ru.vivt.creditpipeline.applications.domain.service.ApplicationTransitions;
 import ru.vivt.creditpipeline.applications.usecase.port.out.CreditApplicationRepository;
 import ru.vivt.creditpipeline.applications.usecase.port.out.StatusHistoryRepository;
-import ru.vivt.creditpipeline.clients.api.ClientDirectory;
-import ru.vivt.creditpipeline.clients.api.ClientProfile;
+import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
+import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
 
 /**
  * Системные переходы вокруг документов: автопроверка пакета, запрос недостающих файлов,

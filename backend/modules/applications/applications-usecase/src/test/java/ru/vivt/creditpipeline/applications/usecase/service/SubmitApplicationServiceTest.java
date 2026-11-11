@@ -17,9 +17,9 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import ru.vivt.creditpipeline.accounts.api.CurrentUser;
-import ru.vivt.creditpipeline.accounts.api.CurrentUserQuery;
-import ru.vivt.creditpipeline.accounts.api.Role;
+import ru.vivt.creditpipeline.accounts.api.model.CurrentUser;
+import ru.vivt.creditpipeline.accounts.api.model.Role;
+import ru.vivt.creditpipeline.accounts.api.port.CurrentUserQuery;
 import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException;
 import ru.vivt.creditpipeline.applications.api.error.BorrowerProfileRequiredException;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
@@ -33,8 +33,8 @@ import ru.vivt.creditpipeline.applications.usecase.port.out.CreditApplicationRep
 import ru.vivt.creditpipeline.applications.usecase.port.out.StatusHistoryRepository;
 import ru.vivt.creditpipeline.applications.usecase.query.ApplicationSearchCriteria;
 import ru.vivt.creditpipeline.applications.usecase.result.ApplicationPage;
-import ru.vivt.creditpipeline.clients.api.ClientDirectory;
-import ru.vivt.creditpipeline.clients.api.ClientProfile;
+import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
+import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
 
 /** Сценарий отправки заявки без Spring: порты подменены ручными фейками. */
 class SubmitApplicationServiceTest {

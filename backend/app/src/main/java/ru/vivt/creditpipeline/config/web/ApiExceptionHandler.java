@@ -17,7 +17,7 @@ import ru.vivt.creditpipeline.api.model.FieldError;
 import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException;
 import ru.vivt.creditpipeline.applications.api.error.BorrowerProfileRequiredException;
 import ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException;
-import ru.vivt.creditpipeline.clients.api.ProfileRequiredException;
+import ru.vivt.creditpipeline.clients.api.error.ProfileRequiredException;
 import ru.vivt.creditpipeline.documents.api.error.DocumentNotFoundException;
 import ru.vivt.creditpipeline.documents.api.error.DocumentStorageException;
 import ru.vivt.creditpipeline.documents.api.error.DocumentTooLargeException;

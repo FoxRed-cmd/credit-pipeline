@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.concurrent.TimeUnit;
 import org.springframework.stereotype.Component;
+import ru.vivt.creditpipeline.documents.adapter.storage.config.DocumentStorageProperties;
 import ru.vivt.creditpipeline.documents.api.error.DocumentStorageException;
 import ru.vivt.creditpipeline.documents.usecase.port.out.DocumentStorage;
 import ru.vivt.creditpipeline.documents.usecase.port.out.PresignedUrl;
