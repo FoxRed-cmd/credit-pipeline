@@ -155,6 +155,8 @@ notifications-adapter-event → notifications-usecase, notifications-domain, app
 
 ```
 ru.vivt.creditpipeline.<module>.api
+ru.vivt.creditpipeline.<module>.api.model
+ru.vivt.creditpipeline.<module>.api.port
 ru.vivt.creditpipeline.<module>.api.event
 ru.vivt.creditpipeline.<module>.api.error
 ru.vivt.creditpipeline.<module>.domain.model
@@ -166,11 +168,20 @@ ru.vivt.creditpipeline.<module>.usecase.query
 ru.vivt.creditpipeline.<module>.usecase.result
 ru.vivt.creditpipeline.<module>.usecase.service
 ru.vivt.creditpipeline.<module>.adapter.web
+ru.vivt.creditpipeline.<module>.adapter.web.mapper
 ru.vivt.creditpipeline.<module>.adapter.persistence
+ru.vivt.creditpipeline.<module>.adapter.persistence.entity
+ru.vivt.creditpipeline.<module>.adapter.persistence.repository
+ru.vivt.creditpipeline.<module>.adapter.persistence.mapper
 ru.vivt.creditpipeline.<module>.adapter.event
 ru.vivt.creditpipeline.<module>.adapter.storage
+ru.vivt.creditpipeline.<module>.adapter.storage.config
 ru.vivt.creditpipeline.<module>.adapter.security
 ```
+
+Внутри адаптеров реализации портов остаются в корне адаптера, а технические классы
+группируются: JPA-сущности — `entity`, Spring Data-репозитории — `repository`,
+MapStruct-мапперы — `mapper`, `@ConfigurationProperties` — `config`.
 
 - `api` — листовой: без Spring, JPA и `ru.vivt.creditpipeline.api.model`.
 - `domain` — только JDK и `shared-kernel`.
@@ -443,6 +454,18 @@ read-модель, а не доменный enum.
 - [ ] `./scripts/check.sh`, `npm --prefix frontend run build`, `./run.sh up`.
 - [ ] ADR 0017 согласован со старыми ADR; старые помечены как заменённые.
 
+### Шаг 6. Раскладка внутри сабмодулей
+
+- [ ] В `*-api` публичные модели и enum-ы — в `api.model`, порты — в `api.port`, исключения —
+  в `api.error`, события — в `api.event`.
+- [ ] JPA-сущности, Spring Data-репозитории и MapStruct-мапперы разложены по `entity`,
+  `repository`, `mapper` внутри `adapter.persistence`.
+- [ ] Web-мапперы — в `adapter.web.mapper`; реализации портов и генератор остаются в корне
+  адаптера.
+- [ ] `DocumentStorageProperties` — в `adapter.storage.config`.
+- [ ] Валидаторы usecase — в `usecase.validation` во всех модулях.
+- [ ] ArchUnit-правила и фикстуры обновлены под новые пакеты; тесты зелёные.
+
 ## Критерии приёмки
 
 - `./backend/mvnw -f backend/pom.xml verify` собирает все модули.
@@ -458,6 +481,8 @@ read-модель, а не доменный enum.
 - `GET /me` и `PUT /me/profile` работают по прежним URL; фронтенд собирается.
 - Все существующие сценарии проходят; `DocumentApiTest` использует schema-qualified SQL.
 - `./run.sh up` поднимает стенд, backend видит схемы и применяет миграции.
+- Внутри адаптеров нет плоского пакета: сущности, репозитории и мапперы лежат в своих
+  подпакетах; usecase-валидаторы — в `usecase.validation`.
 
 ## Риски
 
