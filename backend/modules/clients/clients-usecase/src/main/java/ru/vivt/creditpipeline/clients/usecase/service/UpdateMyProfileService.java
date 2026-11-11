@@ -1,0 +1,93 @@
+package ru.vivt.creditpipeline.clients.usecase.service;
+
+import java.util.Map;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import ru.vivt.creditpipeline.accounts.api.CurrentUser;
+import ru.vivt.creditpipeline.accounts.api.CurrentUserQuery;
+import ru.vivt.creditpipeline.accounts.api.Role;
+import ru.vivt.creditpipeline.clients.domain.model.Client;
+import ru.vivt.creditpipeline.clients.usecase.command.UpdateClientProfileCommand;
+import ru.vivt.creditpipeline.clients.usecase.port.in.UpdateMyProfile;
+import ru.vivt.creditpipeline.clients.usecase.port.out.ClientRepository;
+import ru.vivt.creditpipeline.sharedkernel.FieldValidationException;
+
+@Service
+@Transactional
+public class UpdateMyProfileService implements UpdateMyProfile {
+
+    private final CurrentUserQuery currentUserQuery;
+    private final ClientRepository clients;
+    private final ProfileRequestValidator validator;
+
+    public UpdateMyProfileService(
+            CurrentUserQuery currentUserQuery, ClientRepository clients, ProfileRequestValidator validator) {
+        this.currentUserQuery = currentUserQuery;
+        this.clients = clients;
+        this.validator = validator;
+    }
+
+    @Override
+    public Client updateProfile(UpdateClientProfileCommand command) {
+        CurrentUser account = currentUserQuery.requireCurrentUser();
+        if (account.role() != Role.CLIENT) {
+            throw new AccessDeniedException("Профиль клиента доступен только роли CLIENT");
+        }
+
+        Map<String, String> errors = validator.validate(command);
+        if (!errors.isEmpty()) {
+            throw new FieldValidationException(errors);
+        }
+
+        UpdateClientProfileCommand normalized = normalized(command);
+        Client current = clients.findByUserId(account.id()).orElse(null);
+        assertPassportIsFree(normalized, current);
+
+        Client candidate = current == null
+                ? new Client(
+                        null,
+                        account.id(),
+                        normalized.lastName(),
+                        normalized.firstName(),
+                        normalized.middleName(),
+                        normalized.birthDate(),
+                        normalized.phone(),
+                        normalized.passportSeries(),
+                        normalized.passportNumber(),
+                        null)
+                : current.withProfile(
+                        normalized.lastName(),
+                        normalized.firstName(),
+                        normalized.middleName(),
+                        normalized.birthDate(),
+                        normalized.phone(),
+                        normalized.passportSeries(),
+                        normalized.passportNumber());
+        return clients.save(candidate);
+    }
+
+    private void assertPassportIsFree(UpdateClientProfileCommand command, Client current) {
+        clients.findByPassport(command.passportSeries(), command.passportNumber())
+                .filter(other -> current == null || !other.id().equals(current.id()))
+                .ifPresent(other -> {
+                    throw new FieldValidationException(
+                            Map.of("passportNumber", "Паспорт уже привязан к другому профилю"));
+                });
+    }
+
+    private static UpdateClientProfileCommand normalized(UpdateClientProfileCommand command) {
+        return new UpdateClientProfileCommand(
+                command.lastName().trim(),
+                command.firstName().trim(),
+                blankToNull(command.middleName()),
+                command.birthDate(),
+                command.phone().trim(),
+                command.passportSeries().trim(),
+                command.passportNumber().trim());
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+}

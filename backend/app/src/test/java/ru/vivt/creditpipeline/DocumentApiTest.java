@@ -261,7 +261,8 @@ class DocumentApiTest extends ApiIntegrationTest {
                 .doesNotContain("editProfile", "submit");
 
         Map<String, Object> notification = jdbc.queryForMap(
-                "select user_id, type, subject, body from notifications where application_id = ?", applicationId);
+                "select user_id, type, subject, body from notifications.notifications where application_id = ?",
+                applicationId);
         assertThat(notification.get("type")).isEqualTo("DOCUMENTS_REQUESTED");
         assertThat((String) notification.get("subject")).contains((String) JsonPath.read(card.body(), "$.number"));
         assertThat((String) notification.get("body"))
@@ -369,7 +370,7 @@ class DocumentApiTest extends ApiIntegrationTest {
 
     private void forceStatus(long applicationId, String status) {
         jdbc.update(
-                "update credit_applications set status = ?, "
+                "update applications.credit_applications set status = ?, "
                         + "approval_expires_at = case when ? = 'APPROVED' then ? else approval_expires_at end "
                         + "where id = ?",
                 status,

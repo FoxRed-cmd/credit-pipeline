@@ -1,5 +1,6 @@
 import {
   ApplicationsApi,
+  ClientProfileApi,
   Configuration,
   DocumentsApi,
   MeApi,
@@ -22,6 +23,7 @@ const configuration = new Configuration({
 });
 
 const meApi = new MeApi(configuration);
+const clientProfileApi = new ClientProfileApi(configuration);
 const applicationsApi = new ApplicationsApi(configuration);
 const documentsApi = new DocumentsApi(configuration);
 
@@ -30,7 +32,7 @@ export function fetchMe(): Promise<MeDto> {
 }
 
 export function saveProfile(profile: ClientProfileDto): Promise<ClientProfileDto> {
-  return meApi.meUpdateMyProfile({ clientProfileDto: profile });
+  return clientProfileApi.clientProfileUpdateMyProfile({ clientProfileDto: profile });
 }
 
 export function createApplication(request: CreateApplicationRequest) {

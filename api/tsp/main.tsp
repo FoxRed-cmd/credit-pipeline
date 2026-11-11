@@ -13,6 +13,7 @@ import "./models/admin.tsp";
 import "./models/dashboard.tsp";
 
 import "./routes/me.tsp";
+import "./routes/client-profile.tsp";
 import "./routes/applications.tsp";
 import "./routes/documents.tsp";
 import "./routes/contract.tsp";

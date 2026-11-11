@@ -42,7 +42,26 @@ class ArchitectureTest {
             ArchitectureRules.PERSISTENCE_ADAPTER_MUST_NOT_USE_WEB_ADAPTER;
 
     @ArchTest
+    static final ArchRule accountsApiMustBeLeaf = ArchitectureRules.ACCOUNTS_API_MUST_BE_LEAF;
+
+    @ArchTest
+    static final ArchRule clientsApiMustBeLeaf = ArchitectureRules.CLIENTS_API_MUST_BE_LEAF;
+
+    @ArchTest
+    static final ArchRule applicationsApiMustBeLeaf = ArchitectureRules.APPLICATIONS_API_MUST_BE_LEAF;
+
+    @ArchTest
     static final ArchRule documentsApiMustBeLeaf = ArchitectureRules.DOCUMENTS_API_MUST_BE_LEAF;
+
+    @ArchTest
+    static final ArchRule accountsDomainMustBeFrameworkFree = ArchitectureRules.ACCOUNTS_DOMAIN_MUST_BE_FRAMEWORK_FREE;
+
+    @ArchTest
+    static final ArchRule clientsDomainMustBeFrameworkFree = ArchitectureRules.CLIENTS_DOMAIN_MUST_BE_FRAMEWORK_FREE;
+
+    @ArchTest
+    static final ArchRule applicationsDomainMustBeFrameworkFree =
+            ArchitectureRules.APPLICATIONS_DOMAIN_MUST_BE_FRAMEWORK_FREE;
 
     @ArchTest
     static final ArchRule documentsDomainMustBeFrameworkFree =

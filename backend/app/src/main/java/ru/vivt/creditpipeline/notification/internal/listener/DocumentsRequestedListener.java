@@ -5,8 +5,8 @@ import java.time.OffsetDateTime;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import ru.vivt.creditpipeline.api.model.NotificationType;
+import ru.vivt.creditpipeline.applications.api.DocumentTypeLabels;
 import ru.vivt.creditpipeline.applications.api.event.DocumentsRequestedEvent;
-import ru.vivt.creditpipeline.core.api.DocumentTypeLabels;
 import ru.vivt.creditpipeline.notification.internal.entity.NotificationEntity;
 import ru.vivt.creditpipeline.notification.internal.repository.NotificationJpaRepository;
 
