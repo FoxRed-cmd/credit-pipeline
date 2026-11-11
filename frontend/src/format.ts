@@ -45,3 +45,16 @@ export function formatDate(value: Date | string | null | undefined): string {
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : dateFormatter.format(date);
 }
+
+export function formatBytes(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return "—";
+  }
+  if (value < 1024) {
+    return `${value} Б`;
+  }
+  if (value < 1024 * 1024) {
+    return `${(value / 1024).toFixed(1).replace(".", ",")} КБ`;
+  }
+  return `${(value / (1024 * 1024)).toFixed(2).replace(".", ",")} МБ`;
+}

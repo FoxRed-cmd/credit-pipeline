@@ -1,0 +1,145 @@
+package ru.vivt.creditpipeline.config.web;
+
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import ru.vivt.creditpipeline.api.model.FieldError;
+import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException;
+import ru.vivt.creditpipeline.applications.api.error.BorrowerProfileRequiredException;
+import ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException;
+import ru.vivt.creditpipeline.clients.api.error.ProfileRequiredException;
+import ru.vivt.creditpipeline.documents.api.error.DocumentNotFoundException;
+import ru.vivt.creditpipeline.documents.api.error.DocumentStorageException;
+import ru.vivt.creditpipeline.documents.api.error.DocumentTooLargeException;
+import ru.vivt.creditpipeline.documents.api.error.UnsupportedMediaTypeException;
+import ru.vivt.creditpipeline.sharedkernel.FieldValidationException;
+import ru.vivt.creditpipeline.sharedkernel.ForbiddenOperationException;
+
+/** Переводит доменные ошибки в ProblemDetail с машинным {@code type}. */
+@RestControllerAdvice
+class ApiExceptionHandler {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+    @ExceptionHandler(FieldValidationException.class)
+    ResponseEntity<ProblemDetail> validationFailed(FieldValidationException exception) {
+        ProblemDetail problem = validationProblem("Запрос не прошёл проверку полей");
+        problem.setProperty(
+                "errors",
+                exception.getFieldErrors().entrySet().stream()
+                        .map(entry -> new FieldError(entry.getKey(), entry.getValue()))
+                        .toList());
+        return response(problem);
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ResponseEntity<ProblemDetail> beanValidationFailed(MethodArgumentNotValidException exception) {
+        List<FieldError> errors = exception.getBindingResult().getFieldErrors().stream()
+                .map(error -> new FieldError(
+                        error.getField(),
+                        error.getDefaultMessage() == null ? "Некорректное значение" : error.getDefaultMessage()))
+                .toList();
+        ProblemDetail problem = validationProblem("Запрос не прошёл проверку полей");
+        problem.setProperty("errors", errors);
+        return response(problem);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ProblemDetail> unreadableBody(HttpMessageNotReadableException exception) {
+        return response(validationProblem("Тело запроса не удалось разобрать как JSON"));
+    }
+
+    @ExceptionHandler(ProfileRequiredException.class)
+    ResponseEntity<ProblemDetail> profileRequired(ProfileRequiredException exception) {
+        ProblemDetail problem = ApiProblems.problem(
+                HttpStatus.CONFLICT,
+                "/errors/profile-required",
+                "Требуется профиль клиента",
+                "Заполните профиль клиента, чтобы создавать заявки");
+        problem.setProperty("profileUrl", "/profile");
+        return response(problem);
+    }
+
+    @ExceptionHandler(BorrowerProfileRequiredException.class)
+    ResponseEntity<ProblemDetail> borrowerProfileRequired(BorrowerProfileRequiredException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.CONFLICT,
+                "/errors/borrower-profile-required",
+                "Требуется анкета заёмщика",
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(InvalidStatusTransitionException.class)
+    ResponseEntity<ProblemDetail> invalidStatusTransition(InvalidStatusTransitionException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.CONFLICT,
+                "/errors/invalid-status-transition",
+                "Недопустимый переход статуса",
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(ApplicationNotFoundException.class)
+    ResponseEntity<ProblemDetail> notFound(ApplicationNotFoundException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.NOT_FOUND, "/errors/not-found", "Заявка не найдена", exception.getMessage()));
+    }
+
+    @ExceptionHandler(DocumentNotFoundException.class)
+    ResponseEntity<ProblemDetail> documentNotFound(DocumentNotFoundException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.NOT_FOUND, "/errors/not-found", "Документ не найден", exception.getMessage()));
+    }
+
+    @ExceptionHandler({MaxUploadSizeExceededException.class, DocumentTooLargeException.class})
+    ResponseEntity<ProblemDetail> documentTooLarge(Exception exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.PAYLOAD_TOO_LARGE,
+                "/errors/document-too-large",
+                "Файл слишком большой",
+                "Максимальный размер документа — 10 МБ"));
+    }
+
+    @ExceptionHandler(UnsupportedMediaTypeException.class)
+    ResponseEntity<ProblemDetail> unsupportedMediaType(UnsupportedMediaTypeException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                "/errors/unsupported-media-type",
+                "Неподдерживаемый тип файла",
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(DocumentStorageException.class)
+    ResponseEntity<ProblemDetail> documentStorageUnavailable(DocumentStorageException exception) {
+        LOG.warn("Документ не сохранён в хранилище", exception);
+        return response(ApiProblems.problem(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "/errors/storage-unavailable",
+                "Хранилище документов недоступно",
+                "Повторите загрузку позже"));
+    }
+
+    @ExceptionHandler({AccessDeniedException.class, ForbiddenOperationException.class})
+    ResponseEntity<ProblemDetail> accessDenied(RuntimeException exception) {
+        return response(ApiProblems.forbidden());
+    }
+
+    private static ProblemDetail validationProblem(String detail) {
+        return ApiProblems.problem(HttpStatus.BAD_REQUEST, "/errors/validation-failed", "Ошибка валидации", detail);
+    }
+
+    private static ResponseEntity<ProblemDetail> response(ProblemDetail problem) {
+        return ResponseEntity.status(problem.getStatus())
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
+    }
+}

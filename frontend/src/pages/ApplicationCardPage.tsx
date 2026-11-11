@@ -1,9 +1,15 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { Alert, Button, Card, Col, Row } from "react-bootstrap";
+import { useState, type FormEvent } from "react";
+import { Alert, Button, Card, Col, Form, Row, Table } from "react-bootstrap";
 import { Link, useParams } from "react-router-dom";
-import { saveBorrowerProfile, submitApplication } from "../api/client";
+import {
+  deleteDocument,
+  saveBorrowerProfile,
+  submitApplication,
+  uploadDocument,
+} from "../api/client";
 import { applyFieldErrors, readProblem, type ApiProblem } from "../api/errors";
+import type { DocumentType } from "../api/generated";
 import { useApplication } from "../api/hooks";
 import { useProblem } from "../api/useProblem";
 import {
@@ -18,8 +24,11 @@ import { BorrowerProfileFields } from "../components/BorrowerProfileFields";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
 import { PageHeader } from "../components/PageChrome";
 import { StatusBadge } from "../components/StatusBadge";
-import { formatDate, formatDateTime, formatMoney } from "../format";
-import { EVENT_LABELS, STATUS_LABELS } from "../status";
+import { formatDate, formatDateTime, formatBytes, formatMoney } from "../format";
+import { DOCUMENT_TYPE_LABELS, EVENT_LABELS, STATUS_LABELS } from "../status";
+
+const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+const DOCUMENT_TYPES: DocumentType[] = ["PASSPORT", "INCOME_PROOF", "EMPLOYMENT_PROOF", "OTHER"];
 
 export function ApplicationCardPage() {
   const { id: idParam } = useParams();
@@ -34,6 +43,12 @@ export function ApplicationCardPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [docType, setDocType] = useState<DocumentType>("PASSPORT");
+  const [documentFile, setDocumentFile] = useState<File | null>(null);
+  const [draggingDocument, setDraggingDocument] = useState(false);
+  const [fileInputKey, setFileInputKey] = useState(0);
+  const [uploading, setUploading] = useState(false);
+  const [deletingDocumentId, setDeletingDocumentId] = useState<number | null>(null);
 
   if (!Number.isFinite(id)) {
     return (
@@ -60,6 +75,8 @@ export function ApplicationCardPage() {
 
   const canEditProfile = application.allowedOperations.includes("editProfile");
   const canSubmit = application.allowedOperations.includes("submit");
+  const canUploadDocuments = application.allowedOperations.includes("uploadDocuments");
+  const canDeleteDocuments = application.allowedOperations.includes("deleteDocument");
   const isDraft = application.status === "DRAFT";
 
   const refresh = () => {
@@ -95,6 +112,49 @@ export function ApplicationCardPage() {
       setActionProblem(await readProblem(mutationError));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleUploadDocument = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!documentFile) {
+      return;
+    }
+    if (documentFile.size > MAX_DOCUMENT_BYTES) {
+      setActionProblem({
+        type: "/errors/document-too-large",
+        title: "Файл слишком большой",
+        status: 413,
+        detail: "Максимальный размер документа — 10 МБ.",
+      });
+      return;
+    }
+    setUploading(true);
+    setActionProblem(null);
+    try {
+      await uploadDocument(id, documentFile, docType);
+      setDocumentFile(null);
+      setFileInputKey((key) => key + 1);
+      setNotice("Документ загружен. Если пакет стал полным, заявка продолжится автоматически.");
+      refresh();
+    } catch (mutationError) {
+      setActionProblem(await readProblem(mutationError));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDeleteDocument = async (documentId: number) => {
+    setDeletingDocumentId(documentId);
+    setActionProblem(null);
+    try {
+      await deleteDocument(id, documentId);
+      setNotice("Документ удалён.");
+      refresh();
+    } catch (mutationError) {
+      setActionProblem(await readProblem(mutationError));
+    } finally {
+      setDeletingDocumentId(null);
     }
   };
 
@@ -193,6 +253,125 @@ export function ApplicationCardPage() {
                       Отмена
                     </Button>
                   </div>
+                </form>
+              ) : null}
+            </Card.Body>
+          </Card>
+
+          <Card className="form-card mb-4">
+            <Card.Body>
+              <div className="d-flex justify-content-between align-items-start gap-3">
+                <h2 className="h4">Документы</h2>
+                <span className="text-muted small">{application.documents.length} шт.</span>
+              </div>
+
+              {application.status === "NEEDS_DOCUMENTS" ? (
+                <Alert variant="warning">
+                  Банк запросил документы. Загрузите паспорт, подтверждение дохода и подтверждение
+                  занятости — после последнего файла заявка продолжится автоматически.
+                </Alert>
+              ) : null}
+
+              {application.documents.length === 0 ? (
+                <p className="text-muted">
+                  Документов пока нет. Пакет полон, когда приложены паспорт, подтверждение дохода и
+                  занятости.
+                </p>
+              ) : (
+                <div className="table-responsive">
+                  <Table size="sm" className="align-middle mb-3">
+                    <thead>
+                      <tr>
+                        <th>Тип</th>
+                        <th>Файл</th>
+                        <th>Размер</th>
+                        <th>Загружен</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {application.documents.map((document) => (
+                        <tr key={document.id}>
+                          <td>{DOCUMENT_TYPE_LABELS[document.docType] ?? document.docType}</td>
+                          <td>
+                            <a href={document.downloadUrl} target="_blank" rel="noreferrer">
+                              {document.fileName}
+                            </a>
+                          </td>
+                          <td>{formatBytes(document.sizeBytes)}</td>
+                          <td>{formatDateTime(document.uploadedAt)}</td>
+                          <td className="text-end">
+                            {canDeleteDocuments ? (
+                              <Button
+                                variant="outline-danger"
+                                size="sm"
+                                disabled={deletingDocumentId === document.id}
+                                onClick={() => void handleDeleteDocument(document.id)}
+                              >
+                                {deletingDocumentId === document.id ? "Удаляем…" : "Удалить"}
+                              </Button>
+                            ) : null}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                </div>
+              )}
+
+              {canUploadDocuments ? (
+                <form onSubmit={handleUploadDocument}>
+                  <Row className="g-2 align-items-end">
+                    <Col sm={4}>
+                      <Form.Label className="small text-muted mb-1">Тип документа</Form.Label>
+                      <Form.Select
+                        value={docType}
+                        onChange={(event) => setDocType(event.target.value as DocumentType)}
+                      >
+                        {DOCUMENT_TYPES.map((type) => (
+                          <option key={type} value={type}>
+                            {DOCUMENT_TYPE_LABELS[type]}
+                          </option>
+                        ))}
+                      </Form.Select>
+                    </Col>
+                    <Col sm={6}>
+                      <Form.Label className="small text-muted mb-1">Файл</Form.Label>
+                      <div
+                        className={`document-drop${draggingDocument ? " document-drop--active" : ""}`}
+                        onDragOver={(event) => {
+                          event.preventDefault();
+                          setDraggingDocument(true);
+                        }}
+                        onDragLeave={() => setDraggingDocument(false)}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          setDraggingDocument(false);
+                          const dropped = event.dataTransfer.files?.[0];
+                          if (dropped) {
+                            setDocumentFile(dropped);
+                          }
+                        }}
+                      >
+                        <Form.Control
+                          key={fileInputKey}
+                          type="file"
+                          accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                          onChange={(event) =>
+                            setDocumentFile((event.target as HTMLInputElement).files?.[0] ?? null)
+                          }
+                        />
+                        <Form.Text className="text-muted">
+                          PDF, JPEG или PNG до 10 МБ. Можно перетащить файл сюда.
+                        </Form.Text>
+                      </div>
+                    </Col>
+                    <Col sm={2}>
+                      <Button type="submit" className="w-100" disabled={!documentFile || uploading}>
+                        {uploading ? "Загружаем…" : "Загрузить"}
+                      </Button>
+                    </Col>
+                  </Row>
                 </form>
               ) : null}
             </Card.Body>

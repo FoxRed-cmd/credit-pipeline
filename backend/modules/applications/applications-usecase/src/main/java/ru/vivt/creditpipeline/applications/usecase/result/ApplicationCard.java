@@ -1,0 +1,17 @@
+package ru.vivt.creditpipeline.applications.usecase.result;
+
+import java.util.List;
+import ru.vivt.creditpipeline.applications.api.model.DocumentSummary;
+import ru.vivt.creditpipeline.applications.domain.model.BorrowerProfile;
+import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
+import ru.vivt.creditpipeline.applications.domain.model.StatusHistory;
+import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
+
+/** Карточка заявки: агрегат, клиент, анкета, документы, история и доступные действия. */
+public record ApplicationCard(
+        CreditApplication application,
+        ClientProfile client,
+        BorrowerProfile profile,
+        List<DocumentSummary> documents,
+        List<StatusHistory> history,
+        List<String> allowedOperations) {}

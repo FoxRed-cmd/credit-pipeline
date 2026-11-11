@@ -1,5 +1,10 @@
 # Clean architecture для `core` — учебный выбор
 
+> **Обновление:** идея Clean сохранена, но `core` разделён на `accounts`, `clients` и
+> `applications`, а кольца стали реальными Maven-модулями — ADR
+> [0017](0017-maven-modules-and-schema-per-module.md). Компромисс с
+> `@Service`/`@Transactional` в use case сохраняется.
+
 ## Контекст
 
 ADR 0014 выбрал для проекта modular monolith + hex-lite: модуль по бизнес-возможности,

@@ -24,7 +24,7 @@ npm --prefix frontend run build
 """
 
 [tasks.test]
-description = "Тесты backend на Testcontainers: JUnit, ArchUnit, Spring Modulith"
+description = "Тесты backend на Testcontainers: JUnit, ArchUnit"
 run = "./scripts/test-backend.sh -B test"
 
 [tasks.check]
@@ -51,7 +51,7 @@ run = "npm --prefix api run spec"
 [tasks."backend:dev"]
 description = "Запустить backend локально (нужен Keycloak на localhost:8081)"
 env = { APP_SECURITY_ISSUER = "http://localhost:8081/realms/credit-pipeline", APP_SECURITY_JWK_SET_URI = "http://localhost:8081/realms/credit-pipeline/protocol/openid-connect/certs" }
-run = "./backend/mvnw -B -f backend/pom.xml spring-boot:run"
+run = "./backend/mvnw -B -q -f backend/pom.xml -DskipTests install && ./backend/mvnw -B -f backend/pom.xml -pl app spring-boot:run"
 
 [tasks."frontend:dev"]
 description = "Запустить frontend с Vite (прокси на backend)"

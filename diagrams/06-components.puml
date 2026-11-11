@@ -1,0 +1,110 @@
+@startuml
+' Дополнительная диаграмма — компоненты Maven-агрегатора (ADR 0017).
+!pragma layout smetana
+!include style.puml
+skinparam componentStyle rectangle
+left to right direction
+
+package "backend/pom.xml — агрегатор" {
+  [app] as app
+  [contract] as contract
+  [shared-kernel] as shared
+
+  package "modules/accounts" {
+    [accounts-api] as accountsApi
+    [accounts-domain] as accountsDomain
+    [accounts-usecase] as accountsUsecase
+    [accounts-adapter-web] as accountsWeb
+    [accounts-adapter-security] as accountsSecurity
+    [accounts-adapter-persistence] as accountsPersistence
+  }
+
+  package "modules/clients" {
+    [clients-api] as clientsApi
+    [clients-domain] as clientsDomain
+    [clients-usecase] as clientsUsecase
+    [clients-adapter-web] as clientsWeb
+    [clients-adapter-persistence] as clientsPersistence
+  }
+
+  package "modules/applications" {
+    [applications-api] as applicationsApi
+    [applications-domain] as applicationsDomain
+    [applications-usecase] as applicationsUsecase
+    [applications-adapter-web] as applicationsWeb
+    [applications-adapter-persistence] as applicationsPersistence
+  }
+
+  package "modules/documents" {
+    [documents-api] as documentsApi
+    [documents-domain] as documentsDomain
+    [documents-usecase] as documentsUsecase
+    [documents-adapter-web] as documentsWeb
+    [documents-adapter-persistence] as documentsPersistence
+    [documents-adapter-storage] as documentsStorage
+    [documents-adapter-event] as documentsEvent
+  }
+
+  package "modules/notifications" {
+    [notifications-domain] as notificationsDomain
+    [notifications-usecase] as notificationsUsecase
+    [notifications-adapter-persistence] as notificationsPersistence
+    [notifications-adapter-event] as notificationsEvent
+  }
+}
+
+app --> accountsWeb
+app --> accountsSecurity
+app --> accountsPersistence
+app --> clientsWeb
+app --> clientsPersistence
+app --> applicationsWeb
+app --> applicationsPersistence
+app --> documentsWeb
+app --> documentsPersistence
+app --> documentsStorage
+app --> documentsEvent
+app --> notificationsPersistence
+app --> notificationsEvent
+app --> contract
+
+accountsWeb --> accountsUsecase
+accountsWeb --> clientsApi
+accountsSecurity --> accountsUsecase
+accountsPersistence --> accountsUsecase
+accountsUsecase --> accountsDomain
+accountsUsecase --> accountsApi
+
+clientsWeb --> clientsUsecase
+clientsWeb --> accountsApi
+clientsPersistence --> clientsUsecase
+clientsUsecase --> clientsDomain
+clientsUsecase --> clientsApi
+clientsUsecase --> accountsApi
+
+applicationsWeb --> applicationsUsecase
+applicationsWeb --> clientsApi
+applicationsPersistence --> applicationsUsecase
+applicationsUsecase --> applicationsDomain
+applicationsUsecase --> applicationsApi
+applicationsUsecase --> accountsApi
+applicationsUsecase --> clientsApi
+
+documentsWeb --> documentsUsecase
+documentsPersistence --> documentsUsecase
+documentsStorage --> documentsUsecase
+documentsEvent --> documentsUsecase
+documentsUsecase --> documentsDomain
+documentsUsecase --> documentsApi
+documentsUsecase --> applicationsApi
+
+notificationsPersistence --> notificationsUsecase
+notificationsEvent --> notificationsUsecase
+notificationsUsecase --> notificationsDomain
+notificationsEvent --> applicationsApi
+
+accountsDomain --> shared
+clientsDomain --> shared
+applicationsDomain --> shared
+
+@enduml

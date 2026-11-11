@@ -1,4 +1,4 @@
-import type { ApplicationStatus } from "./api/generated";
+import type { ApplicationStatus, DocumentType } from "./api/generated";
 
 export const STATUS_LABELS: Record<ApplicationStatus, string> = {
   DRAFT: "Черновик",
@@ -48,4 +48,11 @@ export const EVENT_LABELS: Record<string, string> = {
   expireOffer: "Срок одобрения истёк",
   issue: "Кредит выдан",
   issueManually: "Кредит выдан специалистом",
+};
+
+export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
+  PASSPORT: "Паспорт",
+  INCOME_PROOF: "Подтверждение дохода",
+  EMPLOYMENT_PROOF: "Подтверждение занятости",
+  OTHER: "Другой документ",
 };
