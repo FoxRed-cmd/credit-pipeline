@@ -40,4 +40,11 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule persistenceAdapterMustNotUseWebAdapter =
             ArchitectureRules.PERSISTENCE_ADAPTER_MUST_NOT_USE_WEB_ADAPTER;
+
+    @ArchTest
+    static final ArchRule documentsApiMustBeLeaf = ArchitectureRules.DOCUMENTS_API_MUST_BE_LEAF;
+
+    @ArchTest
+    static final ArchRule documentsDomainMustBeFrameworkFree =
+            ArchitectureRules.DOCUMENTS_DOMAIN_MUST_BE_FRAMEWORK_FREE;
 }

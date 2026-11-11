@@ -58,7 +58,7 @@ class DocumentApiTest extends ApiIntegrationTest {
                 .isNotBlank();
 
         String storageKey = jdbc.queryForObject(
-                "select storage_key from application_documents where id = ?", String.class, documentId);
+                "select storage_key from documents.application_documents where id = ?", String.class, documentId);
         assertThat(storageKey).matches("applications/" + applicationId + "/[0-9a-f-]{36}\\.pdf");
 
         var downloaded = download((String) JsonPath.read(response.body(), "$.downloadUrl"));
@@ -84,7 +84,7 @@ class DocumentApiTest extends ApiIntegrationTest {
         assertThat((String) JsonPath.read(response.body(), "$.mimeType")).isEqualTo("image/jpeg");
         long documentId = ((Number) JsonPath.read(response.body(), "$.id")).longValue();
         String storageKey = jdbc.queryForObject(
-                "select storage_key from application_documents where id = ?", String.class, documentId);
+                "select storage_key from documents.application_documents where id = ?", String.class, documentId);
         assertThat(storageKey).endsWith(".jpg");
     }
 
@@ -361,7 +361,9 @@ class DocumentApiTest extends ApiIntegrationTest {
 
     private int countDocuments(long applicationId) {
         Integer count = jdbc.queryForObject(
-                "select count(*) from application_documents where application_id = ?", Integer.class, applicationId);
+                "select count(*) from documents.application_documents where application_id = ?",
+                Integer.class,
+                applicationId);
         return count == null ? 0 : count;
     }
 

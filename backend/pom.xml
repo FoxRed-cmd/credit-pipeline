@@ -23,6 +23,7 @@
     <module>contract</module>
     <module>app</module>
     <module>modules/applications</module>
+    <module>modules/documents</module>
   </modules>
 
   <properties>
@@ -50,6 +51,41 @@
       <dependency>
         <groupId>ru.vivt.creditpipeline</groupId>
         <artifactId>applications-api</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>documents-api</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>documents-domain</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>documents-usecase</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>documents-adapter-web</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>documents-adapter-persistence</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>documents-adapter-storage</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>documents-adapter-event</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

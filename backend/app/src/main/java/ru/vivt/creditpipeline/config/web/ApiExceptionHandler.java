@@ -18,10 +18,10 @@ import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundExceptio
 import ru.vivt.creditpipeline.applications.api.error.BorrowerProfileRequiredException;
 import ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException;
 import ru.vivt.creditpipeline.core.error.ProfileRequiredException;
-import ru.vivt.creditpipeline.documents.error.DocumentNotFoundException;
-import ru.vivt.creditpipeline.documents.error.DocumentStorageException;
-import ru.vivt.creditpipeline.documents.error.DocumentTooLargeException;
-import ru.vivt.creditpipeline.documents.error.UnsupportedMediaTypeException;
+import ru.vivt.creditpipeline.documents.api.error.DocumentNotFoundException;
+import ru.vivt.creditpipeline.documents.api.error.DocumentStorageException;
+import ru.vivt.creditpipeline.documents.api.error.DocumentTooLargeException;
+import ru.vivt.creditpipeline.documents.api.error.UnsupportedMediaTypeException;
 import ru.vivt.creditpipeline.sharedkernel.FieldValidationException;
 
 /** Переводит доменные ошибки в ProblemDetail с машинным {@code type}. */

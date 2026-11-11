@@ -1,0 +1,65 @@
+package ru.vivt.creditpipeline.documents.usecase.service;
+
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import ru.vivt.creditpipeline.applications.api.ApplicationDocumentFlow;
+import ru.vivt.creditpipeline.documents.domain.model.Document;
+import ru.vivt.creditpipeline.documents.domain.service.DocumentPackagePolicy;
+import ru.vivt.creditpipeline.documents.usecase.command.UploadDocumentCommand;
+import ru.vivt.creditpipeline.documents.usecase.port.in.UploadDocument;
+import ru.vivt.creditpipeline.documents.usecase.port.out.DocumentRepository;
+import ru.vivt.creditpipeline.documents.usecase.port.out.DocumentStorage;
+import ru.vivt.creditpipeline.documents.usecase.result.DocumentWithLink;
+import ru.vivt.creditpipeline.documents.usecase.result.ValidatedFile;
+
+/**
+ * Проверяет доступ и файл, кладёт объект в хранилище и сохраняет метаданные.
+ * После сохранения сообщает модулю заявок, стал ли пакет полным.
+ */
+@Service
+@Transactional
+public class UploadDocumentService implements UploadDocument {
+
+    private final ApplicationDocumentFlow flow;
+    private final DocumentRepository documents;
+    private final DocumentStorage storage;
+    private final DocumentFileValidator validator;
+    private final DocumentPackagePolicy packagePolicy;
+    private final Clock clock;
+
+    public UploadDocumentService(
+            ApplicationDocumentFlow flow, DocumentRepository documents, DocumentStorage storage, Clock clock) {
+        this.flow = flow;
+        this.documents = documents;
+        this.storage = storage;
+        this.validator = new DocumentFileValidator();
+        this.packagePolicy = new DocumentPackagePolicy();
+        this.clock = clock;
+    }
+
+    @Override
+    public DocumentWithLink upload(UploadDocumentCommand command) {
+        long applicationId = command.applicationId();
+        long uploadedBy = flow.requireUploadAllowed(applicationId);
+        ValidatedFile file = validator.validate(command.originalFileName(), command.content());
+        String storageKey = "applications/%d/%s.%s".formatted(applicationId, UUID.randomUUID(), file.extension());
+
+        storage.put(storageKey, command.content(), file.mimeType());
+        Document saved = documents.save(new Document(
+                0L,
+                applicationId,
+                command.docType(),
+                file.fileName(),
+                file.mimeType(),
+                file.sizeBytes(),
+                storageKey,
+                uploadedBy,
+                OffsetDateTime.now(clock)));
+
+        flow.documentUploaded(applicationId, packagePolicy.isComplete(documents.findDocTypes(applicationId)));
+        return new DocumentWithLink(saved, storage.presign(storageKey));
+    }
+}

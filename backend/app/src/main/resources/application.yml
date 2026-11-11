@@ -18,6 +18,9 @@ spring:
           time_zone: UTC
   flyway:
     enabled: true
+    locations:
+      - classpath:db/migration
+      - classpath:db/migration/documents
   servlet:
     multipart:
       max-file-size: 10MB
