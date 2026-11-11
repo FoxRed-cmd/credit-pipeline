@@ -19,7 +19,6 @@ spring:
   flyway:
     enabled: true
     locations:
-      - classpath:db/migration
       - classpath:db/migration/accounts
       - classpath:db/migration/clients
       - classpath:db/migration/applications
