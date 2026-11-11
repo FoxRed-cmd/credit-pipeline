@@ -13,7 +13,7 @@ import ru.vivt.creditpipeline.api.model.NotificationType;
 
 /** Уведомление в личном списке пользователя. Ссылки на заявку и пользователя — только id. */
 @Entity
-@Table(name = "notifications")
+@Table(schema = "notifications", name = "notifications")
 public class NotificationEntity {
 
     @Id

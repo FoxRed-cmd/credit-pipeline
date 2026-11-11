@@ -18,62 +18,62 @@ class ArchitectureRulesFailTest {
     void webRuleFailsWhenWebUsesRepository() {
         assertThatThrownBy(() -> ArchitectureRules.WEB_MUST_NOT_USE_REPOSITORIES.check(fixtures))
                 .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("fixtures.web.WebFixture");
+                .hasMessageContaining("fixtures.adapter.web.WebFixture");
     }
 
     @Test
     void domainRuleFailsWhenDomainUsesWeb() {
         assertThatThrownBy(() -> ArchitectureRules.DOMAIN_MUST_NOT_USE_WEB.check(fixtures))
                 .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("fixtures.core.CoreFixture");
+                .hasMessageContaining("fixtures.domain.DomainUsesWebFixture");
     }
 
     @Test
-    void domainLayeringRuleFailsWhenDomainUsesApplication() {
+    void domainLayeringRuleFailsWhenDomainUsesUsecase() {
         assertThatThrownBy(() -> ArchitectureRules.DOMAIN_MUST_NOT_DEPEND_ON_OUTER_LAYERS.check(fixtures))
                 .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("fixtures.core.domain.model.DomainUsesApplicationFixture");
+                .hasMessageContaining("fixtures.domain.DomainUsesUsecaseFixture");
     }
 
     @Test
     void domainFrameworkRuleFailsWhenDomainUsesSpring() {
         assertThatThrownBy(() -> ArchitectureRules.DOMAIN_MUST_NOT_USE_FRAMEWORKS_OR_API_DTOS.check(fixtures))
                 .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("fixtures.core.domain.model.DomainUsesFrameworkFixture");
+                .hasMessageContaining("fixtures.domain.DomainUsesFrameworkFixture");
     }
 
     @Test
     void domainContractRuleFailsWhenDomainUsesModuleError() {
         assertThatThrownBy(() -> ArchitectureRules.DOMAIN_MUST_NOT_DEPEND_ON_MODULE_CONTRACTS.check(fixtures))
                 .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("fixtures.core.domain.model.DomainUsesErrorFixture");
+                .hasMessageContaining("fixtures.domain.DomainUsesModuleContractFixture");
     }
 
     @Test
-    void applicationRuleFailsWhenApplicationUsesAdapter() {
+    void applicationRuleFailsWhenUsecaseUsesAdapter() {
         assertThatThrownBy(() -> ArchitectureRules.APPLICATION_MUST_NOT_DEPEND_ON_ADAPTERS.check(fixtures))
                 .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("fixtures.core.application.service.ApplicationUsesAdapterFixture");
+                .hasMessageContaining("fixtures.usecase.UsecaseUsesAdapterFixture");
     }
 
     @Test
-    void applicationPersistenceRuleFailsWhenApplicationUsesSpringData() {
+    void applicationPersistenceRuleFailsWhenUsecaseUsesSpringData() {
         assertThatThrownBy(() -> ArchitectureRules.APPLICATION_MUST_NOT_USE_PERSISTENCE_TECHNOLOGY.check(fixtures))
                 .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("fixtures.core.application.service.ApplicationUsesSpringDataFixture");
+                .hasMessageContaining("fixtures.usecase.UsecaseUsesSpringDataFixture");
     }
 
     @Test
     void webAdapterRuleFailsWhenWebUsesPersistence() {
         assertThatThrownBy(() -> ArchitectureRules.WEB_ADAPTER_MUST_NOT_USE_PERSISTENCE_ADAPTER.check(fixtures))
                 .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("fixtures.core.adapter.in.web.WebUsesPersistenceFixture");
+                .hasMessageContaining("fixtures.adapter.web.WebUsesPersistenceFixture");
     }
 
     @Test
     void persistenceAdapterRuleFailsWhenPersistenceUsesWeb() {
         assertThatThrownBy(() -> ArchitectureRules.PERSISTENCE_ADAPTER_MUST_NOT_USE_WEB_ADAPTER.check(fixtures))
                 .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("fixtures.core.adapter.out.persistence.adapter.PersistenceUsesWebFixture");
+                .hasMessageContaining("fixtures.adapter.persistence.PersistenceUsesWebFixture");
     }
 }

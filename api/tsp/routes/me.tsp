@@ -10,9 +10,4 @@ interface Me {
   @get
   @route("/api/v1/me")
   getMe(): MeDto;
-
-  @doc("Создать или обновить профиль клиента.")
-  @put
-  @route("/api/v1/me/profile")
-  updateMyProfile(@body body: ClientProfileDto): ClientProfileDto;
 }
