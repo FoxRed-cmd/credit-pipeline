@@ -1,11 +1,12 @@
 @startuml
 ' Рисунок 3.1 — диаграмма классов.
+!pragma layout smetana
 !include style.puml
 hide empty members
 skinparam packageStyle rectangle
 skinparam classAttributeIconSize 0
 
-package "core.domain" as domain {
+package "domain.model — accounts, clients, applications, notifications" as domain {
   abstract class UserProfile {
     - id : UUID
     - email : String
@@ -105,7 +106,7 @@ package "core.domain" as domain {
   }
 }
 
-package "core.policy" as policy {
+package "applications.domain.model / service" as policy {
   enum ApplicationStatus {
     DRAFT
     SUBMITTED

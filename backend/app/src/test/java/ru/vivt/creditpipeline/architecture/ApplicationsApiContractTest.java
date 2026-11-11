@@ -40,12 +40,13 @@ class ApplicationsApiContractTest {
     }
 
     @Test
-    void leafRuleFailsWhenApiUsesSpring() {
+    void leafRuleFailsWhenApiUsesSpringOrGeneratedDto() {
         JavaClasses fixtures = new ClassFileImporter().importPackages("fixtures.applications.api");
 
         assertThatThrownBy(() -> ArchitectureRules.apiMustBeLeaf("fixtures.applications.api..")
                         .check(fixtures))
                 .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("fixtures.applications.api.ApiUsesSpringFixture");
+                .hasMessageContaining("fixtures.applications.api.ApiUsesSpringFixture")
+                .hasMessageContaining("fixtures.applications.api.ApiUsesGeneratedDtoFixture");
     }
 }

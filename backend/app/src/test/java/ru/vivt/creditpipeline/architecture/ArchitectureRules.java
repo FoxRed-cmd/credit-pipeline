@@ -1,6 +1,7 @@
 package ru.vivt.creditpipeline.architecture;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.tngtech.archunit.lang.ArchRule;
 
@@ -39,7 +40,7 @@ public final class ArchitectureRules {
             .resideInAPackage("..domain..")
             .should()
             .dependOnClassesThat()
-            .resideInAnyPackage("org.springframework..", "jakarta..", "ru.vivt.creditpipeline.api.model..")
+            .resideInAnyPackage("org.springframework..", "jakarta..", "org.hibernate..", "ru.vivt.creditpipeline.api..")
             .because("домен должен тестироваться и читаться без Spring, JPA и сгенерированного контракта");
 
     public static final ArchRule DOMAIN_MUST_NOT_DEPEND_ON_MODULE_CONTRACTS = noClasses()
@@ -66,21 +67,12 @@ public final class ArchitectureRules {
             .resideInAnyPackage("org.springframework.data..", "jakarta.persistence..")
             .because("Specification, Pageable и Sort — детали persistence-адаптера, а не сценария");
 
-    public static final ArchRule WEB_ADAPTER_MUST_NOT_USE_PERSISTENCE_ADAPTER = noClasses()
-            .that()
-            .resideInAPackage("..adapter.web..")
-            .should()
-            .dependOnClassesThat()
-            .resideInAPackage("..adapter.persistence..")
-            .because("web-адаптер вызывает входные порты, а не persistence-адаптер");
-
-    public static final ArchRule PERSISTENCE_ADAPTER_MUST_NOT_USE_WEB_ADAPTER = noClasses()
-            .that()
-            .resideInAPackage("..adapter.persistence..")
-            .should()
-            .dependOnClassesThat()
-            .resideInAPackage("..adapter.web..")
-            .because("адаптеры не знают друг о друге");
+    /**
+     * Адаптеры независимы: web, persistence, storage, event и security одного или разных
+     * модулей не зависят друг от друга, а общаются через usecase-порты. Слайсы по виду
+     * адаптера покрывают все пары сразу, а не только web ↔ persistence.
+     */
+    public static final ArchRule ADAPTERS_MUST_NOT_DEPEND_ON_EACH_OTHER = adaptersMustNotDependOnEachOther();
 
     /** Пакет опубликованного контракта заявок; листовой Maven-модуль без единой зависимости. */
     public static final String APPLICATIONS_API_PACKAGE = "ru.vivt.creditpipeline.applications.api..";
@@ -151,7 +143,8 @@ public final class ArchitectureRules {
                 .resideInAnyPackage(
                         "org.springframework..",
                         "jakarta..",
-                        "ru.vivt.creditpipeline.api.model..",
+                        "org.hibernate..",
+                        "ru.vivt.creditpipeline.api..",
                         "ru.vivt.creditpipeline.sharedkernel..",
                         "..domain..",
                         "..usecase..",
@@ -177,7 +170,8 @@ public final class ArchitectureRules {
                 .resideInAnyPackage(
                         "org.springframework..",
                         "jakarta..",
-                        "ru.vivt.creditpipeline.api.model..",
+                        "org.hibernate..",
+                        "ru.vivt.creditpipeline.api..",
                         "..api..",
                         "..usecase..",
                         "..adapter..",
@@ -205,6 +199,14 @@ public final class ArchitectureRules {
                         "ru.vivt.creditpipeline.applications.usecase..",
                         "ru.vivt.creditpipeline.applications.adapter..")
                 .because("слушатель уведомлений знает только опубликованный applications-api");
+    }
+
+    /** Адаптеры одного или разных модулей не зависят друг от друга напрямую. */
+    public static ArchRule adaptersMustNotDependOnEachOther() {
+        return slices().matching("..adapter.(*)..")
+                .should()
+                .notDependOnEachOther()
+                .because("адаптеры общаются через usecase-порты, а не друг с другом");
     }
 
     private ArchitectureRules() {}

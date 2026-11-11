@@ -1,0 +1,65 @@
+@startuml
+' Дополнительная диаграмма — пакеты Clean-колец внутри бизнес-модуля (ADR 0017).
+!pragma layout smetana
+!include style.puml
+skinparam componentStyle rectangle
+top to bottom direction
+
+package "Frameworks & Drivers" {
+  [app\nSpring Boot, security, Flyway] as app
+}
+
+package "Adapters" {
+  [adapter.web] as web
+  [adapter.persistence] as persistence
+  [adapter.storage] as storage
+  [adapter.event] as event
+  [adapter.security] as security
+}
+
+package "Application" {
+  [usecase.port.in] as portIn
+  [usecase.service] as service
+  [usecase.port.out] as portOut
+}
+
+package "Domain" {
+  [domain.model] as model
+  [domain.service] as domainService
+}
+
+package "Contracts" {
+  [module.api] as api
+  [shared-kernel] as shared
+}
+
+app --> web
+app --> persistence
+app --> storage
+app --> event
+app --> security
+web --> portIn
+persistence --> portOut
+storage --> portOut
+event --> portIn
+security --> portOut
+portIn --> service
+service --> portOut
+service --> model
+service --> domainService
+service --> api
+model --> shared
+domainService --> shared
+
+note bottom of api
+  api — лист: только JDK,
+  без domain/usecase/adapter
+  и сгенерированных DTO.
+end note
+
+note bottom of shared
+  shared-kernel — лист:
+  Money, FieldValidationException.
+end note
+
+@enduml

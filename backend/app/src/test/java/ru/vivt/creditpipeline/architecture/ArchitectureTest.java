@@ -34,12 +34,7 @@ class ArchitectureTest {
             ArchitectureRules.APPLICATION_MUST_NOT_USE_PERSISTENCE_TECHNOLOGY;
 
     @ArchTest
-    static final ArchRule webAdapterMustNotUsePersistenceAdapter =
-            ArchitectureRules.WEB_ADAPTER_MUST_NOT_USE_PERSISTENCE_ADAPTER;
-
-    @ArchTest
-    static final ArchRule persistenceAdapterMustNotUseWebAdapter =
-            ArchitectureRules.PERSISTENCE_ADAPTER_MUST_NOT_USE_WEB_ADAPTER;
+    static final ArchRule adaptersMustNotDependOnEachOther = ArchitectureRules.ADAPTERS_MUST_NOT_DEPEND_ON_EACH_OTHER;
 
     @ArchTest
     static final ArchRule accountsApiMustBeLeaf = ArchitectureRules.ACCOUNTS_API_MUST_BE_LEAF;

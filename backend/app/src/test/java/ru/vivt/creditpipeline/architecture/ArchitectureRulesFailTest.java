@@ -1,7 +1,9 @@
 package ru.vivt.creditpipeline.architecture;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import org.junit.jupiter.api.Test;
@@ -43,6 +45,13 @@ class ArchitectureRulesFailTest {
     }
 
     @Test
+    void domainFrameworkRuleFailsWhenDomainUsesHibernate() {
+        assertThatThrownBy(() -> ArchitectureRules.DOMAIN_MUST_NOT_USE_FRAMEWORKS_OR_API_DTOS.check(fixtures))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("fixtures.domain.DomainUsesHibernateFixture");
+    }
+
+    @Test
     void domainContractRuleFailsWhenDomainUsesModuleError() {
         assertThatThrownBy(() -> ArchitectureRules.DOMAIN_MUST_NOT_DEPEND_ON_MODULE_CONTRACTS.check(fixtures))
                 .isInstanceOf(AssertionError.class)
@@ -57,23 +66,42 @@ class ArchitectureRulesFailTest {
     }
 
     @Test
-    void applicationPersistenceRuleFailsWhenUsecaseUsesSpringData() {
+    void applicationPersistenceRuleFailsWhenUsecaseUsesSpringDataOrJpa() {
         assertThatThrownBy(() -> ArchitectureRules.APPLICATION_MUST_NOT_USE_PERSISTENCE_TECHNOLOGY.check(fixtures))
                 .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("fixtures.usecase.UsecaseUsesSpringDataFixture");
+                .hasMessageContaining("fixtures.usecase.UsecaseUsesSpringDataFixture")
+                .hasMessageContaining("fixtures.usecase.UsecaseUsesJpaFixture");
     }
 
     @Test
-    void webAdapterRuleFailsWhenWebUsesPersistence() {
-        assertThatThrownBy(() -> ArchitectureRules.WEB_ADAPTER_MUST_NOT_USE_PERSISTENCE_ADAPTER.check(fixtures))
+    void adapterIndependenceRuleFailsForEveryAdapterKindPair() {
+        assertThatThrownBy(() -> ArchitectureRules.ADAPTERS_MUST_NOT_DEPEND_ON_EACH_OTHER.check(fixtures))
                 .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("fixtures.adapter.web.WebUsesPersistenceFixture");
+                .hasMessageContaining("fixtures.adapter.web.WebUsesPersistenceFixture")
+                .hasMessageContaining("fixtures.adapter.persistence.PersistenceUsesWebFixture")
+                .hasMessageContaining("fixtures.adapter.storage.StorageUsesEventFixture")
+                .hasMessageContaining("fixtures.adapter.event.EventUsesSecurityFixture")
+                .hasMessageContaining("fixtures.adapter.security.SecurityUsesStorageFixture");
     }
 
     @Test
-    void persistenceAdapterRuleFailsWhenPersistenceUsesWeb() {
-        assertThatThrownBy(() -> ArchitectureRules.PERSISTENCE_ADAPTER_MUST_NOT_USE_WEB_ADAPTER.check(fixtures))
+    void adapterIndependenceRuleSeesEveryAdapterKindInProductionCode() {
+        JavaClasses production = new ClassFileImporter().importPackages("ru.vivt.creditpipeline");
+
+        assertThat(production.stream().map(JavaClass::getPackageName))
+                .anyMatch(name -> name.endsWith(".adapter.web"))
+                .anyMatch(name -> name.endsWith(".adapter.persistence"))
+                .anyMatch(name -> name.endsWith(".adapter.storage"))
+                .anyMatch(name -> name.endsWith(".adapter.event"))
+                .anyMatch(name -> name.endsWith(".adapter.security"));
+        ArchitectureRules.ADAPTERS_MUST_NOT_DEPEND_ON_EACH_OTHER.check(production);
+    }
+
+    @Test
+    void emptySelectionFailsInsteadOfPassingSilently() {
+        assertThatThrownBy(() -> ArchitectureRules.domainMustBeFrameworkFree("fixtures.empty.domain..")
+                        .check(fixtures))
                 .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("fixtures.adapter.persistence.PersistenceUsesWebFixture");
+                .hasMessageContaining("no classes");
     }
 }

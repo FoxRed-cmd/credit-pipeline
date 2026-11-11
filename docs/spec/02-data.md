@@ -1,6 +1,11 @@
 # Спецификация 02. Модель данных
 
-Выводится из [`01-domain.md`](01-domain.md). 15 таблиц, PostgreSQL 16, миграции Flyway.
+Выводится из [`01-domain.md`](01-domain.md). 15 таблиц в целевой модели, PostgreSQL 16,
+миграции Flyway по схемам модулей (ADR
+[0017](../adr/0017-maven-modules-and-schema-per-module.md)). Сейчас созданы 9 таблиц
+`accounts`, `clients`, `applications`, `documents` и `notifications`; 6 таблиц будущих
+модулей `scoring`, `decision`, `audit` и `identity-verification` появятся вместе с их
+первым сценарием, а не заранее.
 В плане (п. 5.3) значилось 11 таблиц: добавлены `interest_rates` (ставки по скоринговому
 диапазону), `scoring_runs` (история расчётов, нужна из-за перезапуска скоринга),
 `notification_deliveries` (outbox почтовых отправлений с повторами) и
@@ -9,63 +14,65 @@
 
 ## 1. Обзор
 
-| № | Таблица | Назначение |
-|---|---|---|
-| 1 | `users` | учётные записи и роль |
-| 2 | `clients` | профиль клиента (физлица) |
-| 3 | `employees` | профиль сотрудника банка |
-| 4 | `credit_applications` | заявка и её текущее состояние |
-| 5 | `borrower_profiles` | анкета заёмщика по конкретной заявке |
-| 6 | `application_documents` | файлы, приложенные к заявке |
-| 7 | `scoring_runs` | история расчётов балла и ПДН |
-| 8 | `credit_decisions` | кредитные решения |
-| 9 | `credit_contracts` | договоры |
-| 10 | `notifications` | уведомления пользователям |
-| 11 | `application_status_history` | история переходов статусов |
-| 12 | `audit_log` | журнал действий |
-| 13 | `interest_rates` | справочник ставок по диапазону балла |
-| 14 | `notification_deliveries` | outbox почтовых отправлений и повторы |
-| 15 | `identity_verifications` | подтверждения личности перед подписанием |
+| №   | Таблица                      | Схема                   | Модуль-владелец         | Назначение                               | Статус  |
+| --- | ---------------------------- | ----------------------- | ----------------------- | ---------------------------------------- | ------- |
+| 1   | `users`                      | `accounts`              | `accounts`              | учётные записи                           | создана |
+| 2   | `clients`                    | `clients`               | `clients`               | профиль клиента (физлица)                | создана |
+| 3   | `employees`                  | `accounts`              | `accounts`              | профиль сотрудника банка                 | создана |
+| 4   | `credit_applications`        | `applications`          | `applications`          | заявка и её текущее состояние            | создана |
+| 5   | `borrower_profiles`          | `applications`          | `applications`          | анкета заёмщика по конкретной заявке     | создана |
+| 6   | `application_documents`      | `documents`             | `documents`             | файлы, приложенные к заявке              | создана |
+| 7   | `scoring_runs`               | `scoring`               | `scoring`               | история расчётов балла и ПДН             | позже   |
+| 8   | `credit_decisions`           | `decision`              | `decision`              | кредитные решения                        | позже   |
+| 9   | `credit_contracts`           | `decision`              | `decision`              | договоры                                 | позже   |
+| 10  | `notifications`              | `notifications`         | `notifications`         | уведомления пользователям                | создана |
+| 11  | `application_status_history` | `applications`          | `applications`          | история переходов статусов               | создана |
+| 12  | `audit_log`                  | `audit`                 | `audit`                 | журнал действий                          | позже   |
+| 13  | `interest_rates`             | `decision`              | `decision`              | справочник ставок по диапазону балла     | позже   |
+| 14  | `notification_deliveries`    | `notifications`         | `notifications`         | outbox почтовых отправлений и повторы    | создана |
+| 15  | `identity_verifications`     | `identity_verification` | `identity-verification` | подтверждения личности перед подписанием | позже   |
 
-Связи: `users 1—1 clients`, `users 1—1 employees`, `clients 1—N credit_applications`,
-`credit_applications 1—1 borrower_profiles`, `1—N application_documents`,
-`1—N scoring_runs`, `1—N credit_decisions`, `1—1 credit_contracts`,
-`1—N application_status_history`, `users 1—N notifications`,
+Связи логические: `users 1—1 clients`, `users 1—1 employees`,
+`clients 1—N credit_applications`, `credit_applications 1—1 borrower_profiles`,
+`1—N application_documents`, `1—N scoring_runs`, `1—N credit_decisions`,
+`1—1 credit_contracts`, `1—N application_status_history`, `users 1—N notifications`,
 `notifications 1—N notification_deliveries`, `users 1—N audit_log`,
 `clients 1—N identity_verifications`, `credit_applications 1—N identity_verifications`.
+Между схемами внешних ключей нет: ссылки хранятся идентификаторами и проверяются
+сервисами. Внутри одной схемы FK остаются.
 
 ## 2. Таблицы
 
-### 2.1. `users`
+### 2.1. `accounts.users`
 
 Учётные данные и роли живут в Keycloak (см. ADR
-[0004](../adr/0004-keycloak-as-identity-provider.md)); таблица хранит только профиль и
-внешний идентификатор.
+[0004](../adr/0004-keycloak-as-identity-provider.md)); таблица схемы `accounts` хранит
+только профиль и внешний идентификатор.
 
-| Поле | Тип | Ограничения |
-|---|---|---|
-| `id` | `BIGSERIAL` | PK |
-| `keycloak_id` | `UUID` | NOT NULL, UNIQUE — `sub` из токена |
-| `email` | `VARCHAR(255)` | NOT NULL, UNIQUE |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL, DEFAULT `now()` |
+| Поле          | Тип            | Ограничения                        |
+| ------------- | -------------- | ---------------------------------- |
+| `id`          | `BIGSERIAL`    | PK                                 |
+| `keycloak_id` | `UUID`         | NOT NULL, UNIQUE — `sub` из токена |
+| `email`       | `VARCHAR(255)` | NOT NULL, UNIQUE                   |
+| `created_at`  | `TIMESTAMPTZ`  | NOT NULL, DEFAULT `now()`          |
 
 Полей `password_hash` и `role` нет: пароль проверяет Keycloak, роль берётся из claim
 `realm_access.roles` на каждом запросе. Дублирование роли в БД разошлось бы с Keycloak при
 первом же изменении.
 
-### 2.2. `clients`
+### 2.2. `clients.clients`
 
-| Поле | Тип | Ограничения |
-|---|---|---|
-| `id` | `BIGSERIAL` | PK |
-| `user_id` | `BIGINT` | NOT NULL, UNIQUE, FK → `users` |
-| `last_name`, `first_name` | `VARCHAR(100)` | NOT NULL |
-| `middle_name` | `VARCHAR(100)` | NULL |
-| `birth_date` | `DATE` | NOT NULL |
-| `phone` | `VARCHAR(20)` | NOT NULL |
-| `passport_series` | `CHAR(4)` | NOT NULL |
-| `passport_number` | `CHAR(6)` | NOT NULL |
-| `documents_verified_at` | `TIMESTAMPTZ` | NULL — когда сотрудник проверил пакет документов; актуальность 12 месяцев |
+| Поле                      | Тип            | Ограничения                                                               |
+| ------------------------- | -------------- | ------------------------------------------------------------------------- |
+| `id`                      | `BIGSERIAL`    | PK                                                                        |
+| `user_id`                 | `BIGINT`       | NOT NULL, UNIQUE — ссылка на `accounts.users` по значению, без FK         |
+| `last_name`, `first_name` | `VARCHAR(100)` | NOT NULL                                                                  |
+| `middle_name`             | `VARCHAR(100)` | NULL                                                                      |
+| `birth_date`              | `DATE`         | NOT NULL                                                                  |
+| `phone`                   | `VARCHAR(20)`  | NOT NULL                                                                  |
+| `passport_series`         | `CHAR(4)`      | NOT NULL                                                                  |
+| `passport_number`         | `CHAR(6)`      | NOT NULL                                                                  |
+| `documents_verified_at`   | `TIMESTAMPTZ`  | NULL — когда сотрудник проверил пакет документов; актуальность 12 месяцев |
 
 UNIQUE (`passport_series`, `passport_number`). Паспортные данные — персональные данные,
 поэтому в API они маскируются (`**** 123456`) для всех, кроме владельца и специалиста.
@@ -73,39 +80,38 @@ UNIQUE (`passport_series`, `passport_number`). Паспортные данные
 автоодобрения следующей заявки этого клиента. `phone` — единственный канал подтверждения
 личности перед подписанием, поэтому он обязателен и меняется только через профиль.
 
-### 2.3. `employees`
+### 2.3. `accounts.employees`
 
-| Поле | Тип | Ограничения |
-|---|---|---|
-| `id` | `BIGSERIAL` | PK |
-| `user_id` | `BIGINT` | NOT NULL, UNIQUE, FK → `users` |
-| `last_name`, `first_name` | `VARCHAR(100)` | NOT NULL |
-| `middle_name` | `VARCHAR(100)` | NULL |
-| `position` | `VARCHAR(100)` | NOT NULL |
+| Поле                      | Тип            | Ограничения                                            |
+| ------------------------- | -------------- | ------------------------------------------------------ |
+| `id`                      | `BIGSERIAL`    | PK                                                     |
+| `user_id`                 | `BIGINT`       | NOT NULL, UNIQUE, FK → `accounts.users` (внутри схемы) |
+| `last_name`, `first_name` | `VARCHAR(100)` | NOT NULL                                               |
+| `middle_name`             | `VARCHAR(100)` | NULL                                                   |
+| `position`                | `VARCHAR(100)` | NOT NULL                                               |
 
-### 2.4. `credit_applications`
+### 2.4. `applications.credit_applications`
 
-| Поле | Тип | Ограничения |
-|---|---|---|
-| `id` | `BIGSERIAL` | PK |
-| `number` | `VARCHAR(20)` | NOT NULL, UNIQUE — `КЗ-2026-000123` |
-| `client_id` | `BIGINT` | NOT NULL, FK → `clients` |
-| `amount` | `NUMERIC(14,2)` | NOT NULL, CHECK > 0 |
-| `term_months` | `SMALLINT` | NOT NULL, CHECK 6…84 |
-| `purpose` | `VARCHAR(255)` | NOT NULL |
-| `status` | `VARCHAR(24)` | NOT NULL, DEFAULT `DRAFT`, CHECK по 12 статусам |
-| `current_score` | `SMALLINT` | NULL, CHECK 0…1000 |
-| `current_pdn` | `NUMERIC(5,2)` | NULL, CHECK 0…100 |
-| `current_rate` | `NUMERIC(5,2)` | NULL |
-| `monthly_payment` | `NUMERIC(12,2)` | NULL |
-| `created_at`, `updated_at` | `TIMESTAMPTZ` | NOT NULL |
-| `submitted_at`, `decided_at` | `TIMESTAMPTZ` | NULL |
-| `approval_expires_at` | `TIMESTAMPTZ` | NULL — срок действия одобрения, `decided_at + 14 дней` |
+| Поле                         | Тип             | Ограничения                                                |
+| ---------------------------- | --------------- | ---------------------------------------------------------- |
+| `id`                         | `BIGSERIAL`     | PK                                                         |
+| `number`                     | `VARCHAR(20)`   | NOT NULL, UNIQUE — `КЗ-2026-000123`                        |
+| `client_id`                  | `BIGINT`        | NOT NULL — ссылка на `clients.clients` по значению, без FK |
+| `amount`                     | `NUMERIC(14,2)` | NOT NULL, CHECK > 0                                        |
+| `term_months`                | `SMALLINT`      | NOT NULL, CHECK 6…84                                       |
+| `purpose`                    | `VARCHAR(255)`  | NOT NULL                                                   |
+| `status`                     | `VARCHAR(24)`   | NOT NULL, DEFAULT `DRAFT`, CHECK по 12 статусам            |
+| `current_score`              | `SMALLINT`      | NULL, CHECK 0…1000                                         |
+| `created_at`, `updated_at`   | `TIMESTAMPTZ`   | NOT NULL                                                   |
+| `submitted_at`, `decided_at` | `TIMESTAMPTZ`   | NULL                                                       |
+| `approval_expires_at`        | `TIMESTAMPTZ`   | NULL — срок действия одобрения, `decided_at + 14 дней`     |
 
 Индексы: (`status`, `created_at` DESC), (`client_id`), (`status`, `approval_expires_at`) —
 последний нужен шедуллеру, который закрывает просроченные `APPROVED`.
-Поля `current_*` — денормализованный снимок последнего расчёта для реестра и фильтров;
-полная история — в `scoring_runs`.
+`current_score` — денормализованный снимок последнего расчёта для реестра и фильтров;
+полная история появится в `scoring.scoring_runs` вместе с модулем `scoring`.
+Поля `current_pdn`, `current_rate` и `monthly_payment` в текущую миграцию не входят:
+сущность их не отображает, а расчёт живёт в будущем модуле `scoring`.
 
 `number` присваивается при создании черновика из последовательности года:
 `КЗ-{год}-{6 цифр}`. Последовательность, а не `MAX(number)+1`, чтобы две одновременные
@@ -116,18 +122,18 @@ UNIQUE (`passport_series`, `passport_number`). Паспортные данные
 дней) и не очищается при дальнейшей смене статуса — остаётся в истории как условие
 предложения. CHECK: `status <> 'APPROVED' OR approval_expires_at IS NOT NULL`.
 
-### 2.5. `borrower_profiles`
+### 2.5. `applications.borrower_profiles`
 
-| Поле | Тип | Ограничения |
-|---|---|---|
-| `id` | `BIGSERIAL` | PK |
-| `application_id` | `BIGINT` | NOT NULL, UNIQUE, FK → `credit_applications` ON DELETE CASCADE |
-| `monthly_income` | `NUMERIC(12,2)` | NOT NULL, CHECK > 0 |
-| `income_confirmation` | `VARCHAR(16)` | NOT NULL, CHECK IN (`CERTIFICATE`, `BANK_STATEMENT`, `DECLARED`) |
-| `employment_type` | `VARCHAR(24)` | NOT NULL, CHECK IN (`PERMANENT`, `FIXED_TERM`, `SELF_EMPLOYED`, `UNEMPLOYED`) |
-| `employment_start_date` | `DATE` | NULL при `UNEMPLOYED`, иначе NOT NULL |
-| `existing_monthly_payments` | `NUMERIC(12,2)` | NOT NULL, DEFAULT 0, CHECK ≥ 0 |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL |
+| Поле                        | Тип             | Ограничения                                                                   |
+| --------------------------- | --------------- | ----------------------------------------------------------------------------- |
+| `id`                        | `BIGSERIAL`     | PK                                                                            |
+| `application_id`            | `BIGINT`        | NOT NULL, UNIQUE, FK → `applications.credit_applications` ON DELETE CASCADE   |
+| `monthly_income`            | `NUMERIC(12,2)` | NOT NULL, CHECK > 0                                                           |
+| `income_confirmation`       | `VARCHAR(16)`   | NOT NULL, CHECK IN (`CERTIFICATE`, `BANK_STATEMENT`, `DECLARED`)              |
+| `employment_type`           | `VARCHAR(24)`   | NOT NULL, CHECK IN (`PERMANENT`, `FIXED_TERM`, `SELF_EMPLOYED`, `UNEMPLOYED`) |
+| `employment_start_date`     | `DATE`          | NULL при `UNEMPLOYED`, иначе NOT NULL                                         |
+| `existing_monthly_payments` | `NUMERIC(12,2)` | NOT NULL, DEFAULT 0, CHECK ≥ 0                                                |
+| `created_at`                | `TIMESTAMPTZ`   | NOT NULL                                                                      |
 
 CHECK: `employment_type = 'UNEMPLOYED' OR employment_start_date IS NOT NULL`.
 
@@ -136,80 +142,87 @@ CHECK: `employment_type = 'UNEMPLOYED' OR employment_start_date IS NOT NULL`.
 источник платежей по действующим кредитам: при наличии ответа БКИ для ПДН используются
 данные БКИ, а поле анкеты служит для сверки специалистом (спека 01, §5).
 
-### 2.6. `application_documents`
+### 2.6. `documents.application_documents`
 
-| Поле | Тип | Ограничения |
-|---|---|---|
-| `id` | `BIGSERIAL` | PK |
-| `application_id` | `BIGINT` | NOT NULL, FK → `credit_applications` |
-| `doc_type` | `VARCHAR(24)` | NOT NULL, CHECK IN (`PASSPORT`, `INCOME_PROOF`, `EMPLOYMENT_PROOF`, `OTHER`) |
-| `file_name` | `VARCHAR(255)` | NOT NULL |
-| `mime_type` | `VARCHAR(100)` | NOT NULL, CHECK IN (`application/pdf`, `image/jpeg`, `image/png`) |
-| `size_bytes` | `INTEGER` | NOT NULL, CHECK 1…10 485 760 |
-| `storage_key` | `VARCHAR(255)` | NOT NULL, UNIQUE — ключ объекта в MinIO |
-| `uploaded_by` | `BIGINT` | NOT NULL, FK → `users` |
-| `uploaded_at` | `TIMESTAMPTZ` | NOT NULL |
+| Поле             | Тип            | Ограничения                                                                  |
+| ---------------- | -------------- | ---------------------------------------------------------------------------- |
+| `id`             | `BIGSERIAL`    | PK                                                                           |
+| `application_id` | `BIGINT`       | NOT NULL — ссылка на `applications.credit_applications` по значению, без FK  |
+| `doc_type`       | `VARCHAR(24)`  | NOT NULL, CHECK IN (`PASSPORT`, `INCOME_PROOF`, `EMPLOYMENT_PROOF`, `OTHER`) |
+| `file_name`      | `VARCHAR(255)` | NOT NULL                                                                     |
+| `mime_type`      | `VARCHAR(100)` | NOT NULL, CHECK IN (`application/pdf`, `image/jpeg`, `image/png`)            |
+| `size_bytes`     | `INTEGER`      | NOT NULL, CHECK 1…10 485 760                                                 |
+| `storage_key`    | `VARCHAR(255)` | NOT NULL, UNIQUE — ключ объекта в MinIO                                      |
+| `uploaded_by`    | `BIGINT`       | NOT NULL — ссылка на `accounts.users` по значению, без FK                    |
+| `uploaded_at`    | `TIMESTAMPTZ`  | NOT NULL                                                                     |
 
 Индекс: (`application_id`). Файл лежит в бакете `documents` MinIO (см.
 ADR [0005](../adr/0005-minio-for-documents.md)), в БД — только ключ объекта и метаданные.
 Загрузка идёт через бэкенд: проверка MIME и размера 10 МБ выполняется до записи в хранилище.
 Скачивание — по presigned GET на 5 минут.
 
-### 2.7. `scoring_runs`
+### 2.7. `scoring.scoring_runs` (позже)
 
-| Поле | Тип | Ограничения |
-|---|---|---|
-| `id` | `BIGSERIAL` | PK |
-| `application_id` | `BIGINT` | NOT NULL, FK → `credit_applications` |
-| `score` | `SMALLINT` | NOT NULL, CHECK 0…1000 |
-| `pdn` | `NUMERIC(5,2)` | NOT NULL, CHECK 0…100 |
-| `monthly_payment` | `NUMERIC(12,2)` | NOT NULL |
-| `factor_credit_history` | `NUMERIC(4,3)` | NOT NULL, CHECK 0…1 |
-| `factor_income` | `NUMERIC(4,3)` | NOT NULL, CHECK 0…1 |
-| `factor_employment` | `NUMERIC(4,3)` | NOT NULL, CHECK 0…1 |
-| `factor_other` | `NUMERIC(4,3)` | NOT NULL, CHECK 0…1 |
-| `bureau_summary` | `JSONB` | NULL — ответ мока БКИ |
-| `model_version` | `VARCHAR(16)` | NOT NULL, DEFAULT `v1` |
-| `created_by` | `BIGINT` | NULL, FK → `users` (NULL — система) |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL |
+Таблица появится вместе с модулем `scoring`; сейчас не создаётся. `application_id` —
+ссылка на `applications.credit_applications` по значению, без FK.
+
+| Поле                    | Тип             | Ограничения                                              |
+| ----------------------- | --------------- | -------------------------------------------------------- |
+| `id`                    | `BIGSERIAL`     | PK                                                       |
+| `application_id`        | `BIGINT`        | NOT NULL, без FK                                         |
+| `score`                 | `SMALLINT`      | NOT NULL, CHECK 0…1000                                   |
+| `pdn`                   | `NUMERIC(5,2)`  | NOT NULL, CHECK 0…100                                    |
+| `monthly_payment`       | `NUMERIC(12,2)` | NOT NULL                                                 |
+| `factor_credit_history` | `NUMERIC(4,3)`  | NOT NULL, CHECK 0…1                                      |
+| `factor_income`         | `NUMERIC(4,3)`  | NOT NULL, CHECK 0…1                                      |
+| `factor_employment`     | `NUMERIC(4,3)`  | NOT NULL, CHECK 0…1                                      |
+| `factor_other`          | `NUMERIC(4,3)`  | NOT NULL, CHECK 0…1                                      |
+| `bureau_summary`        | `JSONB`         | NULL — ответ мока БКИ                                    |
+| `model_version`         | `VARCHAR(16)`   | NOT NULL, DEFAULT `v1`                                   |
+| `created_by`            | `BIGINT`        | NULL, ссылка на `accounts.users` без FK (NULL — система) |
+| `created_at`            | `TIMESTAMPTZ`   | NOT NULL                                                 |
 
 Индекс: (`application_id`, `created_at` DESC). Четыре фактора сохраняются, чтобы на защите
 и в разделе 6 показать расклад балла, а не только итог. `created_by = NULL` у
 автоматического расчёта: системный шаг не имеет пользователя, как и `decided_by` у
 автоматического решения.
 
-### 2.8. `credit_decisions`
+### 2.8. `decision.credit_decisions` (позже)
 
-| Поле | Тип | Ограничения |
-|---|---|---|
-| `id` | `BIGSERIAL` | PK |
-| `application_id` | `BIGINT` | NOT NULL, FK → `credit_applications` |
-| `decision` | `VARCHAR(16)` | NOT NULL, CHECK IN (`APPROVED`, `REJECTED`) |
-| `reason` | `TEXT` | NOT NULL (для отказа обязателен, для одобрения — обоснование) |
-| `approved_amount` | `NUMERIC(14,2)` | NULL, CHECK > 0 |
-| `approved_term_months` | `SMALLINT` | NULL, CHECK 6…84 |
-| `interest_rate` | `NUMERIC(5,2)` | NULL |
-| `mode` | `VARCHAR(8)` | NOT NULL, CHECK IN (`AUTO`, `MANUAL`) |
-| `decided_by` | `BIGINT` | NULL, FK → `users` (NULL — система) |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL |
+Таблица появится вместе с модулем `decision`; сейчас не создаётся.
+
+| Поле                   | Тип             | Ограничения                                                   |
+| ---------------------- | --------------- | ------------------------------------------------------------- |
+| `id`                   | `BIGSERIAL`     | PK                                                            |
+| `application_id`       | `BIGINT`        | NOT NULL, ссылка на `applications.credit_applications` без FK |
+| `decision`             | `VARCHAR(16)`   | NOT NULL, CHECK IN (`APPROVED`, `REJECTED`)                   |
+| `reason`               | `TEXT`          | NOT NULL (для отказа обязателен, для одобрения — обоснование) |
+| `approved_amount`      | `NUMERIC(14,2)` | NULL, CHECK > 0                                               |
+| `approved_term_months` | `SMALLINT`      | NULL, CHECK 6…84                                              |
+| `interest_rate`        | `NUMERIC(5,2)`  | NULL                                                          |
+| `mode`                 | `VARCHAR(8)`    | NOT NULL, CHECK IN (`AUTO`, `MANUAL`)                         |
+| `decided_by`           | `BIGINT`        | NULL, ссылка на `accounts.users` без FK (NULL — система)      |
+| `created_at`           | `TIMESTAMPTZ`   | NOT NULL                                                      |
 
 CHECK: при `APPROVED` поля `approved_amount`, `approved_term_months`, `interest_rate`
 не NULL; при `mode = MANUAL` поле `decided_by` не NULL.
 
-### 2.9. `credit_contracts`
+### 2.9. `decision.credit_contracts` (позже)
 
-| Поле | Тип | Ограничения |
-|---|---|---|
-| `id` | `BIGSERIAL` | PK |
-| `application_id` | `BIGINT` | NOT NULL, UNIQUE, FK → `credit_applications` |
-| `decision_id` | `BIGINT` | NOT NULL, UNIQUE, FK → `credit_decisions` |
-| `contract_number` | `VARCHAR(32)` | NOT NULL, UNIQUE — `ДК-2026-000123` |
-| `amount`, `monthly_payment` | `NUMERIC(12,2)` | NOT NULL |
-| `term_months` | `SMALLINT` | NOT NULL |
-| `interest_rate` | `NUMERIC(5,2)` | NOT NULL |
-| `first_payment_date` | `DATE` | NOT NULL |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL |
-| `signed_at` | `TIMESTAMPTZ` | NULL |
+Таблица появится вместе с модулем `decision`; сейчас не создаётся.
+
+| Поле                        | Тип             | Ограничения                                                           |
+| --------------------------- | --------------- | --------------------------------------------------------------------- |
+| `id`                        | `BIGSERIAL`     | PK                                                                    |
+| `application_id`            | `BIGINT`        | NOT NULL, UNIQUE, ссылка на `applications.credit_applications` без FK |
+| `decision_id`               | `BIGINT`        | NOT NULL, UNIQUE, FK → `decision.credit_decisions`                    |
+| `contract_number`           | `VARCHAR(32)`   | NOT NULL, UNIQUE — `ДК-2026-000123`                                   |
+| `amount`, `monthly_payment` | `NUMERIC(12,2)` | NOT NULL                                                              |
+| `term_months`               | `SMALLINT`      | NOT NULL                                                              |
+| `interest_rate`             | `NUMERIC(5,2)`  | NOT NULL                                                              |
+| `first_payment_date`        | `DATE`          | NOT NULL                                                              |
+| `created_at`                | `TIMESTAMPTZ`   | NOT NULL                                                              |
+| `signed_at`                 | `TIMESTAMPTZ`   | NULL                                                                  |
 
 Договор формируется из кредитного решения: `amount`, `term_months` и `interest_rate` берутся
 из `approved_amount`, `approved_term_months` и `interest_rate` соответственно. При
@@ -225,85 +238,94 @@ CHECK: при `APPROVED` поля `approved_amount`, `approved_term_months`, `in
 неподписанным: `signed_at = NULL`, выдача не выполняется. Строка сохраняется для аудита —
 по ней видно, какие условия были предложены клиенту.
 
-### 2.10. `notifications`
+### 2.10. `notifications.notifications`
 
-| Поле | Тип | Ограничения |
-|---|---|---|
-| `id` | `BIGSERIAL` | PK |
-| `user_id` | `BIGINT` | NOT NULL, FK → `users` |
-| `application_id` | `BIGINT` | NULL, FK → `credit_applications` |
-| `type` | `VARCHAR(24)` | NOT NULL, CHECK IN (`STATUS_CHANGED`, `DOCUMENTS_REQUESTED`, `DECISION_MADE`, `CONTRACT_READY`) |
-| `subject` | `VARCHAR(255)` | NOT NULL |
-| `body` | `TEXT` | NOT NULL |
-| `read_at` | `TIMESTAMPTZ` | NULL |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL |
+| Поле             | Тип            | Ограничения                                                                                     |
+| ---------------- | -------------- | ----------------------------------------------------------------------------------------------- |
+| `id`             | `BIGSERIAL`    | PK                                                                                              |
+| `user_id`        | `BIGINT`       | NOT NULL — ссылка на `accounts.users` по значению, без FK                                       |
+| `application_id` | `BIGINT`       | NULL — ссылка на `applications.credit_applications` без FK                                      |
+| `type`           | `VARCHAR(24)`  | NOT NULL, CHECK IN (`STATUS_CHANGED`, `DOCUMENTS_REQUESTED`, `DECISION_MADE`, `CONTRACT_READY`) |
+| `subject`        | `VARCHAR(255)` | NOT NULL                                                                                        |
+| `body`           | `TEXT`         | NOT NULL                                                                                        |
+| `read_at`        | `TIMESTAMPTZ`  | NULL                                                                                            |
+| `created_at`     | `TIMESTAMPTZ`  | NOT NULL                                                                                        |
 
 Индекс: (`user_id`, `read_at`).
 
-### 2.11. `application_status_history`
+### 2.11. `applications.application_status_history`
 
-| Поле | Тип | Ограничения |
-|---|---|---|
-| `id` | `BIGSERIAL` | PK |
-| `application_id` | `BIGINT` | NOT NULL, FK → `credit_applications` |
-| `from_status` | `VARCHAR(24)` | NULL (NULL — создание заявки) |
-| `to_status` | `VARCHAR(24)` | NOT NULL |
-| `event` | `VARCHAR(32)` | NOT NULL — имя события из §3.1 спеки 01 (`decline` и `expireOffer` включительно) |
-| `comment` | `TEXT` | NULL |
-| `changed_by` | `BIGINT` | NULL, FK → `users` (NULL — система) |
-| `changed_at` | `TIMESTAMPTZ` | NOT NULL |
+| Поле                 | Тип            | Ограничения                                                                      |
+| -------------------- | -------------- | -------------------------------------------------------------------------------- |
+| `id`                 | `BIGSERIAL`    | PK                                                                               |
+| `application_id`     | `BIGINT`       | NOT NULL, FK → `applications.credit_applications` (внутри схемы)                 |
+| `from_status`        | `VARCHAR(24)`  | NULL (NULL — создание заявки)                                                    |
+| `to_status`          | `VARCHAR(24)`  | NOT NULL                                                                         |
+| `event`              | `VARCHAR(32)`  | NOT NULL — имя события из §3.1 спеки 01 (`decline` и `expireOffer` включительно) |
+| `comment`            | `TEXT`         | NULL                                                                             |
+| `changed_by_user_id` | `BIGINT`       | NULL — ссылка на `accounts.users` по значению, без FK (NULL — система)           |
+| `changed_by_email`   | `VARCHAR(255)` | NULL — снимок email автора перехода                                              |
+| `changed_at`         | `TIMESTAMPTZ`  | NOT NULL                                                                         |
 
 Индекс: (`application_id`, `changed_at`).
+
+Автор перехода хранится снимком `changed_by_user_id` + `changed_by_email`, а не
+JPA-связью с `accounts.users`: история должна читаться после переименования или удаления
+учётной записи и не создавать cross-schema FK.
 
 Создание заявки — не переход, а первая строка истории: `from_status = NULL`,
 `to_status = 'DRAFT'`, `event = 'created'`. Поэтому в примере ответа API у первой записи
 `from` пустой.
 
-### 2.12. `audit_log`
+### 2.12. `audit.audit_log` (позже)
 
-| Поле | Тип | Ограничения |
-|---|---|---|
-| `id` | `BIGSERIAL` | PK |
-| `actor_id` | `BIGINT` | NULL, FK → `users` |
-| `action` | `VARCHAR(48)` | NOT NULL, CHECK IN (`LOGIN`, `LOGOUT`, `CREATE`, `UPDATE`, `DELETE`, `STATUS_CHANGE`, `DECISION`, `SIGN`, `DECLINE`, `EXPIRE`, `ISSUE`, `IDENTITY_CODE_SENT`, `IDENTITY_CONFIRMED`, `IDENTITY_FAILED`) |
-| `entity_type` | `VARCHAR(48)` | NOT NULL |
-| `entity_id` | `BIGINT` | NULL |
-| `details` | `JSONB` | NULL |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL |
+Таблица появится вместе с модулем `audit`; сейчас не создаётся.
+
+| Поле          | Тип           | Ограничения                                                                                                                                                                                            |
+| ------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`          | `BIGSERIAL`   | PK                                                                                                                                                                                                     |
+| `actor_id`    | `BIGINT`      | NULL, ссылка на `accounts.users` без FK                                                                                                                                                                |
+| `action`      | `VARCHAR(48)` | NOT NULL, CHECK IN (`LOGIN`, `LOGOUT`, `CREATE`, `UPDATE`, `DELETE`, `STATUS_CHANGE`, `DECISION`, `SIGN`, `DECLINE`, `EXPIRE`, `ISSUE`, `IDENTITY_CODE_SENT`, `IDENTITY_CONFIRMED`, `IDENTITY_FAILED`) |
+| `entity_type` | `VARCHAR(48)` | NOT NULL                                                                                                                                                                                               |
+| `entity_id`   | `BIGINT`      | NULL                                                                                                                                                                                                   |
+| `details`     | `JSONB`       | NULL                                                                                                                                                                                                   |
+| `created_at`  | `TIMESTAMPTZ` | NOT NULL                                                                                                                                                                                               |
 
 Индексы: (`created_at` DESC), (`actor_id`). Аудит отвечает на три вопроса: кто, что и над
 чем сделал; содержимое — в `details`.
 
-### 2.13. `interest_rates`
+### 2.13. `decision.interest_rates` (позже)
 
-| Поле | Тип | Ограничения |
-|---|---|---|
-| `id` | `BIGSERIAL` | PK |
-| `score_min` | `SMALLINT` | NOT NULL, UNIQUE |
-| `score_max` | `SMALLINT` | NOT NULL, CHECK > `score_min` |
-| `rate` | `NUMERIC(5,2)` | NOT NULL, CHECK > 0 |
+Таблица появится вместе с модулем `decision`; сейчас не создаётся.
+
+| Поле        | Тип            | Ограничения                   |
+| ----------- | -------------- | ----------------------------- |
+| `id`        | `BIGSERIAL`    | PK                            |
+| `score_min` | `SMALLINT`     | NOT NULL, UNIQUE              |
+| `score_max` | `SMALLINT`     | NOT NULL, CHECK > `score_min` |
+| `rate`      | `NUMERIC(5,2)` | NOT NULL, CHECK > 0           |
 
 Заполняется миграцией: 350–449 → 26,00; 450–599 → 22,00; 600–749 → 18,50; 750–1000 → 15,00.
 Непересечение диапазонов обеспечивается сид-данными и CHECK, а не триггером: справочник
 меняется только миграцией.
 
-### 2.14. `notification_deliveries`
+### 2.14. `notifications.notification_deliveries`
 
 Транзакционный outbox для внешних каналов (см. ADR
 [0011](../adr/0011-email-outbox-with-retries.md)). Уведомление в интерфейсе — это сама
 строка `notifications`; доставка создаётся только для внешнего канала.
 
-| Поле | Тип | Ограничения |
-|---|---|---|
-| `id` | `BIGSERIAL` | PK |
-| `notification_id` | `BIGINT` | NOT NULL, UNIQUE вместе с `channel`, FK → `notifications` |
-| `channel` | `VARCHAR(16)` | NOT NULL, CHECK IN (`EMAIL`, `SMS`) |
-| `status` | `VARCHAR(16)` | NOT NULL, DEFAULT `PENDING`, CHECK IN (`PENDING`, `SENDING`, `SENT`, `FAILED`, `DEAD`) |
-| `attempts` | `SMALLINT` | NOT NULL, DEFAULT 0 |
-| `next_attempt_at` | `TIMESTAMPTZ` | NOT NULL, DEFAULT `now()` |
-| `last_error` | `TEXT` | NULL |
-| `sent_at` | `TIMESTAMPTZ` | NULL |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL |
+| Поле              | Тип           | Ограничения                                                                            |
+| ----------------- | ------------- | -------------------------------------------------------------------------------------- |
+| `id`              | `BIGSERIAL`   | PK                                                                                     |
+| `notification_id` | `BIGINT`      | NOT NULL, UNIQUE вместе с `channel`, FK → `notifications.notifications` (внутри схемы) |
+| `channel`         | `VARCHAR(16)` | NOT NULL, CHECK IN (`EMAIL`, `SMS`)                                                    |
+| `status`          | `VARCHAR(16)` | NOT NULL, DEFAULT `PENDING`, CHECK IN (`PENDING`, `SENDING`, `SENT`, `FAILED`, `DEAD`) |
+| `attempts`        | `SMALLINT`    | NOT NULL, DEFAULT 0                                                                    |
+| `next_attempt_at` | `TIMESTAMPTZ` | NOT NULL, DEFAULT `now()`                                                              |
+| `last_error`      | `TEXT`        | NULL                                                                                   |
+| `sent_at`         | `TIMESTAMPTZ` | NULL                                                                                   |
+| `created_at`      | `TIMESTAMPTZ` | NOT NULL                                                                               |
 
 Индекс: (`status`, `next_attempt_at`) — по нему шедуллер забирает пачку. Забор выполняется
 через `SELECT … FOR UPDATE SKIP LOCKED`, чтобы при нескольких экземплярах одно письмо не
@@ -314,27 +336,28 @@ CHECK: при `APPROVED` поля `approved_amount`, `approved_term_months`, `in
 подтверждения личности через outbox не идут: клиент ждёт код синхронно, а очередь с
 повторами для этого не подходит (см. таблицу 2.15).
 
-### 2.15. `identity_verifications`
+### 2.15. `identity_verification.identity_verifications` (позже)
 
+Таблица появится вместе с модулем `identity-verification`; сейчас не создаётся.
 Подтверждение личности перед подписанием (спека 01, §3.3). Одна строка — одна попытка:
 отправка кода и её результат. Действующее подтверждение — последняя строка со
 `status = 'CONFIRMED'` и `valid_until > now()`.
 
-| Поле | Тип | Ограничения |
-|---|---|---|
-| `id` | `BIGSERIAL` | PK |
-| `client_id` | `BIGINT` | NOT NULL, FK → `clients` |
-| `application_id` | `BIGINT` | NULL, FK → `credit_applications` — заявка, из карточки которой начали |
-| `channel` | `VARCHAR(16)` | NOT NULL, CHECK IN (`SMS`) |
-| `code_hash` | `CHAR(64)` | NOT NULL — HMAC-SHA256 от кода и `salt` с серверным секретом |
-| `salt` | `CHAR(32)` | NOT NULL — случайная соль |
-| `status` | `VARCHAR(16)` | NOT NULL, DEFAULT `PENDING`, CHECK IN (`PENDING`, `CONFIRMED`, `EXPIRED`, `FAILED`) |
-| `attempts` | `SMALLINT` | NOT NULL, DEFAULT 0, CHECK 0…5 |
-| `sent_at` | `TIMESTAMPTZ` | NOT NULL |
-| `expires_at` | `TIMESTAMPTZ` | NOT NULL — код живёт 5 минут |
-| `confirmed_at` | `TIMESTAMPTZ` | NULL |
-| `valid_until` | `TIMESTAMPTZ` | NULL — подтверждение действует 15 минут |
-| `ip` | `VARCHAR(45)` | NULL |
+| Поле             | Тип           | Ограничения                                                                         |
+| ---------------- | ------------- | ----------------------------------------------------------------------------------- |
+| `id`             | `BIGSERIAL`   | PK                                                                                  |
+| `client_id`      | `BIGINT`      | NOT NULL, ссылка на `clients.clients` без FK                                        |
+| `application_id` | `BIGINT`      | NULL, ссылка на `applications.credit_applications` без FK                           |
+| `channel`        | `VARCHAR(16)` | NOT NULL, CHECK IN (`SMS`)                                                          |
+| `code_hash`      | `CHAR(64)`    | NOT NULL — HMAC-SHA256 от кода и `salt` с серверным секретом                        |
+| `salt`           | `CHAR(32)`    | NOT NULL — случайная соль                                                           |
+| `status`         | `VARCHAR(16)` | NOT NULL, DEFAULT `PENDING`, CHECK IN (`PENDING`, `CONFIRMED`, `EXPIRED`, `FAILED`) |
+| `attempts`       | `SMALLINT`    | NOT NULL, DEFAULT 0, CHECK 0…5                                                      |
+| `sent_at`        | `TIMESTAMPTZ` | NOT NULL                                                                            |
+| `expires_at`     | `TIMESTAMPTZ` | NOT NULL — код живёт 5 минут                                                        |
+| `confirmed_at`   | `TIMESTAMPTZ` | NULL                                                                                |
+| `valid_until`    | `TIMESTAMPTZ` | NULL — подтверждение действует 15 минут                                             |
+| `ip`             | `VARCHAR(45)` | NULL                                                                                |
 
 Индексы: (`client_id`, `created_at` DESC), (`client_id`, `status`, `valid_until`).
 CHECK: `status <> 'CONFIRMED' OR (confirmed_at IS NOT NULL AND valid_until IS NOT NULL)`.
@@ -346,30 +369,55 @@ SHA-256 здесь недостаточен: у шестизначного ко�
 Отправка идёт через порт `SmsGateway`; в демо-профиле его реализация пишет код в лог и
 возвращает в ответе `start` (`debugCode`), в остальных профилях поля нет.
 
-## 3. Миграции, сид и демо-данные
+## 3. Миграции и демо-данные
 
-| Артефакт | Содержимое |
-|---|---|
-| `V1__schema.sql` | 15 таблиц, индексы, CHECK-ограничения |
-| `V2__seed.sql` | пользователи с фиксированными `keycloak_id`, профили, ставки, 8–10 заявок |
-| `infra/keycloak/realm-export.json` | realm `credit-pipeline`, роли, клиенты, пользователи |
+Миграции лежат в `<module>-adapter-persistence/src/main/resources/db/migration/<module>/`
+и подключены в `app/src/main/resources/application.yml` списком `spring.flyway.locations`.
 
-Состав демо-данных: 1 администратор, 2 кредитных специалиста, 3 клиента, 4 ставки, 8–10
-заявок (по одной-две в каждом статусе, включая `REJECTED`, `CANCELLED`, `EXPIRED`,
-`APPROVED`, `ISSUED`), анкеты, документы в MinIO, уведомления. У всех заявок заполнен
-`number`, у заявок в `APPROVED` — `approval_expires_at`. У демо-клиентов фиксированные
-телефоны, чтобы код подтверждения было видно в демо-профиле (`app.sms.mock=true`). Пароль
-всех демо-пользователей — `demo1234` (задаётся в realm-import).
+| Миграция                          | Модуль          | Схема           | Содержимое                                                                                                                             |
+| --------------------------------- | --------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `V1000__accounts_schema.sql`      | `accounts`      | `accounts`      | `CREATE SCHEMA`; `users`, `employees`; FK внутри схемы                                                                                 |
+| `V2000__clients_schema.sql`       | `clients`       | `clients`       | `CREATE SCHEMA`; `clients`; `user_id` без FK                                                                                           |
+| `V3000__applications_schema.sql`  | `applications`  | `applications`  | `CREATE SCHEMA`; последовательность номеров, `credit_applications`, `borrower_profiles`, `application_status_history`; FK внутри схемы |
+| `V4000__documents_schema.sql`     | `documents`     | `documents`     | `CREATE SCHEMA`; `application_documents` без cross-schema FK                                                                           |
+| `V5000__notifications_schema.sql` | `notifications` | `notifications` | `CREATE SCHEMA`; `notifications`, `notification_deliveries`; FK внутри схемы                                                           |
 
-UUID пользователей заранее зафиксированы в `realm-export.json` и продублированы в
-`V2__seed.sql`: тогда профили `clients`/`employees` уже связаны с учётными записями
-Keycloak и при первом входе ничего не нужно связывать вручную.
+Правила:
+
+- первая миграция модуля создаёт схему `CREATE SCHEMA IF NOT EXISTS <schema>`;
+- таблицы создаются с явной схемой: `CREATE TABLE accounts.users (...)`;
+- `public` остаётся только под `flyway_schema_history`;
+- между схемами нет внешних ключей; ссылки — `BIGINT` без FK, существование проверяют
+  сервисы. Внутри схемы FK сохраняются (`employees → users`,
+  `borrower_profiles → credit_applications`, `application_status_history →
+credit_applications`, `notification_deliveries → notifications`);
+- версии разведены диапазонами: `accounts` 1000–1999, `clients` 2000–2999,
+  `applications` 3000–3999, `documents` 4000–4999, `notifications` 5000–5999; будущие
+  модули получат 6000–9999;
+- таблицы будущих модулей (`scoring_runs`, `credit_decisions`, `credit_contracts`,
+  `interest_rates`, `audit_log`, `identity_verifications`) сейчас не создаются: их каркас
+  появится вместе с первым сценарием модуля.
+
+Старая `V1__schema.sql` удалена вместе с 15 таблицами в `public`. Локальную и тестовую БД
+нужно пересоздать (`./run.sh down -v && ./run.sh up`): миграции несовместимы по checksum,
+а `flyway_schema_history` уже содержит записи старой схемы.
+
+SQL-сида в репозитории нет: `V2__seed.sql` не существует. Демо-пользователи приходят из
+[`realm-export.json`](../../infra/keycloak/realm-export.json) с фиксированными UUID; строки
+`accounts.users` и профили `clients`/`employees` создаются при первом обращении к API по
+`keycloak_id`/`sub` из токена. Целевой состав демо-данных для защиты — 1 администратор,
+2 кредитных специалиста, 3 клиента, 4 ставки, 8–10 заявок в разных статусах, анкеты,
+документы в MinIO и уведомления — появится отдельным сидом вместе с модулями `scoring` и
+`decision`; сейчас эти таблицы ещё не созданы. У демо-клиентов зафиксированы телефоны,
+чтобы код подтверждения было видно в демо-профиле (`app.sms.mock=true`). Пароль
+демо-пользователей — `demo1234` (задаётся в realm-import).
 
 ## 4. Решённые вопросы
 
 1. Файлы документов — MinIO (S3 API), presigned GET; в БД `storage_key`.
-2. Денормализованные `current_score` / `current_pdn` / `current_rate` / `monthly_payment`
-   в `credit_applications` — приняты.
+2. Денормализованный `current_score` в `credit_applications` — принят; расчётные
+   `current_pdn` / `current_rate` / `monthly_payment` появятся вместе с модулем `scoring`,
+   когда сущность начнёт их отображать.
 3. `scoring_runs` как отдельная таблица истории — принята.
 4. PDF договора не хранится, генерируется по запросу — принято.
 5. Профили через `users 1—1 clients/employees` — приняты; роли и пароли — в Keycloak.
