@@ -1,0 +1,32 @@
+namespace CreditPipeline;
+
+@doc("Текущий пользователь: учётная запись и связанный профиль.")
+model MeDto {
+  id: int64;
+  email: string;
+  role: Role;
+  clientProfile?: ClientProfileDto;
+  employeeProfile?: EmployeeProfileDto;
+}
+
+@doc("Профиль клиента — физического лица, подающего заявку.")
+model ClientProfileDto {
+  lastName: string;
+  firstName: string;
+  middleName?: string;
+  birthDate: plainDate;
+  phone: string;
+  passportSeries: string;
+  passportNumber: string;
+
+  @doc("Когда сотрудник проверил пакет документов; актуальность — 12 месяцев.")
+  documentsVerifiedAt?: utcDateTime;
+}
+
+@doc("Профиль сотрудника банка.")
+model EmployeeProfileDto {
+  lastName: string;
+  firstName: string;
+  middleName?: string;
+  position: string;
+}

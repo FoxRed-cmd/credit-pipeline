@@ -1,0 +1,20 @@
+{
+  "name": "credit-pipeline-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TypeSpec-контракт кредитного конвейера",
+  "scripts": {
+    "spec": "tsp compile tsp",
+    "spec:check": "tsp compile tsp && git diff --exit-code -- openapi.yaml",
+    "lint": "prettier --check .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@typespec/compiler": "1.18.0",
+    "@typespec/http": "1.18.0",
+    "@typespec/openapi": "1.18.0",
+    "@typespec/openapi3": "1.18.0",
+    "@typespec/prettier-plugin-typespec": "1.18.0",
+    "prettier": "^3.9.10"
+  }
+}

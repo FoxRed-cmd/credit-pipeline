@@ -6,13 +6,28 @@
 
 **Status:** ready-for-agent
 
-- [ ] `compose.yaml` поднимает 6 сервисов; `run.sh` ждёт healthcheck'и и возвращает управление только при готовности
-- [ ] Realm-import создаёт роли `CLIENT`/`OFFICER`/`ADMIN`, клиентов приложения и 6 демо-пользователей с фиксированными UUID, пароль `demo1234`
-- [ ] В клиенте Keycloak разрешены redirect URI фронтенда с query (deep link `?action=sign` не теряется после логина), `web-origins` и `post.logout.redirect.uris`
-- [ ] `GET /api/v1/me` с токеном возвращает email и роль; без токена — 401
-- [ ] Токен, выписанный на `localhost:8081`, валидируется контейнером: `jwk-set-uri` внутренний + собственный `JwtIssuerValidator`; проверено тестом
-- [ ] `tsp compile` даёт `api/openapi.yaml`; Maven генерирует интерфейсы на `generate-sources`, `npm run gen:api` — TS-клиент
-- [ ] `ApplicationModules.verify()` и ArchUnit-правила падают при нарушении границ модуля
-- [ ] Swagger UI доступен по `/swagger-ui.html` и читает `openapi.yaml`
-- [ ] MinIO-консоль и Mailpit UI открываются; бакет `documents` создан автоматически
-- [ ] README описывает запуск одной командой и состав портов
+- [x] `compose.yaml` поднимает 6 сервисов; `run.sh` ждёт healthcheck'и и возвращает управление только при готовности
+- [x] Realm-import создаёт роли `CLIENT`/`OFFICER`/`ADMIN`, клиентов приложения и 6 демо-пользователей с фиксированными UUID, пароль `demo1234`
+- [x] В клиенте Keycloak разрешены redirect URI фронтенда с query (deep link `?action=sign` не теряется после логина), `web-origins` и `post.logout.redirect.uris`
+- [x] `GET /api/v1/me` с токеном возвращает email и роль; без токена — 401
+- [x] Токен, выписанный на `localhost:8081`, валидируется контейнером: `jwk-set-uri` внутренний + собственный `JwtIssuerValidator`; проверено тестом
+- [x] `tsp compile` даёт `api/openapi.yaml`; Maven генерирует интерфейсы на `generate-sources`, `npm run gen:api` — TS-клиент
+- [x] `ApplicationModules.verify()` и ArchUnit-правила падают при нарушении границ модуля
+- [x] Swagger UI доступен по `/swagger-ui.html` и читает `openapi.yaml`
+- [x] MinIO-консоль и Mailpit UI открываются; бакет `documents` создан автоматически
+- [x] README описывает запуск одной командой и состав портов
+
+## Комментарии
+
+2026-11-11: скелет реализован и проверен на стенде (Podman + podman-compose).
+
+- `./run.sh` поднимает 6 сервисов, ждёт TCP/HTTP-готовность и печатает адреса.
+- Keycloak импортирует realm `credit-pipeline`; 6 пользователей с фиксированными UUID,
+  пароль `demo1234`; redirect URI с query принимается.
+- `GET /api/v1/me` проверен живым токеном Keycloak: backend валидирует его по внутреннему
+  JWKS и внешнему issuer `http://localhost:8081/...`.
+- `npm --prefix api run spec` стабилен; Maven генерирует Java-интерфейсы, npm — TS-клиент.
+- `./backend/mvnw verify` — 13 тестов, Spring Modulith и ArchUnit; `./scripts/check.sh` —
+  Spotless, ESLint, Prettier, TypeSpec.
+- `./scripts/smoke.sh` проверяет Keycloak, `/me`, 401, redirect URI, Swagger UI, MinIO,
+  Mailpit и фронтенд. Бакет `documents` создан автоматически.

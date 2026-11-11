@@ -1,0 +1,4 @@
+node_modules/
+openapi.yaml
+tsp-output/
+package-lock.json

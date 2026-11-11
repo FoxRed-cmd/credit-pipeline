@@ -1,0 +1,13 @@
+.git
+.gitignore
+.agents
+.github
+.vscode
+.idea
+docs
+**/target
+**/node_modules
+**/dist
+**/*.log
+*.docx
+*.pdf

@@ -1,5 +1,6 @@
 # Java / Maven
 target/
+build/
 *.class
 *.jar
 *.war
@@ -47,3 +48,7 @@ uploads/
 # Локальная конфигурация AI-ассистента
 .agents/
 skills-lock.json
+
+# Сгенерированный клиент и артефакты TypeSpec
+frontend/src/api/generated/
+api/tsp-output/

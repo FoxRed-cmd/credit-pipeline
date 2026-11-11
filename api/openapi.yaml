@@ -1,0 +1,1701 @@
+openapi: 3.0.0
+info:
+  title: Credit Pipeline API
+  version: 1.0.0
+tags:
+  - name: Me
+  - name: Applications
+  - name: Documents
+  - name: Contract
+  - name: Dashboard
+  - name: Notifications
+  - name: Admin
+paths:
+  /api/v1/admin/audit:
+    get:
+      operationId: Admin_listAudit
+      description: Журнал аудита.
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 0
+          explode: false
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 20
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - content
+                  - page
+                  - size
+                  - totalElements
+                  - totalPages
+                properties:
+                  content:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AuditEntryDto'
+                  page:
+                    type: integer
+                    format: int32
+                    description: Номер страницы, начиная с нуля.
+                  size:
+                    type: integer
+                    format: int32
+                  totalElements:
+                    type: integer
+                    format: int64
+                  totalPages:
+                    type: integer
+                    format: int32
+                description: Страница результатов с серверной пагинацией.
+      tags:
+        - Admin
+  /api/v1/admin/deliveries:
+    get:
+      operationId: Admin_listDeliveries
+      description: Очередь доставки писем.
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 0
+          explode: false
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 20
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - content
+                  - page
+                  - size
+                  - totalElements
+                  - totalPages
+                properties:
+                  content:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DeliveryDto'
+                  page:
+                    type: integer
+                    format: int32
+                    description: Номер страницы, начиная с нуля.
+                  size:
+                    type: integer
+                    format: int32
+                  totalElements:
+                    type: integer
+                    format: int64
+                  totalPages:
+                    type: integer
+                    format: int32
+                description: Страница результатов с серверной пагинацией.
+      tags:
+        - Admin
+  /api/v1/admin/deliveries/{id}/retry:
+    post:
+      operationId: Admin_retryDelivery
+      description: Повторить доставку. Сбрасывает счётчик попыток.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '202':
+          description: The request has been accepted for processing, but processing has not yet completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryDto'
+      tags:
+        - Admin
+  /api/v1/admin/users:
+    get:
+      operationId: Admin_listUsers
+      description: Справочник учётных записей.
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 0
+          explode: false
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 20
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - content
+                  - page
+                  - size
+                  - totalElements
+                  - totalPages
+                properties:
+                  content:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UserListItemDto'
+                  page:
+                    type: integer
+                    format: int32
+                    description: Номер страницы, начиная с нуля.
+                  size:
+                    type: integer
+                    format: int32
+                  totalElements:
+                    type: integer
+                    format: int64
+                  totalPages:
+                    type: integer
+                    format: int32
+                description: Страница результатов с серверной пагинацией.
+      tags:
+        - Admin
+  /api/v1/admin/users/{userId}:
+    patch:
+      operationId: Admin_updateUser
+      description: Включить или выключить учётную запись, сменить роль через Keycloak Admin API.
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserListItemDto'
+      tags:
+        - Admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+  /api/v1/applications:
+    get:
+      operationId: Applications_listApplications
+      description: Реестр заявок. По умолчанию OFFICER видит очередь исключений; scope=all — полный реестр.
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 0
+          explode: false
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 20
+          explode: false
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            default: createdAt,desc
+          explode: false
+        - name: scope
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - exceptions
+              - all
+            default: exceptions
+          explode: false
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/ApplicationStatus'
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - content
+                  - page
+                  - size
+                  - totalElements
+                  - totalPages
+                properties:
+                  content:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ApplicationListItemDto'
+                  page:
+                    type: integer
+                    format: int32
+                    description: Номер страницы, начиная с нуля.
+                  size:
+                    type: integer
+                    format: int32
+                  totalElements:
+                    type: integer
+                    format: int64
+                  totalPages:
+                    type: integer
+                    format: int32
+                description: Страница результатов с серверной пагинацией.
+      tags:
+        - Applications
+    post:
+      operationId: Applications_createApplication
+      description: Создать черновик заявки. Требует заполненного профиля клиента.
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDto'
+      tags:
+        - Applications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateApplicationRequest'
+  /api/v1/applications/{id}:
+    get:
+      operationId: Applications_getApplication
+      description: 'Карточка заявки: клиент, анкета, скоринг, решение, договор, документы, история.'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationCardDto'
+      tags:
+        - Applications
+    patch:
+      operationId: Applications_updateApplication
+      description: Изменить черновик заявки.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDto'
+      tags:
+        - Applications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateApplicationRequest'
+  /api/v1/applications/{id}/contract/pdf:
+    get:
+      operationId: Contract_getContractPdf
+      description: Скачать договор в PDF. График платежей вычисляется из условий договора.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+      tags:
+        - Contract
+  /api/v1/applications/{id}/decision:
+    post:
+      operationId: Applications_makeDecision
+      description: Вынести кредитное решение. Только в UNDER_REVIEW.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DecisionDto'
+      tags:
+        - Applications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionRequest'
+  /api/v1/applications/{id}/decline:
+    post:
+      operationId: Applications_declineApplication
+      description: Отказ клиента от одобренного предложения.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDto'
+      tags:
+        - Applications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeclineApplicationRequest'
+  /api/v1/applications/{id}/documents:
+    post:
+      operationId: Documents_uploadDocument
+      description: Загрузить документ. Доступно до кредитного решения.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentDto'
+      tags:
+        - Documents
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UploadDocumentRequest'
+            encoding:
+              file:
+                contentType: '*/*'
+              docType:
+                contentType: application/json
+  /api/v1/applications/{id}/documents/{docId}:
+    get:
+      operationId: Documents_getDocument
+      description: Получить документ и свежую presigned-ссылку на 5 минут.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentDto'
+      tags:
+        - Documents
+    delete:
+      operationId: Documents_deleteDocument
+      description: Удалить документ. Только в DRAFT и NEEDS_DOCUMENTS.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+      tags:
+        - Documents
+  /api/v1/applications/{id}/identity-verification/confirm:
+    post:
+      operationId: Applications_confirmIdentityVerification
+      description: Подтвердить личность одноразовым кодом из SMS.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityVerificationDto'
+      tags:
+        - Applications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmIdentityRequest'
+  /api/v1/applications/{id}/identity-verification/start:
+    post:
+      operationId: Applications_startIdentityVerification
+      description: Начать подтверждение личности перед подписанием.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityChallengeDto'
+      tags:
+        - Applications
+  /api/v1/applications/{id}/issue:
+    post:
+      operationId: Applications_issueApplication
+      description: Аварийная выдача кредита специалистом или администратором.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDto'
+      tags:
+        - Applications
+  /api/v1/applications/{id}/profile:
+    put:
+      operationId: Applications_upsertBorrowerProfile
+      description: Заполнить или изменить анкету заёмщика. Доступно только в DRAFT.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BorrowerProfileDto'
+      tags:
+        - Applications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertBorrowerProfileRequest'
+  /api/v1/applications/{id}/request-documents:
+    post:
+      operationId: Applications_requestDocuments
+      description: Запросить у клиента дополнительные документы. Только в UNDER_REVIEW.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDto'
+      tags:
+        - Applications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestDocumentsRequest'
+  /api/v1/applications/{id}/scoring:
+    post:
+      operationId: Applications_rerunScoring
+      description: Пересчитать скоринг. Только в UNDER_REVIEW.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoringResultDto'
+      tags:
+        - Applications
+  /api/v1/applications/{id}/sign:
+    post:
+      operationId: Applications_signContract
+      description: Подписать договор. Требует действующего подтверждения личности; выдача происходит автоматически.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractDto'
+      tags:
+        - Applications
+  /api/v1/applications/{id}/submit:
+    post:
+      operationId: Applications_submitApplication
+      description: Отправить заявку и запустить конвейер.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDto'
+      tags:
+        - Applications
+  /api/v1/dashboard/summary:
+    get:
+      operationId: Dashboard_getDashboardSummary
+      description: 'KPI дашборда: статусы, суммы, конверсия и ряд за 30 дней.'
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardSummaryDto'
+      tags:
+        - Dashboard
+  /api/v1/me:
+    get:
+      operationId: Me_getMe
+      description: 'Кто я: email, роль и связанный профиль. Создаёт строку users при первом входе.'
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeDto'
+      tags:
+        - Me
+  /api/v1/me/profile:
+    put:
+      operationId: Me_updateMyProfile
+      description: Создать или обновить профиль клиента.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientProfileDto'
+      tags:
+        - Me
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClientProfileDto'
+  /api/v1/notifications:
+    get:
+      operationId: Notifications_listNotifications
+      description: Список уведомлений, новые сверху.
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 0
+          explode: false
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 20
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - content
+                  - page
+                  - size
+                  - totalElements
+                  - totalPages
+                properties:
+                  content:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/NotificationDto'
+                  page:
+                    type: integer
+                    format: int32
+                    description: Номер страницы, начиная с нуля.
+                  size:
+                    type: integer
+                    format: int32
+                  totalElements:
+                    type: integer
+                    format: int64
+                  totalPages:
+                    type: integer
+                    format: int32
+                description: Страница результатов с серверной пагинацией.
+      tags:
+        - Notifications
+  /api/v1/notifications/{id}/read:
+    post:
+      operationId: Notifications_markNotificationRead
+      description: Отметить уведомление прочитанным.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+      tags:
+        - Notifications
+components:
+  schemas:
+    ApplicationCardDto:
+      type: object
+      required:
+        - id
+        - number
+        - status
+        - amount
+        - termMonths
+        - purpose
+        - client
+        - documents
+        - history
+        - allowedOperations
+      properties:
+        id:
+          type: integer
+          format: int64
+        number:
+          type: string
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        amount:
+          type: number
+          format: double
+        termMonths:
+          type: integer
+          format: int32
+        purpose:
+          type: string
+        client:
+          $ref: '#/components/schemas/ClientDto'
+        profile:
+          $ref: '#/components/schemas/BorrowerProfileDto'
+        latestScoring:
+          $ref: '#/components/schemas/ScoringResultDto'
+        decision:
+          $ref: '#/components/schemas/DecisionDto'
+        approvalExpiresAt:
+          type: string
+          format: date-time
+          description: Срок действия одобрения; заполнен у одобренных заявок.
+        identityVerification:
+          $ref: '#/components/schemas/IdentityVerificationDto'
+        contract:
+          $ref: '#/components/schemas/ContractDto'
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentDto'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusChangeDto'
+          description: История переходов от старых к новым.
+        allowedOperations:
+          type: array
+          items:
+            type: string
+          description: Действия, доступные текущей роли прямо сейчас.
+      description: Агрегат для карточки заявки.
+    ApplicationDto:
+      type: object
+      required:
+        - id
+        - number
+        - status
+        - amount
+        - termMonths
+        - purpose
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        number:
+          type: string
+          description: Номер вида КЗ-2026-000123, присваивается при создании.
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        amount:
+          type: number
+          format: double
+        termMonths:
+          type: integer
+          format: int32
+        purpose:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      description: Заявка в кратком виде — ответ на создание, правку и отправку.
+    ApplicationListItemDto:
+      type: object
+      required:
+        - id
+        - number
+        - clientName
+        - amount
+        - termMonths
+        - status
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        number:
+          type: string
+        clientName:
+          type: string
+        amount:
+          type: number
+          format: double
+        termMonths:
+          type: integer
+          format: int32
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        score:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type: string
+          format: date-time
+      description: Строка реестра заявок.
+    ApplicationStatus:
+      type: string
+      enum:
+        - DRAFT
+        - SUBMITTED
+        - DOCUMENT_CHECK
+        - NEEDS_DOCUMENTS
+        - SCORING
+        - UNDER_REVIEW
+        - APPROVED
+        - REJECTED
+        - CANCELLED
+        - EXPIRED
+        - CONTRACT_SIGNED
+        - ISSUED
+      description: Этап конвейера, в котором находится заявка.
+    AuditEntryDto:
+      type: object
+      required:
+        - id
+        - action
+        - entityType
+        - details
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        actorEmail:
+          type: string
+        action:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: integer
+          format: int64
+        details:
+          type: object
+          additionalProperties: {}
+        createdAt:
+          type: string
+          format: date-time
+      description: Запись журнала аудита.
+    BorrowerProfileDto:
+      type: object
+      required:
+        - monthlyIncome
+        - incomeConfirmation
+        - employmentType
+        - existingMonthlyPayments
+      properties:
+        monthlyIncome:
+          type: number
+          format: double
+        incomeConfirmation:
+          $ref: '#/components/schemas/IncomeConfirmation'
+        employmentType:
+          $ref: '#/components/schemas/EmploymentType'
+        employmentStartDate:
+          type: string
+          format: date
+        existingMonthlyPayments:
+          type: number
+          format: double
+      description: Анкета заёмщика по конкретной заявке.
+    ClientDto:
+      type: object
+      required:
+        - id
+        - fullName
+        - phone
+        - email
+        - passportMasked
+      properties:
+        id:
+          type: integer
+          format: int64
+        fullName:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        passportMasked:
+          type: string
+        birthDate:
+          type: string
+          format: date
+      description: Клиент в карточке заявки; паспорт замаскирован.
+    ClientProfileDto:
+      type: object
+      required:
+        - lastName
+        - firstName
+        - birthDate
+        - phone
+        - passportSeries
+        - passportNumber
+      properties:
+        lastName:
+          type: string
+        firstName:
+          type: string
+        middleName:
+          type: string
+        birthDate:
+          type: string
+          format: date
+        phone:
+          type: string
+        passportSeries:
+          type: string
+        passportNumber:
+          type: string
+        documentsVerifiedAt:
+          type: string
+          format: date-time
+          description: Когда сотрудник проверил пакет документов; актуальность — 12 месяцев.
+      description: Профиль клиента — физического лица, подающего заявку.
+    ConfirmIdentityRequest:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          description: Шесть цифр.
+      description: Ввод одноразового кода из SMS.
+    ContractDto:
+      type: object
+      required:
+        - contractNumber
+        - amount
+        - termMonths
+        - interestRate
+        - monthlyPayment
+        - firstPaymentDate
+        - createdAt
+      properties:
+        contractNumber:
+          type: string
+        amount:
+          type: number
+          format: double
+        termMonths:
+          type: integer
+          format: int32
+        interestRate:
+          type: number
+          format: double
+        monthlyPayment:
+          type: number
+          format: double
+        firstPaymentDate:
+          type: string
+          format: date
+        createdAt:
+          type: string
+          format: date-time
+        signedAt:
+          type: string
+          format: date-time
+      description: Договор, сформированный из кредитного решения.
+    CreateApplicationRequest:
+      type: object
+      required:
+        - amount
+        - termMonths
+        - purpose
+      properties:
+        amount:
+          type: number
+          format: double
+          description: Сумма кредита, больше 0 и не больше 5 000 000.
+        termMonths:
+          type: integer
+          format: int32
+          description: Срок в месяцах, от 6 до 84.
+        purpose:
+          type: string
+          description: Цель кредита, от 5 до 255 символов.
+      description: Запрос на создание заявки.
+    DashboardSeriesPoint:
+      type: object
+      required:
+        - periodStart
+        - submitted
+        - issued
+      properties:
+        periodStart:
+          type: string
+          format: date
+        submitted:
+          type: integer
+          format: int32
+        issued:
+          type: integer
+          format: int32
+      description: Точка недельного ряда «подано / выдано».
+    DashboardSummaryDto:
+      type: object
+      required:
+        - byStatus
+        - approvedSum
+        - avgScore
+        - conversionRate
+        - series
+      properties:
+        byStatus:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int32
+          description: Количество заявок по статусам.
+        approvedSum:
+          type: number
+          format: double
+        avgScore:
+          type: number
+          format: double
+        conversionRate:
+          type: number
+          format: double
+          description: Конверсия из поданных в выданные, проценты.
+        series:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardSeriesPoint'
+          description: Ряд за последние 30 дней.
+      description: Сводка для дашборда.
+    DecisionDto:
+      type: object
+      required:
+        - decision
+        - reason
+        - mode
+        - createdAt
+      properties:
+        decision:
+          $ref: '#/components/schemas/DecisionOutcome'
+        reason:
+          type: string
+        mode:
+          $ref: '#/components/schemas/DecisionMode'
+        approvedAmount:
+          type: number
+          format: double
+        approvedTermMonths:
+          type: integer
+          format: int32
+        interestRate:
+          type: number
+          format: double
+        decidedBy:
+          type: string
+          description: Пусто у автоматического решения.
+        createdAt:
+          type: string
+          format: date-time
+      description: Кредитное решение по заявке.
+    DecisionMode:
+      type: string
+      enum:
+        - AUTO
+        - MANUAL
+      description: Способ принятия кредитного решения.
+    DecisionOutcome:
+      type: string
+      enum:
+        - APPROVED
+        - REJECTED
+      description: Итог кредитного решения.
+    DecisionRequest:
+      type: object
+      required:
+        - decision
+        - reason
+      properties:
+        decision:
+          $ref: '#/components/schemas/DecisionOutcome'
+        reason:
+          type: string
+          description: Обоснование решения, обязательно.
+        approvedAmount:
+          type: number
+          format: double
+          description: Утверждённая сумма; обязательна при одобрении.
+        approvedTermMonths:
+          type: integer
+          format: int32
+          description: Утверждённый срок; обязателен при одобрении.
+      description: Решение специалиста по заявке.
+    DeclineApplicationRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          description: Необязательная причина, до 500 символов.
+      description: Отказ клиента от одобренного предложения.
+    DeliveryDto:
+      type: object
+      required:
+        - id
+        - notificationId
+        - channel
+        - status
+        - attempts
+        - nextAttemptAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        notificationId:
+          type: integer
+          format: int64
+        channel:
+          $ref: '#/components/schemas/NotificationChannel'
+        status:
+          $ref: '#/components/schemas/DeliveryStatus'
+        attempts:
+          type: integer
+          format: int32
+        nextAttemptAt:
+          type: string
+          format: date-time
+        lastError:
+          type: string
+        sentAt:
+          type: string
+          format: date-time
+      description: Доставка уведомления по внешнему каналу.
+    DeliveryStatus:
+      type: string
+      enum:
+        - PENDING
+        - SENDING
+        - SENT
+        - FAILED
+        - DEAD
+      description: Состояние доставки письма из outbox.
+    DocumentDto:
+      type: object
+      required:
+        - id
+        - docType
+        - fileName
+        - mimeType
+        - sizeBytes
+        - uploadedAt
+        - downloadUrl
+        - downloadUrlExpiresAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        docType:
+          $ref: '#/components/schemas/DocumentType'
+        fileName:
+          type: string
+        mimeType:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        uploadedAt:
+          type: string
+          format: date-time
+        downloadUrl:
+          type: string
+        downloadUrlExpiresAt:
+          type: string
+          format: date-time
+      description: Документ, приложенный к заявке; ссылка на файл presigned на 5 минут.
+    DocumentType:
+      type: string
+      enum:
+        - PASSPORT
+        - INCOME_PROOF
+        - EMPLOYMENT_PROOF
+        - OTHER
+      description: Тип приложенного документа.
+    EmployeeProfileDto:
+      type: object
+      required:
+        - lastName
+        - firstName
+        - position
+      properties:
+        lastName:
+          type: string
+        firstName:
+          type: string
+        middleName:
+          type: string
+        position:
+          type: string
+      description: Профиль сотрудника банка.
+    EmploymentType:
+      type: string
+      enum:
+        - PERMANENT
+        - FIXED_TERM
+        - SELF_EMPLOYED
+        - UNEMPLOYED
+      description: Тип занятости заёмщика.
+    FieldError:
+      type: object
+      required:
+        - field
+        - message
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+      description: Ошибка одного поля запроса.
+    IdentityChallengeDto:
+      type: object
+      required:
+        - challengeId
+        - phoneMasked
+        - expiresAt
+        - resendAvailableAt
+        - attemptsLeft
+      properties:
+        challengeId:
+          type: integer
+          format: int64
+        phoneMasked:
+          type: string
+          description: Маска телефона вида +7 *** 45-67.
+        expiresAt:
+          type: string
+          format: date-time
+          description: Момент, когда код перестанет действовать.
+        resendAvailableAt:
+          type: string
+          format: date-time
+          description: Когда можно запросить код повторно.
+        attemptsLeft:
+          type: integer
+          format: int32
+        debugCode:
+          type: string
+          description: Код в открытом виде; только при app.sms.mock=true.
+      description: 'Запуск подтверждения личности: маска телефона и срок жизни кода.'
+    IdentityVerificationDto:
+      type: object
+      required:
+        - verifiedAt
+        - validUntil
+        - channel
+        - phoneMasked
+      properties:
+        verifiedAt:
+          type: string
+          format: date-time
+        validUntil:
+          type: string
+          format: date-time
+          description: verifiedAt + 15 минут.
+        channel:
+          $ref: '#/components/schemas/NotificationChannel'
+        phoneMasked:
+          type: string
+      description: Действующее подтверждение личности.
+    IncomeConfirmation:
+      type: string
+      enum:
+        - CERTIFICATE
+        - BANK_STATEMENT
+        - DECLARED
+      description: Способ подтверждения дохода в анкете заёмщика.
+    MeDto:
+      type: object
+      required:
+        - id
+        - email
+        - role
+      properties:
+        id:
+          type: integer
+          format: int64
+        email:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        clientProfile:
+          $ref: '#/components/schemas/ClientProfileDto'
+        employeeProfile:
+          $ref: '#/components/schemas/EmployeeProfileDto'
+      description: 'Текущий пользователь: учётная запись и связанный профиль.'
+    NotificationChannel:
+      type: string
+      enum:
+        - EMAIL
+        - SMS
+      description: Канал доставки внешнего уведомления.
+    NotificationDto:
+      type: object
+      required:
+        - id
+        - type
+        - subject
+        - body
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        type:
+          $ref: '#/components/schemas/NotificationType'
+        subject:
+          type: string
+        body:
+          type: string
+        applicationId:
+          type: integer
+          format: int64
+        readAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      description: Уведомление пользователю.
+    NotificationType:
+      type: string
+      enum:
+        - STATUS_CHANGED
+        - DOCUMENTS_REQUESTED
+        - DECISION_MADE
+        - CONTRACT_READY
+      description: Тип уведомления.
+    ProblemDetail:
+      type: object
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          description: Машинный тип ошибки, например /errors/not-found.
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          description: Ошибки валидации полей.
+        attemptsLeft:
+          type: integer
+          format: int32
+          description: Остаток попыток ввода одноразового кода.
+      description: Ошибка в формате ProblemDetail (RFC 9457).
+    Recommendation:
+      type: string
+      enum:
+        - AUTO_APPROVE
+        - AUTO_REJECT
+        - MANUAL_REVIEW
+      description: Рекомендация правил скоринга.
+    RequestDocumentsRequest:
+      type: object
+      required:
+        - comment
+        - documentTypes
+      properties:
+        comment:
+          type: string
+          description: Комментарий клиенту, обязателен.
+        documentTypes:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentType'
+      description: Запрос специалистом дополнительных документов.
+    Role:
+      type: string
+      enum:
+        - CLIENT
+        - OFFICER
+        - ADMIN
+      description: Роль пользователя в системе. Роли выдаёт Keycloak.
+    ScoringFactors:
+      type: object
+      required:
+        - creditHistory
+        - income
+        - employment
+        - other
+      properties:
+        creditHistory:
+          type: number
+          format: double
+        income:
+          type: number
+          format: double
+        employment:
+          type: number
+          format: double
+        other:
+          type: number
+          format: double
+      description: Раскладка скорингового балла по четырём группам факторов.
+    ScoringResultDto:
+      type: object
+      required:
+        - score
+        - pdn
+        - monthlyPayment
+        - interestRate
+        - factors
+        - recommendation
+        - createdAt
+      properties:
+        score:
+          type: integer
+          format: int32
+          description: Балл от 0 до 1000.
+        pdn:
+          type: number
+          format: double
+          description: Показатель долговой нагрузки, проценты.
+        monthlyPayment:
+          type: number
+          format: double
+        interestRate:
+          type: number
+          format: double
+        factors:
+          $ref: '#/components/schemas/ScoringFactors'
+        recommendation:
+          $ref: '#/components/schemas/Recommendation'
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          description: Пусто у автоматического расчёта.
+      description: Результат одного расчёта скоринга.
+    StatusChangeDto:
+      type: object
+      required:
+        - to
+        - event
+        - changedAt
+      properties:
+        from:
+          $ref: '#/components/schemas/ApplicationStatus'
+        to:
+          $ref: '#/components/schemas/ApplicationStatus'
+        event:
+          type: string
+        comment:
+          type: string
+        changedBy:
+          type: string
+          description: Пусто у системных переходов.
+        changedAt:
+          type: string
+          format: date-time
+      description: Один переход статуса в истории заявки.
+    UpdateApplicationRequest:
+      type: object
+      required:
+        - amount
+        - termMonths
+        - purpose
+      properties:
+        amount:
+          type: number
+          format: double
+        termMonths:
+          type: integer
+          format: int32
+        purpose:
+          type: string
+      description: Запрос на изменение черновика заявки.
+    UpdateUserRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        role:
+          $ref: '#/components/schemas/Role'
+      description: Изменение учётной записи; выполняется через Keycloak Admin API.
+    UploadDocumentRequest:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+          description: PDF, JPEG или PNG размером до 10 МБ.
+        docType:
+          $ref: '#/components/schemas/DocumentType'
+      required:
+        - file
+        - docType
+    UpsertBorrowerProfileRequest:
+      type: object
+      required:
+        - monthlyIncome
+        - incomeConfirmation
+        - employmentType
+        - existingMonthlyPayments
+      properties:
+        monthlyIncome:
+          type: number
+          format: double
+        incomeConfirmation:
+          $ref: '#/components/schemas/IncomeConfirmation'
+        employmentType:
+          $ref: '#/components/schemas/EmploymentType'
+        employmentStartDate:
+          type: string
+          format: date
+          description: Обязательна, кроме employmentType = UNEMPLOYED; не позже сегодняшней даты.
+        existingMonthlyPayments:
+          type: number
+          format: double
+      description: Запрос на создание или изменение анкеты заёмщика.
+    UserListItemDto:
+      type: object
+      required:
+        - id
+        - email
+        - role
+        - enabled
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        email:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        enabled:
+          type: boolean
+        fullName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      description: Учётная запись в справочнике администратора.

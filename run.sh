@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+PROJECT_NAME="${COMPOSE_PROJECT_NAME:-credit-pipeline}"
+
+detect_compose() {
+  if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+    COMPOSE=(docker compose)
+  elif command -v podman-compose >/dev/null 2>&1; then
+    COMPOSE=(podman-compose)
+  elif command -v podman >/dev/null 2>&1 && podman compose version >/dev/null 2>&1; then
+    COMPOSE=(podman compose)
+  else
+    echo "Не найден docker compose или podman-compose." >&2
+    exit 1
+  fi
+  COMPOSE+=(-p "$PROJECT_NAME")
+}
+
+detect_compose
+
+wait_http() {
+  local name="$1" url="$2" attempts="${3:-150}"
+  printf '  %-22s ' "$name"
+  for ((i = 1; i <= attempts; i++)); do
+    if curl -fsS --max-time 3 -o /dev/null "$url" 2>/dev/null; then
+      echo "готово"
+      return 0
+    fi
+    sleep 2
+  done
+  echo "не дождались ($url)"
+  return 1
+}
+
+wait_tcp() {
+  local name="$1" host="$2" port="$3" attempts="${4:-150}"
+  printf '  %-22s ' "$name"
+  for ((i = 1; i <= attempts; i++)); do
+    if (exec 3<>"/dev/tcp/$host/$port") 2>/dev/null; then
+      echo "готово"
+      return 0
+    fi
+    sleep 2
+  done
+  echo "не дождались ($host:$port)"
+  return 1
+}
+
+up() {
+  echo "Собираю и поднимаю стенд…"
+  "${COMPOSE[@]}" up -d --build
+
+  echo "Жду готовности сервисов:"
+  wait_tcp "PostgreSQL" 127.0.0.1 5432
+  wait_http "Keycloak" "http://localhost:8081/realms/credit-pipeline"
+  wait_http "MinIO" "http://localhost:9000/minio/health/live"
+  wait_http "Mailpit" "http://localhost:8025/api/v1/info"
+  wait_http "Backend" "http://localhost:8080/actuator/health"
+  wait_http "Frontend" "http://localhost:5173/"
+
+  cat <<'EOF'
+
+Стенд готов:
+  Frontend          http://localhost:5173
+  Swagger UI        http://localhost:8080/swagger-ui.html
+  Keycloak          http://localhost:8081/admin  (admin / admin)
+  MinIO Console     http://localhost:9001       (minioadmin / minioadmin)
+  Mailpit           http://localhost:8025
+
+Демо-пользователи (пароль demo1234):
+  admin@example.com     ADMIN
+  officer1@example.com  OFFICER
+  officer2@example.com  OFFICER
+  client1@example.com   CLIENT
+  client2@example.com   CLIENT
+  client3@example.com   CLIENT
+
+Остановить: ./run.sh down        Логи: ./run.sh logs
+EOF
+}
+
+down() {
+  "${COMPOSE[@]}" down "$@"
+}
+
+logs() {
+  "${COMPOSE[@]}" logs -f --tail=200 "$@"
+}
+
+status() {
+  "${COMPOSE[@]}" ps
+}
+
+case "${1:-up}" in
+  up) up ;;
+  down) shift; down "$@" ;;
+  logs) shift; logs "$@" ;;
+  ps | status) status ;;
+  *)
+    echo "Использование: ./run.sh [up|down|logs|ps]" >&2
+    exit 2
+    ;;
+esac

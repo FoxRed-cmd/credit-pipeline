@@ -1,0 +1,27 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: credit-pipeline
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    url: /openapi.yaml
+
+app:
+  security:
+    issuer: ${APP_SECURITY_ISSUER:http://localhost:8081/realms/credit-pipeline}
+    jwk-set-uri: ${APP_SECURITY_JWK_SET_URI:http://keycloak:8080/realms/credit-pipeline/protocol/openid-connect/certs}

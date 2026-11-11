@@ -1,0 +1,12 @@
+node_modules/
+dist/
+target/
+**/src/api/generated/
+api/openapi.yaml
+package-lock.json
+docs/*.docx
+docs/*.pdf
+.agents/
+.idea/
+.vscode/
+*.log
