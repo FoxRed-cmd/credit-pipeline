@@ -1,5 +1,9 @@
 # Интерфейсы — на границах модулей и портов, не у каждого класса
 
+> **Обновление:** имена модулей изменились по ADR
+> [0017](0017-maven-modules-and-schema-per-module.md): `core` разделён на `accounts`,
+> `clients` и `applications`. Принцип «интерфейс на шве, concrete внутри» сохраняется.
+
 > **Обновление:** для модуля `core` раскладка изменилась по ADR 0015. Входные порты
 > лежат в `core.application.port.in` (по одному на сценарий), выходные — в
 > `core.application.port.out`, реализации — в `core.application.service`. Публичного

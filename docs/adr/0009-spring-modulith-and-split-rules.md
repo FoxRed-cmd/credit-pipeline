@@ -1,5 +1,10 @@
 # Spring Modulith вместо ручной проверки границ
 
+> **Обновление:** проверка границ переехала на Maven-зависимости и ArchUnit — ADR
+> [0017](0017-maven-modules-and-schema-per-module.md). Spring Modulith больше не основной
+> механизм проверки; он возвращается только для реестра событий, если понадобится outbox.
+> Правила владения таблицами и направления зависимостей ниже остаются в силе.
+
 Модули проверяются Spring Modulith: `ApplicationModules.of(CreditPipelineApplication.class).verify()`
 в тесте требует, чтобы зависимости между модулями образовывали DAG и обращения шли только
 через API-пакеты; `@ApplicationModule(allowedDependencies = …)` и `@NamedInterface`
