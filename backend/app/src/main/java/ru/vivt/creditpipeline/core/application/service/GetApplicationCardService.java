@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ru.vivt.creditpipeline.core.api.ApplicationDocumentsView;
+import ru.vivt.creditpipeline.applications.api.ApplicationDocumentsView;
 import ru.vivt.creditpipeline.core.application.port.in.GetApplicationCardUseCase;
 import ru.vivt.creditpipeline.core.application.port.out.BorrowerProfileRepository;
 import ru.vivt.creditpipeline.core.application.port.out.StatusHistoryRepository;

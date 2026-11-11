@@ -1,4 +1,4 @@
-package ru.vivt.creditpipeline.core.error;
+package ru.vivt.creditpipeline.applications.api.error;
 
 /**
  * Переход {@code ApplicationStatus × ApplicationEvent} не разрешён для текущей роли.

@@ -1,0 +1,51 @@
+package ru.vivt.creditpipeline.architecture;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Контракт {@code applications-api} живёт отдельным Maven-модулем и не тянет ни одной
+ * зависимости: события, read-модели, порты и ошибки должны читаться без Spring, JPA и
+ * сгенерированных DTO. Тест проверяет это на собранном JAR, а не на исходниках.
+ */
+class ApplicationsApiContractTest {
+
+    private final JavaClasses api = new ClassFileImporter().importPackages("ru.vivt.creditpipeline.applications.api");
+
+    @Test
+    void contractIsOnTheClasspathWithEventsViewPortsAndErrors() {
+        List<String> names = api.stream().map(JavaClass::getName).toList();
+
+        assertThat(names)
+                .contains(
+                        "ru.vivt.creditpipeline.applications.api.event.ApplicationSubmittedEvent",
+                        "ru.vivt.creditpipeline.applications.api.event.DocumentsRequestedEvent",
+                        "ru.vivt.creditpipeline.applications.api.DocumentSummary",
+                        "ru.vivt.creditpipeline.applications.api.ApplicationDocumentsView",
+                        "ru.vivt.creditpipeline.applications.api.ApplicationDocumentFlow",
+                        "ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException",
+                        "ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException",
+                        "ru.vivt.creditpipeline.applications.api.error.BorrowerProfileRequiredException");
+    }
+
+    @Test
+    void contractDependsOnNothingButTheJdk() {
+        ArchitectureRules.APPLICATIONS_API_MUST_BE_LEAF.check(api);
+    }
+
+    @Test
+    void leafRuleFailsWhenApiUsesSpring() {
+        JavaClasses fixtures = new ClassFileImporter().importPackages("fixtures.applications.api");
+
+        assertThatThrownBy(() -> ArchitectureRules.apiMustBeLeaf("fixtures.applications.api..")
+                        .check(fixtures))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("fixtures.applications.api.ApiUsesSpringFixture");
+    }
+}

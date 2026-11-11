@@ -1,7 +1,7 @@
 package ru.vivt.creditpipeline.core.application.result;
 
 import java.util.List;
-import ru.vivt.creditpipeline.core.api.DocumentSummary;
+import ru.vivt.creditpipeline.applications.api.DocumentSummary;
 import ru.vivt.creditpipeline.core.domain.model.BorrowerProfile;
 import ru.vivt.creditpipeline.core.domain.model.CreditApplication;
 import ru.vivt.creditpipeline.core.domain.model.StatusHistory;

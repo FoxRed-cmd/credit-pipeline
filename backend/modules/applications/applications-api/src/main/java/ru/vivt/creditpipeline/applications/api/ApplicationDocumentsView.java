@@ -1,4 +1,4 @@
-package ru.vivt.creditpipeline.core.api;
+package ru.vivt.creditpipeline.applications.api;
 
 import java.util.List;
 

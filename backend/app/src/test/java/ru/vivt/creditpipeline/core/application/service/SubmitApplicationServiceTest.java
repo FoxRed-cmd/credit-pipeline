@@ -17,6 +17,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException;
+import ru.vivt.creditpipeline.applications.api.error.BorrowerProfileRequiredException;
 import ru.vivt.creditpipeline.core.application.port.out.BorrowerProfileRepository;
 import ru.vivt.creditpipeline.core.application.port.out.ClientRepository;
 import ru.vivt.creditpipeline.core.application.port.out.CreditApplicationRepository;
@@ -35,8 +37,6 @@ import ru.vivt.creditpipeline.core.domain.model.IncomeConfirmation;
 import ru.vivt.creditpipeline.core.domain.model.Role;
 import ru.vivt.creditpipeline.core.domain.model.StatusHistory;
 import ru.vivt.creditpipeline.core.domain.model.User;
-import ru.vivt.creditpipeline.core.error.ApplicationNotFoundException;
-import ru.vivt.creditpipeline.core.error.BorrowerProfileRequiredException;
 
 /** Сценарий отправки заявки без Spring: порты подменены ручными фейками. */
 class SubmitApplicationServiceTest {

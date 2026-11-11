@@ -1,4 +1,4 @@
-package ru.vivt.creditpipeline.core.error;
+package ru.vivt.creditpipeline.applications.api.error;
 
 /**
  * Отправка заявки без анкеты заёмщика запрещена: скоринг и ПДН считать не на чем.

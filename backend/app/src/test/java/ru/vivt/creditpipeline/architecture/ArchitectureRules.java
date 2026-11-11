@@ -50,7 +50,7 @@ public final class ArchitectureRules {
             .resideInAPackage("..core.domain..")
             .should()
             .dependOnClassesThat()
-            .resideInAnyPackage("..core.error..", "..core.api..")
+            .resideInAnyPackage("..core.error..", "..core.api..", "..applications.api..")
             .because("домен не зависит от контрактов модуля: ошибки и роли переводят адаптеры");
 
     public static final ArchRule APPLICATION_MUST_NOT_DEPEND_ON_ADAPTERS = noClasses()
@@ -84,6 +84,32 @@ public final class ArchitectureRules {
             .dependOnClassesThat()
             .resideInAPackage("..core.adapter.in.web..")
             .because("адаптеры не знают друг о друге");
+
+    /** Пакет опубликованного контракта заявки; листовой Maven-модуль без единой зависимости. */
+    public static final String APPLICATIONS_API_PACKAGE = "ru.vivt.creditpipeline.applications.api..";
+
+    public static final ArchRule APPLICATIONS_API_MUST_BE_LEAF = apiMustBeLeaf(APPLICATIONS_API_PACKAGE);
+
+    /**
+     * Контракт модуля — листовой: только JDK. Spring, JPA, сгенерированные DTO и чужие
+     * модули запрещены; настоящую границу держит Maven, правило её документирует.
+     */
+    public static ArchRule apiMustBeLeaf(String apiPackage) {
+        return noClasses()
+                .that()
+                .resideInAPackage(apiPackage)
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(
+                        "org.springframework..",
+                        "jakarta..",
+                        "ru.vivt.creditpipeline.api.model..",
+                        "ru.vivt.creditpipeline.core..",
+                        "ru.vivt.creditpipeline.documents..",
+                        "ru.vivt.creditpipeline.notification..",
+                        "ru.vivt.creditpipeline.config..")
+                .because("api — листовой контракт: только JDK, без Spring, JPA, сгенерированных DTO и чужих модулей");
+    }
 
     private ArchitectureRules() {}
 }

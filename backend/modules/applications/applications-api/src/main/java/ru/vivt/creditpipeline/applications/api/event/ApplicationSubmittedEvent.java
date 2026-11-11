@@ -1,4 +1,4 @@
-package ru.vivt.creditpipeline.core.api;
+package ru.vivt.creditpipeline.applications.api.event;
 
 /**
  * Событие «заявка находится в {@code SUBMITTED} и готова к автопроверке пакета»:
