@@ -1,9 +1,11 @@
 package ru.vivt.creditpipeline.architecture;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.tngtech.archunit.lang.ArchRule;
+import ru.vivt.creditpipeline.documents.api.DocumentLimits;
 
 /**
  * Правила, которые дополняют границы Maven-модулей: направление зависимостей между
@@ -201,7 +203,78 @@ public final class ArchitectureRules {
                 .because("слушатель уведомлений знает только опубликованный applications-api");
     }
 
-    /** Адаптеры одного или разных модулей не зависят друг от друга напрямую. */
+    /**
+     * Корни модульных контрактов. В них остаются только {@code package-info} и одиночные
+     * публичные константы: модели и порты живут в {@code api.model}/{@code api.port},
+     * события — в {@code api.event}, ошибки — в {@code api.error}.
+     */
+    public static final ArchRule MODULE_API_ROOTS_MUST_CONTAIN_ONLY_CONSTANTS = apiRootsMustContainOnlyConstants(
+            "ru.vivt.creditpipeline.accounts.api",
+            "ru.vivt.creditpipeline.clients.api",
+            "ru.vivt.creditpipeline.applications.api",
+            "ru.vivt.creditpipeline.documents.api");
+
+    /**
+     * Технические классы persistence-адаптера лежат в подпакетах: {@code *Entity} —
+     * {@code entity}, {@code *JpaRepository} — {@code repository}, {@code *PersistenceMapper} —
+     * {@code mapper}. Реализации портов и генератор остаются в корне адаптера.
+     */
+    public static final ArchRule PERSISTENCE_ENTITIES_MUST_LIVE_IN_ENTITY_PACKAGE =
+            technicalClassesMustResideIn("Entity", "..adapter.persistence.entity");
+
+    public static final ArchRule SPRING_DATA_REPOSITORIES_MUST_LIVE_IN_REPOSITORY_PACKAGE =
+            technicalClassesMustResideIn("JpaRepository", "..adapter.persistence.repository");
+
+    public static final ArchRule PERSISTENCE_MAPPERS_MUST_LIVE_IN_MAPPER_PACKAGE =
+            technicalClassesMustResideIn("PersistenceMapper", "..adapter.persistence.mapper");
+
+    /** Web-мапперы — в {@code adapter.web.mapper}; контроллеры остаются в корне адаптера. */
+    public static final ArchRule WEB_MAPPERS_MUST_LIVE_IN_MAPPER_PACKAGE =
+            technicalClassesMustResideIn("WebMapper", "..adapter.web.mapper");
+
+    /** Валидаторы сценариев собраны в {@code usecase.validation}, а не в {@code usecase.service}. */
+    public static final ArchRule USECASE_VALIDATORS_MUST_LIVE_IN_VALIDATION_PACKAGE = classes()
+            .that()
+            .resideInAPackage("..usecase..")
+            .and()
+            .haveSimpleNameEndingWith("Validator")
+            .should()
+            .resideInAPackage("..usecase.validation")
+            .because("валидаторы входа — отдельный вид класса сценария");
+
+    /**
+     * Корень {@code -api} не плоский: модели и порты вынесены в подпакеты, а в корне
+     * допустимы только {@code package-info} и одиночные константы вроде
+     * {@link DocumentLimits}. Так контракт читается по видам типов, а не одним списком.
+     */
+    public static ArchRule apiRootsMustContainOnlyConstants(String... apiRoots) {
+        return classes()
+                .that()
+                .resideInAnyPackage(apiRoots)
+                .and()
+                .doNotHaveSimpleName("package-info")
+                .should()
+                .beAssignableTo(DocumentLimits.class)
+                .because("модели и порты api живут в api.model/api.port; в корне остаются только константы");
+    }
+
+    /** Технические классы адаптера с заданным суффиксом имени должны лежать в своём подпакете. */
+    public static ArchRule technicalClassesMustResideIn(String simpleNameSuffix, String packagePattern) {
+        return classes()
+                .that()
+                .resideInAPackage("..adapter..")
+                .and()
+                .haveSimpleNameEndingWith(simpleNameSuffix)
+                .should()
+                .resideInAPackage(packagePattern)
+                .because("технические классы адаптеров сгруппированы в подпакетах, а не лежат в корне");
+    }
+
+    /**
+     * Адаптеры одного или разных модулей не зависят друг от друга напрямую. Ключ слайса —
+     * первый сегмент после {@code adapter}, поэтому {@code entity}, {@code repository},
+     * {@code mapper} и {@code config} остаются частью своего адаптера, а не отдельными видами.
+     */
     public static ArchRule adaptersMustNotDependOnEachOther() {
         return slices().matching("..adapter.(*)..")
                 .should()

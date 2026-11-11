@@ -4,6 +4,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
+import ru.vivt.creditpipeline.clients.adapter.persistence.entity.ClientEntity;
+import ru.vivt.creditpipeline.clients.adapter.persistence.mapper.ClientPersistenceMapper;
+import ru.vivt.creditpipeline.clients.adapter.persistence.repository.ClientJpaRepository;
 import ru.vivt.creditpipeline.clients.domain.model.Client;
 import ru.vivt.creditpipeline.clients.usecase.port.out.ClientRepository;
 

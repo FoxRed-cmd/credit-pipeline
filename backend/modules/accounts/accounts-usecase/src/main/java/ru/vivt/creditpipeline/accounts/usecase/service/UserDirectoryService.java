@@ -6,8 +6,8 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ru.vivt.creditpipeline.accounts.api.UserDirectory;
-import ru.vivt.creditpipeline.accounts.api.UserSummary;
+import ru.vivt.creditpipeline.accounts.api.model.UserSummary;
+import ru.vivt.creditpipeline.accounts.api.port.UserDirectory;
 import ru.vivt.creditpipeline.accounts.domain.model.User;
 import ru.vivt.creditpipeline.accounts.usecase.port.out.UserRepository;
 

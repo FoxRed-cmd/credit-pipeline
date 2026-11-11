@@ -85,13 +85,64 @@ class ArchitectureRulesFailTest {
     }
 
     @Test
+    void adapterIndependenceRuleGroupsTechnicalSubpackagesIntoTheirAdapterKind() {
+        assertThatThrownBy(() -> ArchitectureRules.ADAPTERS_MUST_NOT_DEPEND_ON_EACH_OTHER.check(fixtures))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("fixtures.adapter.web.mapper.WebMapperUsesPersistenceEntityFixture")
+                .hasMessageContaining("fixtures.adapter.persistence.repository.RepositoryUsesWebMapperFixture");
+    }
+
+    @Test
+    void persistenceTechnicalRulesFailForClassesLeftInTheAdapterRoot() {
+        assertThatThrownBy(() -> ArchitectureRules.PERSISTENCE_ENTITIES_MUST_LIVE_IN_ENTITY_PACKAGE.check(fixtures))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("fixtures.adapter.persistence.FlatEntity");
+
+        assertThatThrownBy(() ->
+                        ArchitectureRules.SPRING_DATA_REPOSITORIES_MUST_LIVE_IN_REPOSITORY_PACKAGE.check(fixtures))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("fixtures.adapter.persistence.FlatJpaRepository");
+
+        assertThatThrownBy(() -> ArchitectureRules.PERSISTENCE_MAPPERS_MUST_LIVE_IN_MAPPER_PACKAGE.check(fixtures))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("fixtures.adapter.persistence.FlatPersistenceMapper");
+    }
+
+    @Test
+    void webMapperRuleFailsForMapperLeftInTheAdapterRoot() {
+        assertThatThrownBy(() -> ArchitectureRules.WEB_MAPPERS_MUST_LIVE_IN_MAPPER_PACKAGE.check(fixtures))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("fixtures.adapter.web.FlatWebMapper");
+    }
+
+    @Test
+    void usecaseValidatorRuleFailsForValidatorLeftInServicePackage() {
+        assertThatThrownBy(() -> ArchitectureRules.USECASE_VALIDATORS_MUST_LIVE_IN_VALIDATION_PACKAGE.check(fixtures))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("fixtures.usecase.service.MisplacedValidator");
+    }
+
+    @Test
+    void apiRootRuleFailsForModelLeftInTheContractRoot() {
+        assertThatThrownBy(() -> ArchitectureRules.apiRootsMustContainOnlyConstants("fixtures.apiflat")
+                        .check(fixtures))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("fixtures.apiflat.FlatApiModelFixture");
+    }
+
+    @Test
     void adapterIndependenceRuleSeesEveryAdapterKindInProductionCode() {
         JavaClasses production = new ClassFileImporter().importPackages("ru.vivt.creditpipeline");
 
         assertThat(production.stream().map(JavaClass::getPackageName))
                 .anyMatch(name -> name.endsWith(".adapter.web"))
+                .anyMatch(name -> name.endsWith(".adapter.web.mapper"))
                 .anyMatch(name -> name.endsWith(".adapter.persistence"))
+                .anyMatch(name -> name.endsWith(".adapter.persistence.entity"))
+                .anyMatch(name -> name.endsWith(".adapter.persistence.repository"))
+                .anyMatch(name -> name.endsWith(".adapter.persistence.mapper"))
                 .anyMatch(name -> name.endsWith(".adapter.storage"))
+                .anyMatch(name -> name.endsWith(".adapter.storage.config"))
                 .anyMatch(name -> name.endsWith(".adapter.event"))
                 .anyMatch(name -> name.endsWith(".adapter.security"));
         ArchitectureRules.ADAPTERS_MUST_NOT_DEPEND_ON_EACH_OTHER.check(production);

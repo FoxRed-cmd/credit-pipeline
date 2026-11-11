@@ -15,6 +15,7 @@ import ru.vivt.creditpipeline.api.model.BorrowerProfileDto;
 import ru.vivt.creditpipeline.api.model.CreateApplicationRequest;
 import ru.vivt.creditpipeline.api.model.UpdateApplicationRequest;
 import ru.vivt.creditpipeline.api.model.UpsertBorrowerProfileRequest;
+import ru.vivt.creditpipeline.applications.adapter.web.mapper.ApplicationsWebMapper;
 import ru.vivt.creditpipeline.applications.usecase.port.in.CreateApplicationUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.GetApplicationCardUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.ListApplicationsUseCase;

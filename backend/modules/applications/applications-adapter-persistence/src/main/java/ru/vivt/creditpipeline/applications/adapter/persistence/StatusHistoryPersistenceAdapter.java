@@ -2,6 +2,10 @@ package ru.vivt.creditpipeline.applications.adapter.persistence;
 
 import java.util.List;
 import org.springframework.stereotype.Component;
+import ru.vivt.creditpipeline.applications.adapter.persistence.entity.ApplicationStatusHistoryEntity;
+import ru.vivt.creditpipeline.applications.adapter.persistence.mapper.StatusHistoryPersistenceMapper;
+import ru.vivt.creditpipeline.applications.adapter.persistence.repository.CreditApplicationJpaRepository;
+import ru.vivt.creditpipeline.applications.adapter.persistence.repository.StatusHistoryJpaRepository;
 import ru.vivt.creditpipeline.applications.domain.model.StatusHistory;
 import ru.vivt.creditpipeline.applications.usecase.port.out.StatusHistoryRepository;
 

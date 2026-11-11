@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
+import ru.vivt.creditpipeline.accounts.adapter.persistence.mapper.UserPersistenceMapper;
+import ru.vivt.creditpipeline.accounts.adapter.persistence.repository.UserJpaRepository;
 import ru.vivt.creditpipeline.accounts.domain.model.User;
 import ru.vivt.creditpipeline.accounts.usecase.port.out.UserRepository;
 

@@ -2,6 +2,10 @@ package ru.vivt.creditpipeline.applications.adapter.persistence;
 
 import java.util.Optional;
 import org.springframework.stereotype.Component;
+import ru.vivt.creditpipeline.applications.adapter.persistence.entity.BorrowerProfileEntity;
+import ru.vivt.creditpipeline.applications.adapter.persistence.mapper.BorrowerProfilePersistenceMapper;
+import ru.vivt.creditpipeline.applications.adapter.persistence.repository.BorrowerProfileJpaRepository;
+import ru.vivt.creditpipeline.applications.adapter.persistence.repository.CreditApplicationJpaRepository;
 import ru.vivt.creditpipeline.applications.domain.model.BorrowerProfile;
 import ru.vivt.creditpipeline.applications.usecase.port.out.BorrowerProfileRepository;
 

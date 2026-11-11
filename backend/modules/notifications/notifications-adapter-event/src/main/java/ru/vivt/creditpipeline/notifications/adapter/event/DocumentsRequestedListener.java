@@ -2,8 +2,8 @@ package ru.vivt.creditpipeline.notifications.adapter.event;
 
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
-import ru.vivt.creditpipeline.applications.api.DocumentTypeLabels;
 import ru.vivt.creditpipeline.applications.api.event.DocumentsRequestedEvent;
+import ru.vivt.creditpipeline.applications.api.model.DocumentTypeLabels;
 import ru.vivt.creditpipeline.notifications.domain.model.NotificationType;
 import ru.vivt.creditpipeline.notifications.usecase.command.CreateNotificationCommand;
 import ru.vivt.creditpipeline.notifications.usecase.port.in.CreateNotification;

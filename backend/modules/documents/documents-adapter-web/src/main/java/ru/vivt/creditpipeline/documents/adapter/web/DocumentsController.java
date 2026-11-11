@@ -10,6 +10,7 @@ import org.springframework.web.multipart.MultipartFile;
 import ru.vivt.creditpipeline.api.DocumentsApi;
 import ru.vivt.creditpipeline.api.model.DocumentDto;
 import ru.vivt.creditpipeline.api.model.DocumentType;
+import ru.vivt.creditpipeline.documents.adapter.web.mapper.DocumentsWebMapper;
 import ru.vivt.creditpipeline.documents.api.DocumentLimits;
 import ru.vivt.creditpipeline.documents.api.error.DocumentTooLargeException;
 import ru.vivt.creditpipeline.documents.usecase.command.UploadDocumentCommand;

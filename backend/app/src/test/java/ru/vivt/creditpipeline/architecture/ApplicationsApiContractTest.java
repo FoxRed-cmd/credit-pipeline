@@ -26,9 +26,9 @@ class ApplicationsApiContractTest {
                 .contains(
                         "ru.vivt.creditpipeline.applications.api.event.ApplicationSubmittedEvent",
                         "ru.vivt.creditpipeline.applications.api.event.DocumentsRequestedEvent",
-                        "ru.vivt.creditpipeline.applications.api.DocumentSummary",
-                        "ru.vivt.creditpipeline.applications.api.ApplicationDocumentsView",
-                        "ru.vivt.creditpipeline.applications.api.ApplicationDocumentFlow",
+                        "ru.vivt.creditpipeline.applications.api.model.DocumentSummary",
+                        "ru.vivt.creditpipeline.applications.api.port.ApplicationDocumentsView",
+                        "ru.vivt.creditpipeline.applications.api.port.ApplicationDocumentFlow",
                         "ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException",
                         "ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException",
                         "ru.vivt.creditpipeline.applications.api.error.BorrowerProfileRequiredException");
@@ -47,6 +47,8 @@ class ApplicationsApiContractTest {
                         .check(fixtures))
                 .isInstanceOf(AssertionError.class)
                 .hasMessageContaining("fixtures.applications.api.ApiUsesSpringFixture")
-                .hasMessageContaining("fixtures.applications.api.ApiUsesGeneratedDtoFixture");
+                .hasMessageContaining("fixtures.applications.api.ApiUsesGeneratedDtoFixture")
+                .hasMessageContaining("fixtures.applications.api.model.ApiModelUsesSpringFixture")
+                .hasMessageContaining("fixtures.applications.api.port.ApiPortUsesGeneratedDtoFixture");
     }
 }

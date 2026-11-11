@@ -9,8 +9,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
-import ru.vivt.creditpipeline.accounts.api.Role;
-import ru.vivt.creditpipeline.accounts.api.Roles;
+import ru.vivt.creditpipeline.accounts.api.model.Role;
+import ru.vivt.creditpipeline.accounts.api.model.Roles;
 import ru.vivt.creditpipeline.accounts.usecase.port.out.CurrentUserProvider;
 import ru.vivt.creditpipeline.accounts.usecase.result.AuthenticatedUser;
 

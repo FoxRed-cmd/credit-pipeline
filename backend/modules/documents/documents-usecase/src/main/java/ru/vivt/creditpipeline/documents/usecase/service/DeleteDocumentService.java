@@ -2,7 +2,7 @@ package ru.vivt.creditpipeline.documents.usecase.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ru.vivt.creditpipeline.applications.api.ApplicationDocumentFlow;
+import ru.vivt.creditpipeline.applications.api.port.ApplicationDocumentFlow;
 import ru.vivt.creditpipeline.documents.api.error.DocumentNotFoundException;
 import ru.vivt.creditpipeline.documents.domain.model.Document;
 import ru.vivt.creditpipeline.documents.usecase.port.in.DeleteDocument;

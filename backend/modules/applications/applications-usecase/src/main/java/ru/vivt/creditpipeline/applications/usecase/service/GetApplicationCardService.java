@@ -4,10 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ru.vivt.creditpipeline.accounts.api.CurrentUser;
-import ru.vivt.creditpipeline.accounts.api.CurrentUserQuery;
-import ru.vivt.creditpipeline.accounts.api.Role;
-import ru.vivt.creditpipeline.applications.api.ApplicationDocumentsView;
+import ru.vivt.creditpipeline.accounts.api.model.CurrentUser;
+import ru.vivt.creditpipeline.accounts.api.model.Role;
+import ru.vivt.creditpipeline.accounts.api.port.CurrentUserQuery;
+import ru.vivt.creditpipeline.applications.api.port.ApplicationDocumentsView;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.applications.domain.model.BorrowerProfile;
 import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
@@ -16,8 +16,8 @@ import ru.vivt.creditpipeline.applications.usecase.port.in.GetApplicationCardUse
 import ru.vivt.creditpipeline.applications.usecase.port.out.BorrowerProfileRepository;
 import ru.vivt.creditpipeline.applications.usecase.port.out.StatusHistoryRepository;
 import ru.vivt.creditpipeline.applications.usecase.result.ApplicationCard;
-import ru.vivt.creditpipeline.clients.api.ClientDirectory;
-import ru.vivt.creditpipeline.clients.api.ClientProfile;
+import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
+import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
 
 @Service
 @Transactional

@@ -5,8 +5,8 @@ import java.time.OffsetDateTime;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ru.vivt.creditpipeline.accounts.api.CurrentUser;
-import ru.vivt.creditpipeline.accounts.api.CurrentUserQuery;
+import ru.vivt.creditpipeline.accounts.api.model.CurrentUser;
+import ru.vivt.creditpipeline.accounts.api.port.CurrentUserQuery;
 import ru.vivt.creditpipeline.applications.api.error.BorrowerProfileRequiredException;
 import ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException;
 import ru.vivt.creditpipeline.applications.api.event.ApplicationSubmittedEvent;
@@ -19,8 +19,8 @@ import ru.vivt.creditpipeline.applications.usecase.port.in.SubmitApplicationUseC
 import ru.vivt.creditpipeline.applications.usecase.port.out.BorrowerProfileRepository;
 import ru.vivt.creditpipeline.applications.usecase.port.out.CreditApplicationRepository;
 import ru.vivt.creditpipeline.applications.usecase.port.out.StatusHistoryRepository;
-import ru.vivt.creditpipeline.clients.api.ClientDirectory;
-import ru.vivt.creditpipeline.clients.api.ProfileRequiredException;
+import ru.vivt.creditpipeline.clients.api.error.ProfileRequiredException;
+import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
 
 @Service
 @Transactional

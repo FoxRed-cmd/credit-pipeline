@@ -2,9 +2,9 @@ package ru.vivt.creditpipeline.accounts.usecase.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ru.vivt.creditpipeline.accounts.api.CurrentUser;
-import ru.vivt.creditpipeline.accounts.api.CurrentUserQuery;
-import ru.vivt.creditpipeline.accounts.api.Role;
+import ru.vivt.creditpipeline.accounts.api.model.CurrentUser;
+import ru.vivt.creditpipeline.accounts.api.model.Role;
+import ru.vivt.creditpipeline.accounts.api.port.CurrentUserQuery;
 import ru.vivt.creditpipeline.accounts.domain.model.Employee;
 import ru.vivt.creditpipeline.accounts.usecase.port.in.GetCurrentUser;
 import ru.vivt.creditpipeline.accounts.usecase.port.out.EmployeeRepository;
