@@ -31,11 +31,9 @@ public class CurrentUserService {
 
     public CurrentUser requireCurrentUser() {
         AuthenticatedUser tokenUser = currentUserProvider.read();
-        User user = users.findByKeycloakId(tokenUser.keycloakId()).orElseGet(() -> {
-            users.insertIfAbsent(tokenUser.keycloakId(), tokenUser.email(), OffsetDateTime.now(clock));
-            return users.findByKeycloakId(tokenUser.keycloakId())
-                    .orElseThrow(() -> new IllegalStateException("Не удалось создать пользователя"));
-        });
+        User user = users.findByKeycloakId(tokenUser.keycloakId())
+                .orElseGet(() ->
+                        users.insertIfAbsent(tokenUser.keycloakId(), tokenUser.email(), OffsetDateTime.now(clock)));
         String email = syncEmail(user, tokenUser.email());
         return new CurrentUser(user.id(), email, tokenUser.role());
     }

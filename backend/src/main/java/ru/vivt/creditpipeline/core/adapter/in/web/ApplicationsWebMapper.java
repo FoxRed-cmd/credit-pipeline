@@ -3,6 +3,7 @@ package ru.vivt.creditpipeline.core.adapter.in.web;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Named;
+import org.mapstruct.NullValuePropertyMappingStrategy;
 import org.mapstruct.ReportingPolicy;
 import ru.vivt.creditpipeline.api.model.ApplicationCardDto;
 import ru.vivt.creditpipeline.api.model.ApplicationDto;
@@ -28,7 +29,10 @@ import ru.vivt.creditpipeline.core.domain.model.Employee;
 import ru.vivt.creditpipeline.core.domain.model.PassportMasker;
 import ru.vivt.creditpipeline.core.domain.model.StatusHistory;
 
-@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+@Mapper(
+        componentModel = "spring",
+        unmappedTargetPolicy = ReportingPolicy.ERROR,
+        nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
 public interface ApplicationsWebMapper {
 
     ApplicationDto toDto(CreditApplication application);

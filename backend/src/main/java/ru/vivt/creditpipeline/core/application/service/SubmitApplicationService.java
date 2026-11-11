@@ -16,6 +16,7 @@ import ru.vivt.creditpipeline.core.domain.model.CreditApplication;
 import ru.vivt.creditpipeline.core.domain.model.StatusHistory;
 import ru.vivt.creditpipeline.core.domain.service.ApplicationTransitions;
 import ru.vivt.creditpipeline.core.error.BorrowerProfileRequiredException;
+import ru.vivt.creditpipeline.core.error.InvalidStatusTransitionException;
 import ru.vivt.creditpipeline.core.error.ProfileRequiredException;
 
 @Service
@@ -53,7 +54,9 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
         CreditApplication application = access.requireOwned(id, account);
 
         ApplicationStatus from = application.status();
-        ApplicationStatus target = ApplicationTransitions.byUser(from, ApplicationEvent.SUBMIT, account.role());
+        ApplicationStatus target = ApplicationTransitions.byUser(from, ApplicationEvent.SUBMIT, account.role())
+                .orElseThrow(() -> new InvalidStatusTransitionException("Переход %s из статуса %s недоступен для %s"
+                        .formatted(ApplicationEvent.SUBMIT.code(), from, account.role())));
 
         if (clients.findByUserId(account.id()).isEmpty()) {
             throw new ProfileRequiredException();

@@ -67,6 +67,12 @@
 
 ## 3. Диаграмма классов (рисунок 3.1)
 
+> **Обновление после ADR 0015.** Модуль `core` реализован в Clean/Hex-раскладке: модели
+> лежат в `core.domain.model`, таблица переходов — в `core.domain.service`
+> (`ApplicationTransitions`). При отрисовке рисунка 3.1 пакеты `core.domain` и
+> `core.policy` из списка ниже заменяются на `core.domain.model` и `core.domain.service`
+> соответственно; `ApplicationStatusHistory` называется `StatusHistory`.
+
 **Пакеты и классы (26):**
 
 `core.domain` (10): `User`, `Client`, `Employee`, `CreditApplication`, `BorrowerProfile`,

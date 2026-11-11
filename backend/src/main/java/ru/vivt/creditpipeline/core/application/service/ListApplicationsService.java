@@ -40,8 +40,7 @@ public class ListApplicationsService implements ListApplicationsUseCase {
                 query.status(),
                 safePage,
                 safeSize,
-                sort.property(),
-                sort.ascending());
+                sort);
         return applications.find(criteria);
     }
 

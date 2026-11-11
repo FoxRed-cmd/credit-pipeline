@@ -14,5 +14,4 @@ public record ApplicationSearchCriteria(
         ApplicationStatus status,
         int page,
         int size,
-        String sortProperty,
-        boolean ascending) {}
+        SortOrder sort) {}

@@ -6,9 +6,13 @@ import java.util.function.Predicate;
 import ru.vivt.creditpipeline.core.domain.model.ApplicationEvent;
 import ru.vivt.creditpipeline.core.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.core.domain.model.Role;
-import ru.vivt.creditpipeline.core.error.InvalidStatusTransitionException;
 
-/** Таблица переходов {@code ApplicationStatus × ApplicationEvent} (спека 01 §3.1). */
+/**
+ * Таблица переходов {@code ApplicationStatus × ApplicationEvent} (спека 01 §3.1).
+ *
+ * <p>Возвращает целевой статус или пустой {@link Optional}: превращать отказ в публичное
+ * исключение — задача прикладного слоя, поэтому домен не зависит от {@code core.error}.
+ */
 public final class ApplicationTransitions {
 
     private static final List<Transition> TRANSITIONS = List.of(
@@ -100,16 +104,14 @@ public final class ApplicationTransitions {
                     ApplicationStatus.ISSUED,
                     Initiator.ADMIN));
 
-    public static ApplicationStatus byUser(ApplicationStatus from, ApplicationEvent event, Role role) {
+    public static Optional<ApplicationStatus> byUser(ApplicationStatus from, ApplicationEvent event, Role role) {
         return find(from, event, transition -> transition.initiator().allows(role))
-                .map(Transition::to)
-                .orElseThrow(() -> rejected(from, event, role.name()));
+                .map(Transition::to);
     }
 
-    public static ApplicationStatus bySystem(ApplicationStatus from, ApplicationEvent event) {
+    public static Optional<ApplicationStatus> bySystem(ApplicationStatus from, ApplicationEvent event) {
         return find(from, event, transition -> transition.initiator() == Initiator.SYSTEM)
-                .map(Transition::to)
-                .orElseThrow(() -> rejected(from, event, "система"));
+                .map(Transition::to);
     }
 
     private static Optional<Transition> find(
@@ -118,12 +120,6 @@ public final class ApplicationTransitions {
                 .filter(transition -> transition.from() == from && transition.event() == event)
                 .filter(filter)
                 .findFirst();
-    }
-
-    private static InvalidStatusTransitionException rejected(
-            ApplicationStatus from, ApplicationEvent event, String actor) {
-        return new InvalidStatusTransitionException(
-                "Переход %s из статуса %s недоступен для %s".formatted(event.code(), from, actor));
     }
 
     private record Transition(

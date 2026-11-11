@@ -70,19 +70,22 @@ public class CreditApplicationPersistenceAdapter implements CreditApplicationRep
         if (criteria.clientOnly()) {
             spec = spec.and((root, query, builder) ->
                     builder.equal(root.join("client").join("user").get("id"), criteria.clientUserId()));
-        } else {
+        }
+        if (criteria.excludeDraft()) {
             spec = spec.and((root, query, builder) -> builder.notEqual(root.get("status"), ApplicationStatus.DRAFT));
-            if (criteria.onlyExceptions()) {
-                spec = spec.and((root, query, builder) -> root.get("status").in(EXCEPTIONS));
-            }
+        }
+        if (criteria.onlyExceptions()) {
+            spec = spec.and((root, query, builder) -> root.get("status").in(EXCEPTIONS));
         }
         if (criteria.status() != null) {
             spec = spec.and((root, query, builder) -> builder.equal(root.get("status"), criteria.status()));
         }
 
-        Sort.Direction direction = criteria.ascending() ? Sort.Direction.ASC : Sort.Direction.DESC;
-        PageRequest pageable =
-                PageRequest.of(criteria.page(), criteria.size(), Sort.by(direction, criteria.sortProperty()));
+        Sort.Direction direction = criteria.sort().ascending() ? Sort.Direction.ASC : Sort.Direction.DESC;
+        PageRequest pageable = PageRequest.of(
+                criteria.page(),
+                criteria.size(),
+                Sort.by(direction, criteria.sort().property()));
         Page<CreditApplicationEntity> result = repository.findAll(spec, pageable);
         List<CreditApplication> content =
                 result.getContent().stream().map(mapper::toDomain).toList();

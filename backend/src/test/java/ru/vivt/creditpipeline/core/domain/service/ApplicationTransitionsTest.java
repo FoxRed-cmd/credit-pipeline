@@ -1,7 +1,6 @@
 package ru.vivt.creditpipeline.core.domain.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -11,11 +10,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 import ru.vivt.creditpipeline.core.domain.model.ApplicationEvent;
 import ru.vivt.creditpipeline.core.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.core.domain.model.Role;
-import ru.vivt.creditpipeline.core.error.InvalidStatusTransitionException;
 
 /**
- * Матрица переходов спеки 01 §3.1: каждая разрешённая пара проходит, каждая запрещённая —
- * отклоняется с {@link InvalidStatusTransitionException}.
+ * Матрица переходов спеки 01 §3.1: каждая разрешённая пара даёт целевой статус, каждая
+ * запрещённая — пустой результат.
  */
 class ApplicationTransitionsTest {
 
@@ -87,14 +85,14 @@ class ApplicationTransitionsTest {
     @MethodSource("allowedUserTransitions")
     void allowedUserTransitionMovesToTarget(
             ApplicationStatus from, ApplicationEvent event, Role role, ApplicationStatus target) {
-        assertThat(ApplicationTransitions.byUser(from, event, role)).isEqualTo(target);
+        assertThat(ApplicationTransitions.byUser(from, event, role)).contains(target);
     }
 
     @ParameterizedTest
     @MethodSource("allowedSystemTransitions")
     void allowedSystemTransitionMovesToTarget(
             ApplicationStatus from, ApplicationEvent event, ApplicationStatus target) {
-        assertThat(ApplicationTransitions.bySystem(from, event)).isEqualTo(target);
+        assertThat(ApplicationTransitions.bySystem(from, event)).contains(target);
     }
 
     @Test
@@ -105,31 +103,31 @@ class ApplicationTransitionsTest {
                     if (allowedFor(from, event, role)) {
                         continue;
                     }
-                    assertThatThrownBy(() -> ApplicationTransitions.byUser(from, event, role))
+                    assertThat(ApplicationTransitions.byUser(from, event, role))
                             .as("%s + %s (%s)", from, event, role)
-                            .isInstanceOf(InvalidStatusTransitionException.class);
+                            .isEmpty();
                 }
                 if (allowedBySystem(from, event)) {
                     continue;
                 }
-                assertThatThrownBy(() -> ApplicationTransitions.bySystem(from, event))
+                assertThat(ApplicationTransitions.bySystem(from, event))
                         .as("%s + %s (система)", from, event)
-                        .isInstanceOf(InvalidStatusTransitionException.class);
+                        .isEmpty();
             }
         }
     }
 
     @Test
     void systemEventIsNotAvailableToAHumanRole() {
-        assertThatThrownBy(() -> ApplicationTransitions.byUser(
+        assertThat(ApplicationTransitions.byUser(
                         ApplicationStatus.SCORING, ApplicationEvent.APPROVE_AUTOMATICALLY, Role.OFFICER))
-                .isInstanceOf(InvalidStatusTransitionException.class);
+                .isEmpty();
     }
 
     @Test
     void systemCannotPerformClientTransition() {
-        assertThatThrownBy(() -> ApplicationTransitions.bySystem(ApplicationStatus.DRAFT, ApplicationEvent.SUBMIT))
-                .isInstanceOf(InvalidStatusTransitionException.class);
+        assertThat(ApplicationTransitions.bySystem(ApplicationStatus.DRAFT, ApplicationEvent.SUBMIT))
+                .isEmpty();
     }
 
     @Test

@@ -43,6 +43,13 @@ class ArchitectureRulesFailTest {
     }
 
     @Test
+    void domainContractRuleFailsWhenDomainUsesModuleError() {
+        assertThatThrownBy(() -> ArchitectureRules.DOMAIN_MUST_NOT_DEPEND_ON_MODULE_CONTRACTS.check(fixtures))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("fixtures.core.domain.model.DomainUsesErrorFixture");
+    }
+
+    @Test
     void applicationRuleFailsWhenApplicationUsesAdapter() {
         assertThatThrownBy(() -> ArchitectureRules.APPLICATION_MUST_NOT_DEPEND_ON_ADAPTERS.check(fixtures))
                 .isInstanceOf(AssertionError.class)

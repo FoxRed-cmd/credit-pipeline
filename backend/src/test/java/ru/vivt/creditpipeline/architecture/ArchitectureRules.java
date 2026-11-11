@@ -45,6 +45,14 @@ public final class ArchitectureRules {
             .resideInAnyPackage("org.springframework..", "jakarta.persistence..", "ru.vivt.creditpipeline.api.model..")
             .because("домен должен тестироваться и читаться без Spring, JPA и сгенерированного контракта");
 
+    public static final ArchRule DOMAIN_MUST_NOT_DEPEND_ON_MODULE_CONTRACTS = noClasses()
+            .that()
+            .resideInAPackage("..core.domain..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("..core.error..", "..core.api..")
+            .because("домен не зависит от контрактов модуля: ошибки и роли переводят адаптеры");
+
     public static final ArchRule APPLICATION_MUST_NOT_DEPEND_ON_ADAPTERS = noClasses()
             .that()
             .resideInAPackage("..core.application..")

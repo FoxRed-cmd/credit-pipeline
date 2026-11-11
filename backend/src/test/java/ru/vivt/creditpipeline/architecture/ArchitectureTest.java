@@ -22,6 +22,10 @@ class ArchitectureTest {
             ArchitectureRules.DOMAIN_MUST_NOT_USE_FRAMEWORKS_OR_API_DTOS;
 
     @ArchTest
+    static final ArchRule domainMustNotDependOnModuleContracts =
+            ArchitectureRules.DOMAIN_MUST_NOT_DEPEND_ON_MODULE_CONTRACTS;
+
+    @ArchTest
     static final ArchRule applicationMustNotDependOnAdapters =
             ArchitectureRules.APPLICATION_MUST_NOT_DEPEND_ON_ADAPTERS;
 
