@@ -1,12 +1,12 @@
 package ru.vivt.creditpipeline.core.application.service;
 
 import org.springframework.stereotype.Service;
+import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException;
 import ru.vivt.creditpipeline.core.application.port.out.CreditApplicationRepository;
 import ru.vivt.creditpipeline.core.application.result.CurrentUser;
 import ru.vivt.creditpipeline.core.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.core.domain.model.CreditApplication;
 import ru.vivt.creditpipeline.core.domain.model.Role;
-import ru.vivt.creditpipeline.core.error.ApplicationNotFoundException;
 
 /**
  * Правила видимости заявки для текущего пользователя. Вызывается внутри транзакции

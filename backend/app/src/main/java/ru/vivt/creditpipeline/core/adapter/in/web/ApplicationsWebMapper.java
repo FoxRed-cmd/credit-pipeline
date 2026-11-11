@@ -19,7 +19,7 @@ import ru.vivt.creditpipeline.api.model.MeDto;
 import ru.vivt.creditpipeline.api.model.StatusChangeDto;
 import ru.vivt.creditpipeline.api.model.UpdateApplicationRequest;
 import ru.vivt.creditpipeline.api.model.UpsertBorrowerProfileRequest;
-import ru.vivt.creditpipeline.core.api.DocumentSummary;
+import ru.vivt.creditpipeline.applications.api.DocumentSummary;
 import ru.vivt.creditpipeline.core.application.command.CreateApplicationCommand;
 import ru.vivt.creditpipeline.core.application.command.UpdateApplicationCommand;
 import ru.vivt.creditpipeline.core.application.command.UpdateClientProfileCommand;

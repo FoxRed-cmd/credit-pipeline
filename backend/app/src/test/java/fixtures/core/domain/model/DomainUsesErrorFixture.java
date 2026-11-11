@@ -1,6 +1,6 @@
 package fixtures.core.domain.model;
 
-import ru.vivt.creditpipeline.core.error.ApplicationNotFoundException;
+import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException;
 
 /** Нарушитель: домен зависит от публичного контракта ошибок. */
 public class DomainUsesErrorFixture {

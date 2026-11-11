@@ -5,6 +5,7 @@ import java.time.OffsetDateTime;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException;
 import ru.vivt.creditpipeline.core.application.command.UpdateApplicationCommand;
 import ru.vivt.creditpipeline.core.application.port.in.UpdateApplicationUseCase;
 import ru.vivt.creditpipeline.core.application.port.out.CreditApplicationRepository;
@@ -12,7 +13,6 @@ import ru.vivt.creditpipeline.core.application.result.CurrentUser;
 import ru.vivt.creditpipeline.core.application.validation.ApplicationRequestValidator;
 import ru.vivt.creditpipeline.core.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.core.domain.model.CreditApplication;
-import ru.vivt.creditpipeline.core.error.InvalidStatusTransitionException;
 import ru.vivt.creditpipeline.sharedkernel.FieldValidationException;
 import ru.vivt.creditpipeline.sharedkernel.Money;
 

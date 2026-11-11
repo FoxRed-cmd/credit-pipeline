@@ -3,8 +3,8 @@ package ru.vivt.creditpipeline.documents.internal.listener;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import ru.vivt.creditpipeline.api.model.DocumentType;
-import ru.vivt.creditpipeline.core.api.ApplicationDocumentFlow;
-import ru.vivt.creditpipeline.core.api.ApplicationSubmittedEvent;
+import ru.vivt.creditpipeline.applications.api.ApplicationDocumentFlow;
+import ru.vivt.creditpipeline.applications.api.event.ApplicationSubmittedEvent;
 import ru.vivt.creditpipeline.documents.internal.repository.ApplicationDocumentJpaRepository;
 import ru.vivt.creditpipeline.documents.internal.validation.DocumentPackagePolicy;
 

@@ -15,7 +15,8 @@
  * Maven-зависимости и ArchUnit (ADR 0017).
  *
  * <p>Ядро не знает о спутниках; зависимости идут только «спутник → core». Для карточки
- * заявки ядро объявляет порт {@code core.api.ApplicationDocumentsView}, а реализует его
- * модуль документов: компиляционной зависимости на него нет.
+ * заявки ядро объявляет consumer-owned порт
+ * {@code applications.api.ApplicationDocumentsView}, а реализует его модуль документов:
+ * компиляционной зависимости на него нет.
  */
 package ru.vivt.creditpipeline.core;

@@ -6,7 +6,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.vivt.creditpipeline.api.model.DocumentType;
-import ru.vivt.creditpipeline.core.api.ApplicationDocumentFlow;
+import ru.vivt.creditpipeline.applications.api.ApplicationDocumentFlow;
 import ru.vivt.creditpipeline.documents.api.DocumentService;
 import ru.vivt.creditpipeline.documents.api.StoredDocument;
 import ru.vivt.creditpipeline.documents.error.DocumentNotFoundException;

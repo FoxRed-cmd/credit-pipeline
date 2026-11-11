@@ -2,8 +2,8 @@ package ru.vivt.creditpipeline.documents.internal.service;
 
 import java.util.List;
 import org.springframework.stereotype.Component;
-import ru.vivt.creditpipeline.core.api.ApplicationDocumentsView;
-import ru.vivt.creditpipeline.core.api.DocumentSummary;
+import ru.vivt.creditpipeline.applications.api.ApplicationDocumentsView;
+import ru.vivt.creditpipeline.applications.api.DocumentSummary;
 import ru.vivt.creditpipeline.documents.internal.entity.ApplicationDocumentEntity;
 import ru.vivt.creditpipeline.documents.internal.repository.ApplicationDocumentJpaRepository;
 import ru.vivt.creditpipeline.documents.internal.storage.DocumentStorage;
