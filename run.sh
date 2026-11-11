@@ -21,6 +21,18 @@ detect_compose() {
 
 detect_compose
 
+# Compose подставляет значения из .env; при первом запуске создаём его из шаблона.
+ensure_env() {
+  if [ ! -f .env ]; then
+    cp .env.example .env
+    chmod 600 .env
+    echo "Создан .env из .env.example с демонстрационными значениями."
+    echo "Перед публикацией стенда замените в нём пароли."
+  fi
+}
+
+ensure_env
+
 wait_http() {
   local name="$1" url="$2" attempts="${3:-150}"
   printf '  %-22s ' "$name"
@@ -66,8 +78,8 @@ up() {
 Стенд готов:
   Frontend          http://localhost:5173
   Swagger UI        http://localhost:8080/swagger-ui.html
-  Keycloak          http://localhost:8081/admin  (admin / admin)
-  MinIO Console     http://localhost:9001       (minioadmin / minioadmin)
+  Keycloak          http://localhost:8081/admin  (логин/пароль — в .env)
+  MinIO Console     http://localhost:9001       (логин/пароль — в .env)
   Mailpit           http://localhost:8025
 
 Демо-пользователи (пароль demo1234):

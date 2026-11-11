@@ -12,7 +12,8 @@ Mailpit, backend на Spring Boot и frontend на React.
 
 Скрипт собирает образы, ждёт healthcheck'и и печатает адреса. Остановить стенд:
 `./run.sh down`, посмотреть логи: `./run.sh logs`, состояние: `./run.sh ps`.
-Полная очистка данных — `./run.sh down -v`.
+Полная очистка данных — `./run.sh down -v`. При первом запуске скрипт создаёт `.env`
+из [`.env.example`](.env.example) — см. [«Конфигурация и секреты»](#конфигурация-и-секреты).
 
 Требования: Docker с плагином Compose **или** rootless Podman с `podman-compose`. Для
 локальной разработки и проверок нужны JDK 25, Node.js 24 и `curl`. Версии JDK и Node.js
@@ -21,22 +22,37 @@ JDK и Node всё работает так же.
 
 ## Порты и адреса
 
-| Сервис          | Адрес                                   | Логин                                 |
-| --------------- | --------------------------------------- | ------------------------------------- |
-| Frontend (SPA)  | <http://localhost:5173>                 | демо-пользователи ниже                |
-| Backend API     | <http://localhost:8080/api/v1>          | JWT от Keycloak                       |
-| Swagger UI      | <http://localhost:8080/swagger-ui.html> | —                                     |
-| Actuator health | <http://localhost:8080/actuator/health> | —                                     |
-| Keycloak        | <http://localhost:8081>                 | `admin` / `admin`                     |
-| PostgreSQL      | `localhost:5432`, БД `credit_pipeline`  | `credit_pipeline` / `credit_pipeline` |
-| MinIO S3        | <http://localhost:9000>                 | `minioadmin` / `minioadmin`           |
-| MinIO Console   | <http://localhost:9001>                 | `minioadmin` / `minioadmin`           |
-| Mailpit UI      | <http://localhost:8025>                 | —                                     |
-| Mailpit SMTP    | `localhost:1025`                        | —                                     |
+| Сервис          | Адрес                                   | Логин                            |
+| --------------- | --------------------------------------- | -------------------------------- |
+| Frontend (SPA)  | <http://localhost:5173>                 | демо-пользователи ниже           |
+| Backend API     | <http://localhost:8080/api/v1>          | JWT от Keycloak                  |
+| Swagger UI      | <http://localhost:8080/swagger-ui.html> | —                                |
+| Actuator health | <http://localhost:8080/actuator/health> | —                                |
+| Keycloak        | <http://localhost:8081>                 | `KC_BOOTSTRAP_ADMIN_*` из `.env` |
+| PostgreSQL      | `localhost:5432`, БД `credit_pipeline`  | `POSTGRES_*` из `.env`           |
+| MinIO S3        | <http://localhost:9000>                 | `MINIO_ROOT_*` из `.env`         |
+| MinIO Console   | <http://localhost:9001>                 | `MINIO_ROOT_*` из `.env`         |
+| Mailpit UI      | <http://localhost:8025>                 | —                                |
+| Mailpit SMTP    | `localhost:1025`                        | —                                |
 
 Бакет `documents` создаётся автоматически при старте MinIO (`MINIO_DEFAULT_BUCKETS`).
 Публичный `quay.io/minio/minio` больше не отдаёт образы без авторизации, поэтому стенд
 использует совместимый образ `bitnamilegacy/minio` (MinIO 2025.5.24).
+
+## Конфигурация и секреты
+
+В `compose.yaml` нет паролей: значения подставляются из переменных окружения
+`POSTGRES_*`, `KC_BOOTSTRAP_ADMIN_*`, `MINIO_ROOT_*`. Если переменная не задана, compose
+падает с понятной ошибкой, а не запускается с паролем по умолчанию.
+
+Шаблон лежит в [`.env.example`](.env.example), `./run.sh` при первом запуске копирует его
+в `.env` и выставляет права `600`. Сам `.env` в `.gitignore` и в репозиторий не попадает.
+Значения в `.env.example` — демонстрационные: они публичны по замыслу и годятся только для
+локального стенда. Перед публикацией на внешнем хосте замените пароли в `.env`.
+
+Пароль демо-пользователей Keycloak (`demo1234`) остаётся в
+[`realm-export.json`](infra/keycloak/realm-export.json): импорт realm не подставляет
+переменные окружения, а эти учётные записи нужны для демонстрации.
 
 ## Демо-пользователи
 
