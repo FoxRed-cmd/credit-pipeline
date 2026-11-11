@@ -89,21 +89,78 @@ curl -s -d grant_type=password \
 
 ```
 api/          TypeSpec-источник контракта и сгенерированный openapi.yaml
-backend/      Maven-агрегатор: app, contract, shared-kernel (Spring Boot 4.1)
+backend/      Maven-агрегатор и пять бизнес-модулей (Spring Boot 4.1)
 frontend/     React 19 + TypeScript + Vite, TypeScript-клиент из openapi.yaml
 infra/        Keycloak realm-export и другие файлы инфраструктуры
 scripts/      проверки качества
 docs/         спецификации, ADR, материалы ПЗ
 ```
 
-Backend — Maven-агрегатор `backend/pom.xml`: `app` (Spring Boot, security, обработчик
-ошибок, Flyway, статический OpenAPI), `contract` (сгенерированные из `openapi.yaml`
-интерфейсы `ru.vivt.creditpipeline.api`) и `shared-kernel` (`Money`,
-`FieldValidationException`). Бизнес-код разложен на пакеты `core`, `documents`, `scoring`,
-`decision`, `notification`, `audit`; зависимости идут только «спутник → `core`» (ADR
-[0006](docs/adr/0006-modular-monolith.md), [0017](docs/adr/0017-maven-modules-and-schema-per-module.md)).
-Границы держат Maven-зависимости и правила ArchUnit. Web-слой лежит в `*.web`,
-инфраструктурная конфигурация — в пакете `config`.
+Backend — Maven-агрегатор `backend/pom.xml` (ADR
+[0017](docs/adr/0017-maven-modules-and-schema-per-module.md)):
+
+```
+backend/
+├── pom.xml                         агрегатор и родитель
+├── app/                            Spring Boot, security, ApiExceptionHandler, Flyway, OpenAPI
+├── contract/                       сгенерированные интерфейсы и DTO (ru.vivt.creditpipeline.api)
+├── shared-kernel/                  Money, FieldValidationException
+└── modules/
+    ├── accounts/                   api, domain, usecase, adapter-web,
+    │                               adapter-security, adapter-persistence
+    ├── clients/                    api, domain, usecase, adapter-web, adapter-persistence
+    ├── applications/               api, domain, usecase, adapter-web, adapter-persistence
+    ├── documents/                  api, domain, usecase, adapter-web,
+    │                               adapter-persistence, adapter-storage, adapter-event
+    └── notifications/              domain, usecase, adapter-persistence, adapter-event
+```
+
+Кольца Clean Architecture — реальные Maven-модули, а не папки:
+
+```
+app  →  adapter/*  →  usecase  →  domain
+                         ↓
+                        api          (листовой контракт, не кольцо)
+```
+
+- `domain` зависит только от JDK и `shared-kernel`; Spring, JPA и сгенерированные DTO
+  запрещены.
+- `usecase` зависит от `domain` и своего `api`; адаптеры и Spring Data запрещены.
+- `adapter` зависит от `usecase`; адаптеры не знают друг о друге.
+- `api` — листовой модуль: только JDK, без Spring, JPA, сгенерированных DTO и собственных
+  `domain`/`usecase`/`adapter`.
+- `app` — единственное кольцо Frameworks & Drivers: Spring Boot, security, обработчик
+  ошибок, Flyway, статический OpenAPI.
+
+Границу держат Maven-зависимости (нарушение видно на компиляции) и правила ArchUnit в
+`app/src/test/java/ru/vivt/creditpipeline/architecture`. У каждого бизнес-модуля своя
+PostgreSQL-схема:
+
+| Модуль          | Схема           | Версии миграций | Подмодули                                                                              |
+| --------------- | --------------- | --------------- | -------------------------------------------------------------------------------------- |
+| `accounts`      | `accounts`      | 1000–1999       | api, domain, usecase, adapter-web, adapter-security, adapter-persistence               |
+| `clients`       | `clients`       | 2000–2999       | api, domain, usecase, adapter-web, adapter-persistence                                 |
+| `applications`  | `applications`  | 3000–3999       | api, domain, usecase, adapter-web, adapter-persistence                                 |
+| `documents`     | `documents`     | 4000–4999       | api, domain, usecase, adapter-web, adapter-persistence, adapter-storage, adapter-event |
+| `notifications` | `notifications` | 5000–5999       | domain, usecase, adapter-persistence, adapter-event                                    |
+
+`public` остаётся только под `flyway_schema_history`; между схемами нет внешних ключей —
+модули ссылаются друг на друга идентификаторами, а существование ссылки проверяет сервис.
+Внутри одной схемы FK сохраняются. История статусов хранит `changed_by_user_id` и снимок
+`changed_by_email`, а `credit_applications.client_id` и `clients.user_id` — просто `BIGINT`
+без FK.
+
+После перехода на модульные миграции старую локальную БД нужно пересоздать:
+`./run.sh down -v && ./run.sh up` — Flyway несовместим по checksum со старой единой
+миграцией.
+
+Команды сборки идут через агрегатор:
+
+```bash
+./backend/mvnw -B -f backend/pom.xml -DskipTests package   # jar: backend/app/target/app-*.jar
+./backend/mvnw -B -f backend/pom.xml verify                # тесты, ArchUnit, Spotless
+./backend/mvnw -B -f backend/pom.xml spotless:apply        # форматирование Java
+```
 
 ## Контракт API
 
@@ -168,8 +225,8 @@ mise tasks            # что вообще можно запустить
 ./backend/mvnw -B -f backend/pom.xml -pl app spring-boot:run   # нужны PostgreSQL и Keycloak
 ```
 
-`verify` поднимает PostgreSQL 16 в контейнере (Testcontainers) и прогоняет Flyway на той же
-схеме, что и стенд. В CI используется Docker; при rootless Podman сначала поднимите сокет, а
+`verify` поднимает PostgreSQL 16 в контейнере (Testcontainers) и прогоняет Flyway на тех же
+схемах, что и стенд. В CI используется Docker; при rootless Podman сначала поднимите сокет, а
 скрипт `scripts/test-backend.sh` подставит адрес сам:
 
 ```bash
@@ -190,8 +247,9 @@ APP_SECURITY_JWK_SET_URI=http://localhost:8081/realms/credit-pipeline/protocol/o
 ./backend/mvnw -B -f backend/pom.xml -pl app spring-boot:run
 ```
 
-Flyway применяет `V1__schema.sql` (15 таблиц спеки 02) при старте. `GET /api/v1/me` без токена
-возвращает `401`; с токеном — `id`, `email`, роль и профиль, а строку `users` создаёт при
+Flyway применяет модульные миграции при старте: `accounts` (V1000), `clients` (V2000),
+`applications` (V3000), `documents` (V4000) и `notifications` (V5000). `GET /api/v1/me` без токена
+возвращает `401`; с токеном — `id`, `email`, роль и профиль, а строку `accounts.users` создаёт при
 первом обращении. `PUT /api/v1/me/profile` доступен только роли `CLIENT`, проверяет паспорт
 и телефон и возвращает сохранённый профиль. Тесты `ApiSurfaceTest`, `MeApiTest` и
 `ApplicationApiTest` проверяют это на реальном PostgreSQL с JWT, подписанным тестовым ключом.
@@ -226,10 +284,11 @@ Access-токен обновляется тихо через `keycloak.updateTok
 
 - **Spotless** (Palantir Java Format) — форматирование Java, проверка на фазе `verify`;
 - **Maven Enforcer** — Java 25 и Maven 3.9+;
-- **Maven-модули** — `app`, `contract`, `shared-kernel`: граница слоя видна на компиляции;
+- **Maven-модули** — агрегатор, `app`, `contract`, `shared-kernel` и пять бизнес-модулей:
+  граница модуля и слоя видна на компиляции;
 - **Testcontainers** — тесты идут на PostgreSQL 16, а не на H2, чтобы схема и SQL совпадали со стендом;
-- **ArchUnit** — web не обращается к репозиториям, домен не зависит от web; есть тесты,
-  доказывающие, что правила действительно падают на нарушениях;
+- **ArchUnit** — Clean-кольца (`app → adapter → usecase → domain`), листовой `api` и
+  независимость адаптеров; есть тесты, доказывающие, что правила действительно падают на нарушениях;
 - **ESLint + Prettier** — TypeScript/React, JSON, YAML и Markdown;
 - **TypeSpec prettier plugin** — исходники контракта;
 - **`npm run spec:check`** — закоммиченный `openapi.yaml` совпадает с компиляцией.
