@@ -58,13 +58,14 @@ class DocumentsModuleContractTest {
     }
 
     @Test
-    void domainRuleFailsWhenDomainUsesJpaOrGeneratedDto() {
+    void domainRuleFailsWhenDomainUsesJpaHibernateOrGeneratedDto() {
         JavaClasses fixtures = new ClassFileImporter().importPackages("fixtures.documents.domain");
 
         assertThatThrownBy(() -> ArchitectureRules.documentsDomainMustBeFrameworkFree("fixtures.documents.domain..")
                         .check(fixtures))
                 .isInstanceOf(AssertionError.class)
                 .hasMessageContaining("fixtures.documents.domain.DomainUsesJpaFixture")
+                .hasMessageContaining("fixtures.documents.domain.DomainUsesHibernateFixture")
                 .hasMessageContaining("fixtures.documents.domain.DomainUsesGeneratedDtoFixture");
     }
 }
