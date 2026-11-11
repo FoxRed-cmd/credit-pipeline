@@ -49,6 +49,10 @@ uploads/
 .agents/
 skills-lock.json
 
+# Личные переопределения mise
+.mise.local.toml
+.mise/
+
 # Сгенерированный клиент и артефакты TypeSpec
 frontend/src/api/generated/
 api/tsp-output/

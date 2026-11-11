@@ -1,0 +1,76 @@
+# Версии инструментов и общие команды проекта.
+# Установить всё: mise install. Посмотреть команды: mise tasks.
+
+[settings]
+lockfile = true
+
+[tools]
+java = "temurin-25"
+node = "24"
+
+# Необязательный локальный файл с переменными окружения (.env в .gitignore).
+# Можно указать несколько путей и внешние файлы, например "~/.config/credit-pipeline.env";
+# отсутствующие файлы пропускаются без ошибки.
+[env]
+_.file = ".env"
+
+# --- Сборка и проверки ---
+
+[tasks.build]
+description = "Собрать backend (jar) и frontend (dist)"
+run = """
+./backend/mvnw -B -q -f backend/pom.xml -DskipTests package
+npm --prefix frontend run build
+"""
+
+[tasks.test]
+description = "Тесты backend: JUnit, ArchUnit, Spring Modulith"
+run = "./backend/mvnw -B -f backend/pom.xml test"
+
+[tasks.check]
+description = "Все проверки: линтеры, контракт, backend (scripts/check.sh)"
+run = "./scripts/check.sh"
+
+[tasks.lint]
+description = "Линтеры и проверка форматирования"
+run = "npm run lint"
+
+[tasks.format]
+description = "Автоформатирование: Prettier и Spotless"
+run = """
+npm run format
+./backend/mvnw -B -q -f backend/pom.xml spotless:apply
+"""
+
+[tasks.spec]
+description = "Пересобрать api/openapi.yaml из TypeSpec"
+run = "npm --prefix api run spec"
+
+# --- Локальный запуск ---
+
+[tasks."backend:dev"]
+description = "Запустить backend локально (нужен Keycloak на localhost:8081)"
+env = { APP_SECURITY_ISSUER = "http://localhost:8081/realms/credit-pipeline", APP_SECURITY_JWK_SET_URI = "http://localhost:8081/realms/credit-pipeline/protocol/openid-connect/certs" }
+run = "./backend/mvnw -B -f backend/pom.xml spring-boot:run"
+
+[tasks."frontend:dev"]
+description = "Запустить frontend с Vite (прокси на backend)"
+run = "npm --prefix frontend run dev"
+
+# --- Стенд в Docker/Podman ---
+
+[tasks.up]
+description = "Поднять стенд: PostgreSQL, Keycloak, MinIO, Mailpit, backend, frontend"
+run = "./run.sh up"
+
+[tasks.down]
+description = "Остановить стенд (аргументы пробрасываются в run.sh)"
+run = "./run.sh down"
+
+[tasks.logs]
+description = "Логи стенда; можно указать сервис: mise run logs backend"
+run = "./run.sh logs"
+
+[tasks.ps]
+description = "Состояние сервисов стенда"
+run = "./run.sh ps"

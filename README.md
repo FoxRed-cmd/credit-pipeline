@@ -15,7 +15,9 @@ Mailpit, backend на Spring Boot и frontend на React.
 Полная очистка данных — `./run.sh down -v`.
 
 Требования: Docker с плагином Compose **или** rootless Podman с `podman-compose`. Для
-локальной разработки и проверок нужны JDK 21+, Node.js 24 и `curl`.
+локальной разработки и проверок нужны JDK 25, Node.js 24 и `curl`. Версии JDK и Node.js
+зафиксированы в [`mise.toml`](mise.toml), но mise — необязательный инструмент: с системными
+JDK и Node всё работает так же.
 
 ## Порты и адреса
 
@@ -99,6 +101,42 @@ Java-интерфейсы (`ru.vivt.creditpipeline.api.*`) генерируют�
 контракта и кода ловится компиляцией. Swagger UI читает тот же `openapi.yaml`
 (`springdoc.swagger-ui.url=/openapi.yaml`), а не собирает спеку из аннотаций.
 
+## Команды (mise)
+
+Все повседневные действия собраны в [`mise.toml`](mise.toml): `mise tasks` печатает список
+с описаниями, `mise run <задача>` выполняет задачу. Это тонкая обёртка над `run.sh`,
+`scripts/check.sh` и командами Maven/npm — без mise они работают ровно так же.
+
+```bash
+mise install          # JDK 25 (Temurin) и Node.js 24 по mise.lock
+mise tasks            # что вообще можно запустить
+```
+
+| Команда                 | Что делает                                             |
+| ----------------------- | ------------------------------------------------------ |
+| `mise run build`        | собрать backend (jar) и frontend (dist)                |
+| `mise run test`         | тесты backend: JUnit, ArchUnit, Spring Modulith        |
+| `mise run check`        | все проверки: линтеры, контракт, Spotless, тесты       |
+| `mise run lint`         | ESLint, Prettier, TypeSpec                             |
+| `mise run format`       | автоформатирование Prettier и Spotless                 |
+| `mise run spec`         | пересобрать `api/openapi.yaml` из TypeSpec             |
+| `mise run up`           | поднять стенд (то же, что `./run.sh`)                  |
+| `mise run down`         | остановить стенд; аргументы пробрасываются (`down -v`) |
+| `mise run logs`         | логи стенда; можно указать сервис (`logs backend`)     |
+| `mise run ps`           | состояние сервисов стенда                              |
+| `mise run backend:dev`  | backend локально через `spring-boot:run`               |
+| `mise run frontend:dev` | frontend через Vite                                    |
+
+Версии в `mise.toml` — запросы (Java 25, Node 24), точные сборки с контрольными суммами
+лежат в `mise.lock`. Тот же Java 25 используют CI и образы в `backend/Dockerfile`.
+
+Переменные окружения mise подставляет и в задачи, и в `mise exec`. Необязательный `.env`
+в корне подхватывается автоматически (он в `.gitignore`), причём путь может быть внешним
+(`_.file = ["~/.config/credit-pipeline.env"]`). Секреты можно не держать рядом с кодом:
+`_.source` запускает скрипт (`pass`, `op read`, `sops`), а экспериментальный `[secrets]`
+берёт значения из fnox и вырезает их из вывода задач. Пример уже есть в задаче
+`backend:dev`: она сама выставляет адреса Keycloak для локального запуска.
+
 ## Разработка
 
 ### Backend
@@ -145,7 +183,7 @@ Vite проксирует `/api` и `/ws` на backend, поэтому CORS дл
 Запускается всё сразу:
 
 - **Spotless** (Palantir Java Format) — форматирование Java, проверка на фазе `verify`;
-- **Maven Enforcer** — Java 21+ и Maven 3.9+;
+- **Maven Enforcer** — Java 25 и Maven 3.9+;
 - **Spring Modulith** — границы модулей и отсутствие циклов;
 - **ArchUnit** — web не обращается к репозиториям, домен не зависит от web; есть тесты,
   доказывающие, что правила действительно падают на нарушениях;

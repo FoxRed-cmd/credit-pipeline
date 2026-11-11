@@ -1,4 +1,4 @@
-FROM docker.io/library/maven:3.9.16-eclipse-temurin-21-noble AS build
+FROM docker.io/library/maven:3.9.16-eclipse-temurin-25-noble AS build
 
 WORKDIR /workspace/backend
 
@@ -11,7 +11,7 @@ RUN ./mvnw -B -q -DskipTests dependency:go-offline
 COPY backend/src src
 RUN ./mvnw -B -q -DskipTests package
 
-FROM docker.io/library/eclipse-temurin:21-jre-alpine
+FROM docker.io/library/eclipse-temurin:25-jre-alpine
 
 RUN addgroup -S app && adduser -S app -G app
 
