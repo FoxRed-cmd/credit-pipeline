@@ -1,10 +1,8 @@
 /**
- * Публичные интерфейсы ядра: фасады {@code CreditApplicationService} и {@code MeService}
- * вместе с типом учётной записи {@link ru.vivt.creditpipeline.core.api.UserAccount}.
+ * Публичный контракт ядра, видимый другим модулям: общие правила выбора роли.
  *
- * <p>Другие модули и web-слой зависят от этого пакета, а реализации лежат в
- * {@link ru.vivt.creditpipeline.core.internal}. Это шов из ADR 0013: интерфейс — на границе,
- * конкретный класс — внутри модуля.
+ * <p>Входные порты приложения живут в {@code application.port.in} и через
+ * {@code @NamedInterface} наружу не открываются: web-адаптер — часть того же модуля.
  */
 @org.springframework.modulith.NamedInterface("api")
 package ru.vivt.creditpipeline.core.api;
