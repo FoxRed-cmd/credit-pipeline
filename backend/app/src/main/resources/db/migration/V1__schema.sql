@@ -78,22 +78,6 @@ CREATE TABLE borrower_profiles (
     CHECK (employment_type = 'UNEMPLOYED' OR employment_start_date IS NOT NULL)
 );
 
-CREATE TABLE application_documents (
-  id BIGSERIAL PRIMARY KEY,
-  application_id BIGINT NOT NULL REFERENCES credit_applications (id),
-  doc_type VARCHAR(24) NOT NULL
-    CHECK (doc_type IN ('PASSPORT', 'INCOME_PROOF', 'EMPLOYMENT_PROOF', 'OTHER')),
-  file_name VARCHAR(255) NOT NULL,
-  mime_type VARCHAR(100) NOT NULL
-    CHECK (mime_type IN ('application/pdf', 'image/jpeg', 'image/png')),
-  size_bytes INTEGER NOT NULL CHECK (size_bytes BETWEEN 1 AND 10485760),
-  storage_key VARCHAR(255) NOT NULL UNIQUE,
-  uploaded_by BIGINT NOT NULL REFERENCES users (id),
-  uploaded_at TIMESTAMP WITH TIME ZONE NOT NULL
-);
-
-CREATE INDEX idx_application_documents_application ON application_documents (application_id);
-
 CREATE TABLE scoring_runs (
   id BIGSERIAL PRIMARY KEY,
   application_id BIGINT NOT NULL REFERENCES credit_applications (id),
