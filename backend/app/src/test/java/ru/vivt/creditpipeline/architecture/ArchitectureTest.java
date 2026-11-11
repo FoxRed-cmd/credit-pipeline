@@ -49,6 +49,29 @@ class ArchitectureTest {
     static final ArchRule documentsApiMustBeLeaf = ArchitectureRules.DOCUMENTS_API_MUST_BE_LEAF;
 
     @ArchTest
+    static final ArchRule moduleApiRootsMustContainOnlyConstants =
+            ArchitectureRules.MODULE_API_ROOTS_MUST_CONTAIN_ONLY_CONSTANTS;
+
+    @ArchTest
+    static final ArchRule persistenceEntitiesMustLiveInEntityPackage =
+            ArchitectureRules.PERSISTENCE_ENTITIES_MUST_LIVE_IN_ENTITY_PACKAGE;
+
+    @ArchTest
+    static final ArchRule springDataRepositoriesMustLiveInRepositoryPackage =
+            ArchitectureRules.SPRING_DATA_REPOSITORIES_MUST_LIVE_IN_REPOSITORY_PACKAGE;
+
+    @ArchTest
+    static final ArchRule persistenceMappersMustLiveInMapperPackage =
+            ArchitectureRules.PERSISTENCE_MAPPERS_MUST_LIVE_IN_MAPPER_PACKAGE;
+
+    @ArchTest
+    static final ArchRule webMappersMustLiveInMapperPackage = ArchitectureRules.WEB_MAPPERS_MUST_LIVE_IN_MAPPER_PACKAGE;
+
+    @ArchTest
+    static final ArchRule usecaseValidatorsMustLiveInValidationPackage =
+            ArchitectureRules.USECASE_VALIDATORS_MUST_LIVE_IN_VALIDATION_PACKAGE;
+
+    @ArchTest
     static final ArchRule accountsDomainMustBeFrameworkFree = ArchitectureRules.ACCOUNTS_DOMAIN_MUST_BE_FRAMEWORK_FREE;
 
     @ArchTest
