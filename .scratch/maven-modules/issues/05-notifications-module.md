@@ -5,7 +5,7 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Контекст
 
@@ -30,3 +30,9 @@
 - Слушатель живёт в `notifications-adapter-event`, не в use case.
 - Таблицы уведомлений создаются в схеме `notifications`.
 - Тесты зелёные.
+
+## Комментарии
+
+- 2026-11-12: реализовано, влито merge-коммитом `30ac40f`. Сущность хранит доменный
+  `NotificationType` через `@Enumerated(STRING)`; persistence не зависит от `contract`
+  (решение D5). Временная `V5000` из `app` удалена.

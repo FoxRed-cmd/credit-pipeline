@@ -6,7 +6,7 @@
 
 **Blocked by:** —
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Контекст
 
@@ -36,3 +36,8 @@
 - `./backend/mvnw -f backend/pom.xml -DskipTests package` собирает jar.
 - Пакеты и REST-поведение не изменились.
 - `ModularityTest` и `spring-modulith` отсутствуют.
+
+## Комментарии
+
+- 2026-11-12: реализовано, влито в `feat/maven-modules` merge-коммитом `94a07c8`.
+  Агрегатор `backend/pom.xml`, модули `app`/`contract`/`shared-kernel`; Spring Modulith удалён.

@@ -507,3 +507,7 @@ read-модель, а не доменный enum.
   - Q2 (раунд 2) = A — schema-per-module без cross-schema FK;
   - Q4 (раунд 1) = Clean-словарь без hex-имён `in`/`out`;
   - Q4 (раунд 2) = `@Service`/`@Transactional` в usecase остаются осознанным компромиссом.
+- 2026-11-12: спека реализована в ветке `feat/maven-modules` (тикеты 01–07 закрыты,
+  merge-коммиты `94a07c8`…`34be16f`). Code review и фиксы — `68b330d`; итоговая проверка:
+  `./scripts/check.sh` и `npm --prefix frontend run build` зелёные, `./run.sh up` поднимает
+  стенд, миграции `1000`–`5000` применяются во всех пяти схемах.

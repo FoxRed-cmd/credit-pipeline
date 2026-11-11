@@ -6,7 +6,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Контекст
 
@@ -37,3 +37,9 @@
 - `documents-api` и `documents-domain` не импортируют Spring/JPA/сгенерированные DTO.
 - `application_documents` создаётся в схеме `documents`.
 - `./scripts/check.sh` зелёный.
+
+## Комментарии
+
+- 2026-11-12: реализовано, влито merge-коммитом `b9ca59e`. Семь сабмодулей, схема `documents`,
+  `V4000`; `DocumentFileValidator`/`ValidatedFile` размещены в `documents-usecase` (решение D2),
+  чтобы домен не зависел от `documents-api`.

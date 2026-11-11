@@ -7,7 +7,7 @@ MapStruct-мапперы, реализации портов и техничес�
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Контекст
 
@@ -112,3 +112,12 @@ MapStruct-мапперы, реализации портов и техничес�
 - Валидаторы usecase лежат в `usecase/validation`.
 - Пакетные правила ArchUnit отражают новую раскладку; `ArchitectureRulesFailTest` не вакуумный.
 - `./scripts/check.sh` зелёный; фронтенд собирается; REST-поведение и схемы БД не менялись.
+
+## Комментарии
+
+- 2026-11-12: реализовано, влито merge-коммитом `34be16f`. Раскладка `api.model`/`api.port`,
+  `adapter.persistence.{entity,repository,mapper}`, `adapter.web.mapper`,
+  `adapter.storage.config`, `usecase.validation` закреплена ArchUnit-правилами.
+- 2026-11-12: замечания code review исправлены merge-коммитом `68b330d` (shared-kernel
+  `ForbiddenOperationException`, политика статусов документов, `ApplicationRows`,
+  `Document.id` без sentinel, Dockerfile с `dependency:go-offline`, lockfile откат).

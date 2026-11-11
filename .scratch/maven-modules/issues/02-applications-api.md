@@ -6,7 +6,7 @@ consumer-owned портами и ошибками заявки. Старый `co
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Контекст
 
@@ -28,3 +28,9 @@ consumer-owned портами и ошибками заявки. Старый `co
 - `applications-api` собирается отдельным JAR и не тянет Spring/JPA.
 - Все тесты зелёные.
 - В `core.api`/`core.error` не осталось перенесённых типов.
+
+## Комментарии
+
+- 2026-11-12: реализовано, влито merge-коммитом `8dd2dd5`. `applications-api` — листовой
+  Maven-модуль без зависимостей; `DocumentTypeLabels` и `ApplicationStatus` остались в `core`
+  до разреза (перенесены в шаге 04).
