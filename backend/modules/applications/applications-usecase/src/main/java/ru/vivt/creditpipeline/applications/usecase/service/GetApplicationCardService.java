@@ -50,7 +50,9 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
     public ApplicationCard get(long id) {
         CurrentUser account = currentUserQuery.requireCurrentUser();
         CreditApplication application = access.requireVisible(id, account);
-        ClientProfile client = clients.findById(application.clientId()).orElse(null);
+        ClientProfile client = clients.findById(application.clientId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "У заявки %d нет клиента %d".formatted(application.id(), application.clientId())));
         BorrowerProfile profile = borrowerProfiles.findByApplicationId(id).orElse(null);
         List<StatusHistory> changes = history.findByApplicationId(id);
         return new ApplicationCard(
