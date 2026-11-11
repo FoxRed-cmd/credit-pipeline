@@ -155,6 +155,8 @@ notifications-adapter-event → notifications-usecase, notifications-domain, app
 
 ```
 ru.vivt.creditpipeline.<module>.api
+ru.vivt.creditpipeline.<module>.api.model
+ru.vivt.creditpipeline.<module>.api.port
 ru.vivt.creditpipeline.<module>.api.event
 ru.vivt.creditpipeline.<module>.api.error
 ru.vivt.creditpipeline.<module>.domain.model
@@ -454,6 +456,8 @@ read-модель, а не доменный enum.
 
 ### Шаг 6. Раскладка внутри сабмодулей
 
+- [ ] В `*-api` публичные модели и enum-ы — в `api.model`, порты — в `api.port`, исключения —
+  в `api.error`, события — в `api.event`.
 - [ ] JPA-сущности, Spring Data-репозитории и MapStruct-мапперы разложены по `entity`,
   `repository`, `mapper` внутри `adapter.persistence`.
 - [ ] Web-мапперы — в `adapter.web.mapper`; реализации портов и генератор остаются в корне

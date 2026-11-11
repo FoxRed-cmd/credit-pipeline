@@ -1,9 +1,9 @@
 # 07: Разложить классы внутри сабмодулей по пакетам
 
-**What to build:** внутри `*-adapter-persistence` и `*-adapter-web` классы перестают лежать
-плоским списком. Сущности, Spring Data-репозитории, MapStruct-мапперы, реализации портов и
-технические настройки получают собственные пакеты. Поведение, REST-контракт и Maven-границы
-не меняются.
+**What to build:** внутри `*-api`, `*-adapter-persistence` и `*-adapter-web` классы перестают
+лежать плоским списком. Публичные модели и порты, сущности, Spring Data-репозитории,
+MapStruct-мапперы, реализации портов и технические настройки получают собственные пакеты.
+Поведение, REST-контракт и Maven-границы не меняются.
 
 **Blocked by:** 06
 
@@ -18,15 +18,34 @@
   `CreditApplicationPersistenceMapper`, `CreditApplicationPersistenceAdapter` и
   `SequenceApplicationNumberGenerator`. То же в `accounts-`, `clients-`, `documents-`,
   `notifications-adapter-persistence` и в `*-adapter-web`.
-- Пакеты `api`, `domain`, `usecase` уже разложены; проблема локальна для адаптеров и двух
+- `*-api` тоже плоские: в `accounts-api` в одном пакете `Role`, `Roles`, `CurrentUser`,
+  `CurrentUserQuery`, `UserSummary`, `UserDirectory`; в `clients-api` — `ClientProfile`,
+  `ClientDirectory` и `ProfileRequiredException` (исключение при этом лежит не в `api.error`,
+  в отличие от `applications-api`/`documents-api`); в `applications-api` — `DocumentSummary`,
+  `DocumentTypeLabels`, `ApplicationDocumentsView`, `ApplicationDocumentFlow` рядом с уже
+  существующими `api.error`/`api.event`.
+- Пакеты `domain` и `usecase` разложены; проблема локальна для `api`, адаптеров и двух
   валидаторов в usecase.
 
 ## Целевая раскладка
 
+Публичный контракт модуля раскладывается по видам типов, в корне `api` остаются только
+`package-info` (и одиночные константы, если заводить под них пакет из одного класса не нужно).
 Реализации портов остаются в корне адаптера — это и есть адаптер. Технические детали уходят
 в подпакеты.
 
 ```
+<module>-api/
+└── api/
+    ├── model/                             read-модели, enum-ы и публичные константы:
+    │                                      Role, Roles, CurrentUser, UserSummary,
+    │                                      ClientProfile, DocumentSummary, DocumentTypeLabels
+    ├── port/                              публичные порты: CurrentUserQuery, UserDirectory,
+    │                                      ClientDirectory, ApplicationDocumentFlow,
+    │                                      ApplicationDocumentsView
+    ├── event/                             события (уже есть)
+    └── error/                             исключения; ProfileRequiredException переезжает сюда
+
 <module>-adapter-persistence/
 └── adapter/persistence/
     ├── <Port>PersistenceAdapter.java      реализации usecase-портов
@@ -60,6 +79,13 @@
 
 ## План
 
+- [ ] `accounts-api`: `model/` (`Role`, `Roles`, `CurrentUser`, `UserSummary`), `port/`
+      (`CurrentUserQuery`, `UserDirectory`); корень `api` — только `package-info`.
+- [ ] `clients-api`: `model/` (`ClientProfile`), `port/` (`ClientDirectory`),
+      `error/ProfileRequiredException`.
+- [ ] `applications-api`: `model/` (`DocumentSummary`, `DocumentTypeLabels`), `port/`
+      (`ApplicationDocumentFlow`, `ApplicationDocumentsView`); `event/`/`error/` уже есть.
+- [ ] `documents-api`: оставить `DocumentLimits` в корне (единственный класс) и `error/` как есть.
 - [ ] `accounts-adapter-persistence`: `entity/`, `repository/`, `mapper/`.
 - [ ] `clients-adapter-persistence`: `entity/`, `repository/`, `mapper/`.
 - [ ] `applications-adapter-persistence`: `entity/`, `repository/`, `mapper/`; генератор остаётся
@@ -76,6 +102,8 @@
 
 ## Критерии приёмки
 
+- В корне `*-api` нет моделей и портов: модели/enum-ы/константы — в `api.model`, порты — в
+  `api.port`, исключения — в `api.error`, события — в `api.event`.
 - В `adapter/persistence` не остаётся `*Entity`, `*JpaRepository`, `*PersistenceMapper` —
       они лежат в `entity/`, `repository/`, `mapper/`; реализации портов и генератор — в корне
       адаптера.
