@@ -7,17 +7,17 @@
 
 ## 1. Соответствие нормам методички
 
-| Норма | Требование | Что даём |
-|---|---|---|
-| Актёры | от 2 до 20 | 6 |
-| Варианты использования | от 10 до 50 | 19 |
-| Типы отношений на диаграмме ВИ | ассоциация, включение, расширение, обобщение | все четыре |
-| Классы | ≥ 12, в ≥ 2 пакетах | 26 в 7 пакетах |
-| Типы отношений классов | ≥ 2 | наследование, композиция, ассоциация, зависимость |
-| Методы с параметрами и результатом | > 4 | 17 |
-| Диаграммы деятельности | ≥ 4, с ветвлениями, fork/join, swimlane | 4 |
-| Диаграммы последовательности | ≥ 4, по 3–4 объекта, минимум одна — 4 | 4 по 4 объекта |
-| Реализованные методы | ≥ 6 из ≥ 3 классов | 17 из 9 классов |
+| Норма                              | Требование                                   | Что даём                                          |
+| ---------------------------------- | -------------------------------------------- | ------------------------------------------------- |
+| Актёры                             | от 2 до 20                                   | 6                                                 |
+| Варианты использования             | от 10 до 50                                  | 19                                                |
+| Типы отношений на диаграмме ВИ     | ассоциация, включение, расширение, обобщение | все четыре                                        |
+| Классы                             | ≥ 12, в ≥ 2 пакетах                          | 26 в 7 пакетах                                    |
+| Типы отношений классов             | ≥ 2                                          | наследование, композиция, ассоциация, зависимость |
+| Методы с параметрами и результатом | > 4                                          | 17                                                |
+| Диаграммы деятельности             | ≥ 4, с ветвлениями, fork/join, swimlane      | 4                                                 |
+| Диаграммы последовательности       | ≥ 4, по 3–4 объекта, минимум одна — 4        | 4 по 4 объекта                                    |
+| Реализованные методы               | ≥ 6 из ≥ 3 классов                           | 17 из 9 классов                                   |
 
 ## 2. Диаграмма вариантов использования (рисунок 2.1)
 
@@ -30,27 +30,27 @@
 
 **Варианты использования (19):**
 
-| № | Вариант использования | Актёр |
-|---|---|---|
-| 1 | Войти в систему | Клиент, Сотрудник банка, Администратор |
-| 2 | Заполнить профиль клиента | Клиент |
-| 3 | Заполнить анкету заёмщика | Клиент |
-| 4 | Подать кредитную заявку | Клиент |
-| 5 | Загрузить документы | Клиент |
-| 6 | Подписать договор | Клиент |
-| 7 | Просмотреть статус заявки | Клиент |
-| 8 | Просмотреть уведомления | Клиент, Сотрудник банка |
-| 9 | Проверить комплектность документов | Система, Кредитный специалист |
-| 10 | Запросить дополнительные документы | Кредитный специалист |
-| 11 | Рассчитать скоринг и ПДН | Система |
-| 12 | Применить правила кредитной политики | Система |
-| 13 | Запросить кредитную историю | Система |
-| 14 | Вынести кредитное решение | Система, Кредитный специалист |
-| 15 | Сформировать договор | Система |
-| 16 | Подтвердить выдачу кредита | Система |
-| 17 | Администрировать пользователей | Администратор |
-| 18 | Просмотреть журнал аудита | Администратор |
-| 19 | Подтвердить личность перед подписанием | Клиент |
+| №   | Вариант использования                  | Актёр                                  |
+| --- | -------------------------------------- | -------------------------------------- |
+| 1   | Войти в систему                        | Клиент, Сотрудник банка, Администратор |
+| 2   | Заполнить профиль клиента              | Клиент                                 |
+| 3   | Заполнить анкету заёмщика              | Клиент                                 |
+| 4   | Подать кредитную заявку                | Клиент                                 |
+| 5   | Загрузить документы                    | Клиент                                 |
+| 6   | Подписать договор                      | Клиент                                 |
+| 7   | Просмотреть статус заявки              | Клиент                                 |
+| 8   | Просмотреть уведомления                | Клиент, Сотрудник банка                |
+| 9   | Проверить комплектность документов     | Система, Кредитный специалист          |
+| 10  | Запросить дополнительные документы     | Кредитный специалист                   |
+| 11  | Рассчитать скоринг и ПДН               | Система                                |
+| 12  | Применить правила кредитной политики   | Система                                |
+| 13  | Запросить кредитную историю            | Система                                |
+| 14  | Вынести кредитное решение              | Система, Кредитный специалист          |
+| 15  | Сформировать договор                   | Система                                |
+| 16  | Подтвердить выдачу кредита             | Система                                |
+| 17  | Администрировать пользователей         | Администратор                          |
+| 18  | Просмотреть журнал аудита              | Администратор                          |
+| 19  | Подтвердить личность перед подписанием | Клиент                                 |
 
 **Отношения:**
 
@@ -94,12 +94,12 @@
 
 **Отношения:**
 
-| Тип | Примеры |
-|---|---|
-| Наследование | `Client` и `Employee` → `UserProfile` (абстрактный) |
-| Композиция | `CreditApplication` ◆— `BorrowerProfile`, `ApplicationStatusHistory` |
-| Ассоциация | `CreditApplication` — `CreditDecision`, `CreditContract`; `Notification` — `NotificationDelivery` |
-| Зависимость | `AutoDecisionPolicy` ⇢ `ScoringService`; `ContractService` ⇢ `DocumentService`; `ContractService` ⇢ `IdentityVerificationService`; `StatusTransitionService` ⇢ `AuditService` |
+| Тип          | Примеры                                                                                                                                                                       |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Наследование | `Client` и `Employee` → `UserProfile` (абстрактный)                                                                                                                           |
+| Композиция   | `CreditApplication` ◆— `BorrowerProfile`, `ApplicationStatusHistory`                                                                                                          |
+| Ассоциация   | `CreditApplication` — `CreditDecision`, `CreditContract`; `Notification` — `NotificationDelivery`                                                                             |
+| Зависимость  | `AutoDecisionPolicy` ⇢ `ScoringService`; `ContractService` ⇢ `DocumentService`; `ContractService` ⇢ `IdentityVerificationService`; `StatusTransitionService` ⇢ `AuditService` |
 
 **Существенные атрибуты и методы** (для таблицы описания классов в ПЗ): у
 `CreditApplication` — `status`, `amount`, `termMonths`, `score`, `pdn`,
@@ -118,25 +118,25 @@ actor)`, `confirmCode(challenge, code)`; у `StatusTransitionService` —
 
 Переходы подписываются как `событие [условие] / действие`:
 
-| Из | Событие [условие] / действие | В |
-|---|---|---|
-| `DRAFT` | `submit` / создать историю | `SUBMITTED` |
-| `SUBMITTED` | `autoCheck` / проверить пакет | `DOCUMENT_CHECK` |
-| `DOCUMENT_CHECK` | `requestDocuments` [пакет неполный] / уведомить | `NEEDS_DOCUMENTS` |
-| `NEEDS_DOCUMENTS` | `resubmit` [пакет полный] / уведомить | `SUBMITTED` |
-| `DOCUMENT_CHECK` | `startScoring` / запросить БКИ, рассчитать | `SCORING` |
-| `SCORING` | `approveAutomatically` [известный клиент, пороги] / договор | `APPROVED` |
-| `SCORING` | `rejectAutomatically` [балл < 350 или ПДН > 65] / уведомить | `REJECTED` |
-| `SCORING` | `referToOfficer` [иначе] / поставить в очередь | `UNDER_REVIEW` |
-| `UNDER_REVIEW` | `rerunScoring` / пересчитать | `SCORING` |
-| `UNDER_REVIEW` | `approve` / договор | `APPROVED` |
-| `UNDER_REVIEW` | `reject` / уведомить | `REJECTED` |
-| `UNDER_REVIEW` | `requestDocuments` / уведомить | `NEEDS_DOCUMENTS` |
-| `APPROVED` | `sign` [срок не истёк] / зафиксировать подпись | `CONTRACT_SIGNED` |
-| `APPROVED` | `decline` [срок не истёк] / уведомить клиента и специалиста | `CANCELLED` |
-| `APPROVED` | `expireOffer` [прошло 14 дней] / уведомить клиента | `EXPIRED` |
-| `CONTRACT_SIGNED` | `issue` / выдать, уведомить | `ISSUED` |
-| `CONTRACT_SIGNED` | `issueManually` [аварийный путь] / выдать | `ISSUED` |
+| Из                | Событие [условие] / действие                                | В                 |
+| ----------------- | ----------------------------------------------------------- | ----------------- |
+| `DRAFT`           | `submit` / создать историю                                  | `SUBMITTED`       |
+| `SUBMITTED`       | `autoCheck` / проверить пакет                               | `DOCUMENT_CHECK`  |
+| `DOCUMENT_CHECK`  | `requestDocuments` [пакет неполный] / уведомить             | `NEEDS_DOCUMENTS` |
+| `NEEDS_DOCUMENTS` | `resubmit` [пакет полный] / уведомить                       | `SUBMITTED`       |
+| `DOCUMENT_CHECK`  | `startScoring` / запросить БКИ, рассчитать                  | `SCORING`         |
+| `SCORING`         | `approveAutomatically` [известный клиент, пороги] / договор | `APPROVED`        |
+| `SCORING`         | `rejectAutomatically` [балл < 350 или ПДН > 65] / уведомить | `REJECTED`        |
+| `SCORING`         | `referToOfficer` [иначе] / поставить в очередь              | `UNDER_REVIEW`    |
+| `UNDER_REVIEW`    | `rerunScoring` / пересчитать                                | `SCORING`         |
+| `UNDER_REVIEW`    | `approve` / договор                                         | `APPROVED`        |
+| `UNDER_REVIEW`    | `reject` / уведомить                                        | `REJECTED`        |
+| `UNDER_REVIEW`    | `requestDocuments` / уведомить                              | `NEEDS_DOCUMENTS` |
+| `APPROVED`        | `sign` [срок не истёк] / зафиксировать подпись              | `CONTRACT_SIGNED` |
+| `APPROVED`        | `decline` [срок не истёк] / уведомить клиента и специалиста | `CANCELLED`       |
+| `APPROVED`        | `expireOffer` [прошло 14 дней] / уведомить клиента          | `EXPIRED`         |
+| `CONTRACT_SIGNED` | `issue` / выдать, уведомить                                 | `ISSUED`          |
+| `CONTRACT_SIGNED` | `issueManually` [аварийный путь] / выдать                   | `ISSUED`          |
 
 ## 5. Диаграммы деятельности (4)
 
@@ -206,25 +206,25 @@ actor)`, `confirmCode(challenge, code)`; у `StatusTransitionService` —
 
 ## 7. Реализуемые методы (для раздела 6 ПЗ)
 
-| Метод | Класс | Где показан |
-|---|---|---|
-| `registerApplication` | `CreditApplicationService` | 6.1 |
-| `calculateScore` | `ScoringService` | 6.1, 6.3 |
-| `calculateDebtLoad` | `ScoringService` | 6.1 |
-| `decide` | `AutoDecisionPolicy` | 6.1 |
-| `validateMimeAndSize` | `DocumentService` | 6.2 |
-| `store` | `DocumentStorage` | 6.2 |
-| `validatePackage` | `DocumentService` | 6.2 |
-| `requestDocuments` | `DocumentService` | 6.2 |
-| `fetchReport` | `CreditBureauClient` | 6.3 |
-| `rerunScoring` | `ScoringService` | 6.3 |
-| `makeDecision` | `CreditDecisionService` | 6.4 |
-| `generateContract` | `ContractService` | 6.4 |
-| `verifyIdentity` | `IdentityVerificationService` | 6.4 |
-| `confirmCode` | `IdentityVerificationService` | 6.4 |
-| `sign` | `ContractService` | 6.4 |
-| `issue` | `ContractService` | 6.4 |
-| `notifyClient` | `NotificationService` | 6.1–6.4 |
+| Метод                 | Класс                         | Где показан |
+| --------------------- | ----------------------------- | ----------- |
+| `registerApplication` | `CreditApplicationService`    | 6.1         |
+| `calculateScore`      | `ScoringService`              | 6.1, 6.3    |
+| `calculateDebtLoad`   | `ScoringService`              | 6.1         |
+| `decide`              | `AutoDecisionPolicy`          | 6.1         |
+| `validateMimeAndSize` | `DocumentService`             | 6.2         |
+| `store`               | `DocumentStorage`             | 6.2         |
+| `validatePackage`     | `DocumentService`             | 6.2         |
+| `requestDocuments`    | `DocumentService`             | 6.2         |
+| `fetchReport`         | `CreditBureauClient`          | 6.3         |
+| `rerunScoring`        | `ScoringService`              | 6.3         |
+| `makeDecision`        | `CreditDecisionService`       | 6.4         |
+| `generateContract`    | `ContractService`             | 6.4         |
+| `verifyIdentity`      | `IdentityVerificationService` | 6.4         |
+| `confirmCode`         | `IdentityVerificationService` | 6.4         |
+| `sign`                | `ContractService`             | 6.4         |
+| `issue`               | `ContractService`             | 6.4         |
+| `notifyClient`        | `NotificationService`         | 6.1–6.4     |
 
 17 методов из 9 классов — с запасом к норме «6 методов из 3 классов».
 

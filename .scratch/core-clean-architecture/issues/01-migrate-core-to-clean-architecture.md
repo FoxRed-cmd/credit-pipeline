@@ -55,81 +55,81 @@ core/
 
 ### 1. Взять прототип за основу
 
-- [ ] Создать рабочую ветку от `main`, например `feat/core-clean-architecture`.
-- [ ] Перенести изменения из `prototype/hexagonal-core` в рабочую ветку
+- [x] Создать рабочую ветку от `main`, например `feat/core-clean-architecture`.
+- [x] Перенести изменения из `prototype/hexagonal-core` в рабочую ветку
       (`git diff main...prototype/hexagonal-core` или cherry-pick коммита `bffacce`).
-- [ ] Убедиться, что после переноса собирается и проходят все 60 тестов.
-- [ ] Дальше менять прототипный код, а не писать с нуля.
+- [x] Убедиться, что после переноса собирается и проходят все 60 тестов.
+- [x] Дальше менять прототипный код, а не писать с нуля.
 
 ### 2. Разделить use case
 
-- [ ] Вместо одного `CreditApplicationService` сделать отдельные входные порты и реализации:
-  - [ ] `CreateApplicationUseCase` / `CreateApplicationService`
-  - [ ] `ListApplicationsUseCase` / `ListApplicationsService`
-  - [ ] `GetApplicationCardUseCase` / `GetApplicationCardService`
-  - [ ] `UpdateApplicationUseCase` / `UpdateApplicationService`
-  - [ ] `UpsertBorrowerProfileUseCase` / `UpsertBorrowerProfileService`
-  - [ ] `SubmitApplicationUseCase` / `SubmitApplicationService`
-  - [ ] `GetCurrentUserUseCase` / `GetCurrentUserService`
-  - [ ] `UpdateMyProfileUseCase` / `UpdateMyProfileService`
-- [ ] Общий шаг «лениво создать `users` и вернуть текущего» вынести в
+- [x] Вместо одного `CreditApplicationService` сделать отдельные входные порты и реализации:
+  - [x] `CreateApplicationUseCase` / `CreateApplicationService`
+  - [x] `ListApplicationsUseCase` / `ListApplicationsService`
+  - [x] `GetApplicationCardUseCase` / `GetApplicationCardService`
+  - [x] `UpdateApplicationUseCase` / `UpdateApplicationService`
+  - [x] `UpsertBorrowerProfileUseCase` / `UpsertBorrowerProfileService`
+  - [x] `SubmitApplicationUseCase` / `SubmitApplicationService`
+  - [x] `GetCurrentUserUseCase` / `GetCurrentUserService`
+  - [x] `UpdateMyProfileUseCase` / `UpdateMyProfileService`
+- [x] Общий шаг «лениво создать `users` и вернуть текущего» вынести в
       `application/service/CurrentUserService`; сценарии используют его, web — нет.
-- [ ] Контроллеры зависят от нужных входных портов, а не от одного фасада.
+- [x] Контроллеры зависят от нужных входных портов, а не от одного фасада.
 
 ### 3. Довести домен и порты
 
-- [ ] В `domain/model` и `domain/service` не должно быть импортов
+- [x] В `domain/model` и `domain/service` не должно быть импортов
       `org.springframework.*`, `jakarta.persistence.*`, `ru.vivt.creditpipeline.api.model.*`.
-- [ ] В `application` не должно быть `Specification`, `Pageable`, `Sort`,
+- [x] В `application` не должно быть `Specification`, `Pageable`, `Sort`,
       `org.springframework.data.*`, `jakarta.persistence.*`.
-- [ ] Фильтрация реестра (`scope`, `status`, `DRAFT`, роль) строится в
+- [x] Фильтрация реестра (`scope`, `status`, `DRAFT`, роль) строится в
       persistence-адаптере по `ApplicationSearchCriteria`.
-- [ ] Сортировка приходит в адаптер как `SortOrder`, а не как строка.
-- [ ] `StatusHistory` хранит email автора, а не JPA-сущность пользователя.
-- [ ] `@Service`/`@Transactional` на application-сервисах остаются — это записанный
+- [x] Сортировка приходит в адаптер как `SortOrder`, а не как строка.
+- [x] `StatusHistory` хранит email автора, а не JPA-сущность пользователя.
+- [x] `@Service`/`@Transactional` на application-сервисах остаются — это записанный
       компромисс ADR 0015.
 
 ### 4. Маппинг
 
-- [ ] Persistence: `entity → domain` через MapStruct, `unmappedTargetPolicy = ERROR`.
-- [ ] Web: `domain → DTO`, `request DTO → command` через MapStruct.
-- [ ] Проверить сгенерированные реализации в `target/generated-sources/annotations`.
-- [ ] Не тащить `CreditApplicationEntity` в web-адаптер.
+- [x] Persistence: `entity → domain` через MapStruct, `unmappedTargetPolicy = ERROR`.
+- [x] Web: `domain → DTO`, `request DTO → command` через MapStruct.
+- [x] Проверить сгенерированные реализации в `target/generated-sources/annotations`.
+- [x] Не тащить `CreditApplicationEntity` в web-адаптер.
 
 ### 5. Правила и тесты
 
-- [ ] Добавить ArchUnit-правила:
-  - [ ] `domain` не зависит от `application`, `adapter`, Spring, JPA, сгенерированного API;
-  - [ ] `application` не зависит от `adapter`;
-  - [ ] `adapter.in.web` не зависит от `adapter.out.persistence`;
-  - [ ] `adapter.out.persistence` не зависит от `adapter.in.web`.
-- [ ] Сохранить существующие 60 тестов зелёными без правок сценариев.
-- [ ] Добавить минимум один unit-тест use case на фейковых портах без Spring —
+- [x] Добавить ArchUnit-правила:
+  - [x] `domain` не зависит от `application`, `adapter`, Spring, JPA, сгенерированного API;
+  - [x] `application` не зависит от `adapter`;
+  - [x] `adapter.in.web` не зависит от `adapter.out.persistence`;
+  - [x] `adapter.out.persistence` не зависит от `adapter.in.web`.
+- [x] Сохранить существующие 60 тестов зелёными без правок сценариев.
+- [x] Добавить минимум один unit-тест use case на фейковых портах без Spring —
       например, `SubmitApplicationServiceTest`: нет анкеты → `BorrowerProfileRequiredException`,
       есть анкета → `DRAFT → SUBMITTED` и запись истории.
-- [ ] Прогнать:
+- [x] Прогнать:
       `./scripts/test-backend.sh -B test`
       `npm run lint`
       `cd frontend && npm run build` (если менялись только backend — достаточно lint).
 
 ### 6. Документация
 
-- [ ] Обновить `core/package-info.java` под новую раскладку.
-- [ ] Проверить, что ADR 0013, 0014 и 0015 не противоречат друг другу.
-- [ ] Если на диаграммах ПЗ есть структура пакетов — обновить после реализации.
+- [x] Обновить `core/package-info.java` под новую раскладку.
+- [x] Проверить, что ADR 0013, 0014 и 0015 не противоречат друг другу.
+- [x] Если на диаграммах ПЗ есть структура пакетов — обновить после реализации.
 
 ## Критерии приёмки
 
-- [ ] `core` содержит только `api/`, `error/`, `domain/`, `application/`, `adapter/`
+- [x] `core` содержит только `api/`, `error/`, `domain/`, `application/`, `adapter/`
       и `package-info.java`.
-- [ ] `grep -r "org.springframework\\|jakarta.persistence\\|ru.vivt.creditpipeline.api.model" core/domain` пуст.
-- [ ] В `application` нет `Specification`, `Pageable`, `Sort`, `org.springframework.data`.
-- [ ] Все 60 существующих тестов проходят.
-- [ ] Новые ArchUnit-правила проходят и падают на фикстурах-нарушителях.
-- [ ] REST-ответы не изменились: `ApplicationApiTest`, `ApplicationLifecycleApiTest`,
+- [x] `grep -r "org.springframework\\|jakarta.persistence\\|ru.vivt.creditpipeline.api.model" core/domain` пуст.
+- [x] В `application` нет `Specification`, `Pageable`, `Sort`, `org.springframework.data`.
+- [x] Все 60 существующих тестов проходят.
+- [x] Новые ArchUnit-правила проходят и падают на фикстурах-нарушителях.
+- [x] REST-ответы не изменились: `ApplicationApiTest`, `ApplicationLifecycleApiTest`,
       `MeApiTest`, `ApiSurfaceTest` зелёные.
-- [ ] `ModularityTest` подтверждает, что соседи видят только `core.api` и `core.error`.
-- [ ] Ветка прототипа не влита в основную как есть: use case разделены, код приведён
+- [x] `ModularityTest` подтверждает, что соседи видят только `core.api` и `core.error`.
+- [x] Ветка прототипа не влита в основную как есть: use case разделены, код приведён
       к правилам выше.
 
 ## Подводные камни
@@ -144,3 +144,13 @@ core/
 - Нельзя возвращать домен напрямую в контроллер: только через web-маппер в DTO.
 
 ## Комментарии
+
+- Реализовано в ветке `feat/core-clean-architecture`:
+  - `af8e1cc` — прототип перенесён с `prototype/hexagonal-core` без изменений;
+  - `98977a5` — один `CreditApplicationService` разделён на шесть сценариев заявки,
+    `MeService` — на два сценария «кто я», добавлен `CurrentUserService`, ArchUnit-правила
+    и unit-тест `SubmitApplicationServiceTest`;
+  - `4671076` — правки по ревью: `SortOrder` доходит до адаптера, `excludeDraft` работает,
+    домен больше не зависит от `core.error`, MapStruct приведён к ADR 0008.
+- `./scripts/test-backend.sh -B test` — 77 тестов зелёные (60 исходных + 17 новых).
+- `npm run lint` — чисто.
