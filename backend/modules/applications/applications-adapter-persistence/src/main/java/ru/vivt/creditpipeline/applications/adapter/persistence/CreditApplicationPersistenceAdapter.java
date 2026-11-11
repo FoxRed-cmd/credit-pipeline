@@ -12,10 +12,9 @@ import ru.vivt.creditpipeline.applications.adapter.persistence.mapper.CreditAppl
 import ru.vivt.creditpipeline.applications.adapter.persistence.repository.CreditApplicationJpaRepository;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
+import ru.vivt.creditpipeline.applications.usecase.port.out.ApplicationRows;
 import ru.vivt.creditpipeline.applications.usecase.port.out.CreditApplicationRepository;
 import ru.vivt.creditpipeline.applications.usecase.query.ApplicationSearchCriteria;
-import ru.vivt.creditpipeline.applications.usecase.result.ApplicationListItem;
-import ru.vivt.creditpipeline.applications.usecase.result.ApplicationPage;
 
 /**
  * JPA-реализация реестра заявок. Фильтр по клиенту — равенство {@code clientId}, без join
@@ -65,7 +64,7 @@ class CreditApplicationPersistenceAdapter implements CreditApplicationRepository
     }
 
     @Override
-    public ApplicationPage find(ApplicationSearchCriteria criteria) {
+    public ApplicationRows find(ApplicationSearchCriteria criteria) {
         Specification<CreditApplicationEntity> spec = (root, query, builder) -> builder.conjunction();
         if (criteria.clientOnly()) {
             spec = spec.and((root, query, builder) -> builder.equal(root.get("clientId"), criteria.clientId()));
@@ -86,11 +85,9 @@ class CreditApplicationPersistenceAdapter implements CreditApplicationRepository
                 criteria.size(),
                 Sort.by(direction, criteria.sort().property()));
         Page<CreditApplicationEntity> result = repository.findAll(spec, pageable);
-        List<ApplicationListItem> content = result.getContent().stream()
-                .map(mapper::toDomain)
-                .map(application -> new ApplicationListItem(application, null))
-                .toList();
-        return new ApplicationPage(
+        List<CreditApplication> content =
+                result.getContent().stream().map(mapper::toDomain).toList();
+        return new ApplicationRows(
                 content, criteria.page(), criteria.size(), result.getTotalElements(), result.getTotalPages());
     }
 }

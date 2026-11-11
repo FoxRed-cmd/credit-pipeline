@@ -3,7 +3,6 @@ package ru.vivt.creditpipeline.applications.usecase.port.out;
 import java.util.Optional;
 import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
 import ru.vivt.creditpipeline.applications.usecase.query.ApplicationSearchCriteria;
-import ru.vivt.creditpipeline.applications.usecase.result.ApplicationPage;
 
 /** Исходящий порт заявок. */
 public interface CreditApplicationRepository {
@@ -12,5 +11,5 @@ public interface CreditApplicationRepository {
 
     CreditApplication save(CreditApplication application);
 
-    ApplicationPage find(ApplicationSearchCriteria criteria);
+    ApplicationRows find(ApplicationSearchCriteria criteria);
 }

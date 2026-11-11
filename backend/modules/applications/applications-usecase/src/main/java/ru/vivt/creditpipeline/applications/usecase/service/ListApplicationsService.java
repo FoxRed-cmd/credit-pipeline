@@ -9,6 +9,7 @@ import ru.vivt.creditpipeline.accounts.api.model.Role;
 import ru.vivt.creditpipeline.accounts.api.port.CurrentUserQuery;
 import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
 import ru.vivt.creditpipeline.applications.usecase.port.in.ListApplicationsUseCase;
+import ru.vivt.creditpipeline.applications.usecase.port.out.ApplicationRows;
 import ru.vivt.creditpipeline.applications.usecase.port.out.CreditApplicationRepository;
 import ru.vivt.creditpipeline.applications.usecase.query.ApplicationSearchCriteria;
 import ru.vivt.creditpipeline.applications.usecase.query.ListApplicationsQuery;
@@ -57,21 +58,21 @@ public class ListApplicationsService implements ListApplicationsUseCase {
                 safePage,
                 safeSize,
                 sort);
-        ApplicationPage page = applications.find(criteria);
-        return enrichWithClientNames(page);
+        ApplicationRows rows = applications.find(criteria);
+        return enrichWithClientNames(rows);
     }
 
     /** Один пакетный запрос к клиентам на страницу вместо запроса в каждой строке. */
-    private ApplicationPage enrichWithClientNames(ApplicationPage page) {
-        List<Long> clientIds = page.content().stream()
-                .map(item -> item.application().clientId())
+    private ApplicationPage enrichWithClientNames(ApplicationRows rows) {
+        List<Long> clientIds = rows.content().stream()
+                .map(CreditApplication::clientId)
                 .distinct()
                 .toList();
         Map<Long, ClientProfile> profiles = clients.findAllByIds(clientIds);
-        List<ApplicationListItem> content = page.content().stream()
-                .map(item -> new ApplicationListItem(item.application(), clientName(item.application(), profiles)))
+        List<ApplicationListItem> content = rows.content().stream()
+                .map(application -> new ApplicationListItem(application, clientName(application, profiles)))
                 .toList();
-        return new ApplicationPage(content, page.page(), page.size(), page.totalElements(), page.totalPages());
+        return new ApplicationPage(content, rows.page(), rows.size(), rows.totalElements(), rows.totalPages());
     }
 
     private static String clientName(CreditApplication application, Map<Long, ClientProfile> profiles) {
