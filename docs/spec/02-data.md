@@ -22,13 +22,13 @@
 | 4   | `credit_applications`        | `applications`          | `applications`          | заявка и её текущее состояние            | создана |
 | 5   | `borrower_profiles`          | `applications`          | `applications`          | анкета заёмщика по конкретной заявке     | создана |
 | 6   | `application_documents`      | `documents`             | `documents`             | файлы, приложенные к заявке              | создана |
-| 7   | `scoring_runs`               | `scoring`               | `scoring`               | история расчётов балла и ПДН             | позже   |
-| 8   | `credit_decisions`           | `decision`              | `decision`              | кредитные решения                        | позже   |
+| 7   | `scoring_runs`               | `scoring`               | `scoring`               | история расчётов балла и ПДН             | создана |
+| 8   | `credit_decisions`           | `decision`              | `decision`              | кредитные решения                        | создана |
 | 9   | `credit_contracts`           | `decision`              | `decision`              | договоры                                 | позже   |
 | 10  | `notifications`              | `notifications`         | `notifications`         | уведомления пользователям                | создана |
 | 11  | `application_status_history` | `applications`          | `applications`          | история переходов статусов               | создана |
-| 12  | `audit_log`                  | `audit`                 | `audit`                 | журнал действий                          | позже   |
-| 13  | `interest_rates`             | `decision`              | `decision`              | справочник ставок по диапазону балла     | позже   |
+| 12  | `audit_log`                  | `audit`                 | `audit`                 | журнал действий                          | создана |
+| 13  | `interest_rates`             | `decision`              | `decision`              | справочник ставок по диапазону балла     | создана |
 | 14  | `notification_deliveries`    | `notifications`         | `notifications`         | outbox почтовых отправлений и повторы    | создана |
 | 15  | `identity_verifications`     | `identity_verification` | `identity-verification` | подтверждения личности перед подписанием | позже   |
 
@@ -108,10 +108,9 @@ UNIQUE (`passport_series`, `passport_number`). Паспортные данные
 
 Индексы: (`status`, `created_at` DESC), (`client_id`), (`status`, `approval_expires_at`) —
 последний нужен шедуллеру, который закрывает просроченные `APPROVED`.
-`current_score` — денормализованный снимок последнего расчёта для реестра и фильтров;
-полная история появится в `scoring.scoring_runs` вместе с модулем `scoring`.
-Поля `current_pdn`, `current_rate` и `monthly_payment` в текущую миграцию не входят:
-сущность их не отображает, а расчёт живёт в будущем модуле `scoring`.
+`current_score`, `current_pdn`, `current_rate` и `monthly_payment` — денормализованный
+снимок последнего расчёта для реестра, фильтров и карточки; полная история лежит в
+`scoring.scoring_runs`. Колонки добавлены миграцией `V3001` вместе с модулем `scoring`.
 
 `number` присваивается при создании черновика из последовательности года:
 `КЗ-{год}-{6 цифр}`. Последовательность, а не `MAX(number)+1`, чтобы две одновременные
@@ -161,10 +160,10 @@ ADR [0005](../adr/0005-minio-for-documents.md)), в БД — только клю
 Загрузка идёт через бэкенд: проверка MIME и размера 10 МБ выполняется до записи в хранилище.
 Скачивание — по presigned GET на 5 минут.
 
-### 2.7. `scoring.scoring_runs` (позже)
+### 2.7. `scoring.scoring_runs`
 
-Таблица появится вместе с модулем `scoring`; сейчас не создаётся. `application_id` —
-ссылка на `applications.credit_applications` по значению, без FK.
+Создана вместе с модулем `scoring` (миграция `V6000`). `application_id` — ссылка на
+`applications.credit_applications` по значению, без FK.
 
 | Поле                    | Тип             | Ограничения                                              |
 | ----------------------- | --------------- | -------------------------------------------------------- |
@@ -187,9 +186,9 @@ ADR [0005](../adr/0005-minio-for-documents.md)), в БД — только клю
 автоматического расчёта: системный шаг не имеет пользователя, как и `decided_by` у
 автоматического решения.
 
-### 2.8. `decision.credit_decisions` (позже)
+### 2.8. `decision.credit_decisions`
 
-Таблица появится вместе с модулем `decision`; сейчас не создаётся.
+Создана вместе с модулем `decision` (миграция `V7000`).
 
 | Поле                   | Тип             | Ограничения                                                   |
 | ---------------------- | --------------- | ------------------------------------------------------------- |
@@ -277,9 +276,10 @@ JPA-связью с `accounts.users`: история должна читатьс
 `to_status = 'DRAFT'`, `event = 'created'`. Поэтому в примере ответа API у первой записи
 `from` пустой.
 
-### 2.12. `audit.audit_log` (позже)
+### 2.12. `audit.audit_log`
 
-Таблица появится вместе с модулем `audit`; сейчас не создаётся.
+Создана вместе с модулем `audit` (миграция `V8000`); сейчас пишутся системные решения,
+остальные действия добавит админский сценарий.
 
 | Поле          | Тип           | Ограничения                                                                                                                                                                                            |
 | ------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -294,9 +294,9 @@ JPA-связью с `accounts.users`: история должна читатьс
 Индексы: (`created_at` DESC), (`actor_id`). Аудит отвечает на три вопроса: кто, что и над
 чем сделал; содержимое — в `details`.
 
-### 2.13. `decision.interest_rates` (позже)
+### 2.13. `decision.interest_rates`
 
-Таблица появится вместе с модулем `decision`; сейчас не создаётся.
+Создана вместе с модулем `decision` (миграция `V7000`); заполняется той же миграцией.
 
 | Поле        | Тип            | Ограничения                   |
 | ----------- | -------------- | ----------------------------- |
@@ -392,11 +392,10 @@ SHA-256 здесь недостаточен: у шестизначного ко�
   `borrower_profiles → credit_applications`, `application_status_history →
 credit_applications`, `notification_deliveries → notifications`);
 - версии разведены диапазонами: `accounts` 1000–1999, `clients` 2000–2999,
-  `applications` 3000–3999, `documents` 4000–4999, `notifications` 5000–5999; будущие
-  модули получат 6000–9999;
-- таблицы будущих модулей (`scoring_runs`, `credit_decisions`, `credit_contracts`,
-  `interest_rates`, `audit_log`, `identity_verifications`) сейчас не создаются: их каркас
-  появится вместе с первым сценарием модуля.
+  `applications` 3000–3999, `documents` 4000–4999, `notifications` 5000–5999,
+  `scoring` 6000–6999, `decision` 7000–7999, `audit` 8000–8999;
+- таблицы оставшихся будущих модулей (`credit_contracts`, `identity_verifications`)
+  появятся вместе с их первым сценарием.
 
 Старая `V1__schema.sql` удалена вместе с 15 таблицами в `public`. Локальную и тестовую БД
 нужно пересоздать (`./run.sh down -v && ./run.sh up`): миграции несовместимы по checksum,

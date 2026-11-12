@@ -43,6 +43,15 @@ public class CreditApplicationEntity {
     @Column(name = "current_score")
     private Integer currentScore;
 
+    @Column(name = "current_pdn", precision = 5, scale = 2)
+    private BigDecimal currentPdn;
+
+    @Column(name = "current_rate", precision = 5, scale = 2)
+    private BigDecimal currentRate;
+
+    @Column(name = "monthly_payment", precision = 12, scale = 2)
+    private BigDecimal monthlyPayment;
+
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
@@ -110,6 +119,18 @@ public class CreditApplicationEntity {
         return currentScore;
     }
 
+    public BigDecimal getCurrentPdn() {
+        return currentPdn;
+    }
+
+    public BigDecimal getCurrentRate() {
+        return currentRate;
+    }
+
+    public BigDecimal getMonthlyPayment() {
+        return monthlyPayment;
+    }
+
     public OffsetDateTime getCreatedAt() {
         return createdAt;
     }
@@ -138,9 +159,19 @@ public class CreditApplicationEntity {
         this.updatedAt = now;
     }
 
+    /** Снимок последнего расчёта скоринга для реестра и карточки. */
+    public void updateScoring(Integer score, BigDecimal pdn, BigDecimal rate, BigDecimal payment, OffsetDateTime now) {
+        this.currentScore = score;
+        this.currentPdn = pdn;
+        this.currentRate = rate;
+        this.monthlyPayment = payment;
+        this.updatedAt = now;
+    }
+
     /** Новый статус выставляет только сервисный слой после проверки таблицы переходов. */
-    public void changeStatus(ApplicationStatus target, OffsetDateTime now) {
+    public void changeStatus(ApplicationStatus target, OffsetDateTime approvalExpiresAt, OffsetDateTime now) {
         this.status = target;
+        this.approvalExpiresAt = approvalExpiresAt;
         this.updatedAt = now;
         if (target == ApplicationStatus.SUBMITTED) {
             this.submittedAt = now;

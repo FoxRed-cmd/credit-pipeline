@@ -287,12 +287,12 @@ class DocumentApiTest extends ApiIntegrationTest {
                         .statusCode())
                 .isEqualTo(201);
 
-        assertThat(status(applicationId, token)).isEqualTo("SCORING");
+        assertThat(status(applicationId, token)).isEqualTo("UNDER_REVIEW");
         var card = get("/api/v1/applications/" + applicationId, token);
         List<String> events = JsonPath.read(card.body(), "$.history[*].event");
-        assertThat(events).endsWith("resubmit", "autoCheck", "startScoring");
+        assertThat(events).endsWith("resubmit", "autoCheck", "startScoring", "referToOfficer");
         assertThat((List<String>) JsonPath.read(card.body(), "$.allowedOperations"))
-                .isEmpty();
+                .containsExactly("uploadDocuments");
     }
 
     @Test
@@ -309,10 +309,10 @@ class DocumentApiTest extends ApiIntegrationTest {
         var submit = post("/api/v1/applications/" + applicationId + "/submit", token, "");
 
         assertThat(submit.statusCode()).isEqualTo(200);
-        assertThat((String) JsonPath.read(submit.body(), "$.status")).isEqualTo("SCORING");
+        assertThat((String) JsonPath.read(submit.body(), "$.status")).isEqualTo("UNDER_REVIEW");
         assertThat(JsonPath.<List<String>>read(
                         get("/api/v1/applications/" + applicationId, token).body(), "$.history[*].event"))
-                .endsWith("submit", "autoCheck", "startScoring");
+                .endsWith("submit", "autoCheck", "startScoring", "referToOfficer");
     }
 
     private String clientWithProfile() throws Exception {

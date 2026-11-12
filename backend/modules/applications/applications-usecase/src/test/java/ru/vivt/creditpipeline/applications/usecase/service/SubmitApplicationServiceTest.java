@@ -122,6 +122,9 @@ class SubmitApplicationServiceTest {
                 "Ремонт квартиры",
                 ApplicationStatus.DRAFT,
                 null,
+                null,
+                null,
+                null,
                 OffsetDateTime.now(CLOCK),
                 OffsetDateTime.now(CLOCK),
                 null,
@@ -194,6 +197,16 @@ class SubmitApplicationServiceTest {
         @Override
         public ApplicationRows find(ApplicationSearchCriteria criteria) {
             throw new AssertionError("Реестр в этом сценарии не запрашивается");
+        }
+
+        @Override
+        public boolean hasIssuedSince(long clientId, OffsetDateTime since) {
+            throw new AssertionError("Известность клиента в этом сценарии не проверяется");
+        }
+
+        @Override
+        public boolean hasRejectedSince(long clientId, OffsetDateTime since) {
+            throw new AssertionError("Известность клиента в этом сценарии не проверяется");
         }
     }
 

@@ -27,6 +27,9 @@
     <module>modules/applications</module>
     <module>modules/documents</module>
     <module>modules/notifications</module>
+    <module>modules/scoring</module>
+    <module>modules/decision</module>
+    <module>modules/audit</module>
   </modules>
 
   <properties>
@@ -184,6 +187,81 @@
       <dependency>
         <groupId>ru.vivt.creditpipeline</groupId>
         <artifactId>notifications-adapter-event</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>scoring-api</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>scoring-domain</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>scoring-usecase</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>scoring-adapter-persistence</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>scoring-adapter-bureau</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>scoring-adapter-event</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>decision-api</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>decision-domain</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>decision-usecase</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>decision-adapter-persistence</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>decision-adapter-event</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>audit-api</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>audit-domain</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>audit-usecase</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>audit-adapter-persistence</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

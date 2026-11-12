@@ -1,0 +1,124 @@
+package ru.vivt.creditpipeline.scoring.usecase.service;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import ru.vivt.creditpipeline.applications.api.model.ApplicationFacts;
+import ru.vivt.creditpipeline.applications.api.model.BorrowerProfileView;
+import ru.vivt.creditpipeline.applications.api.port.ApplicationScoringView;
+import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
+import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
+import ru.vivt.creditpipeline.decision.api.port.InterestRateTable;
+import ru.vivt.creditpipeline.scoring.api.event.ScoringCompletedEvent;
+import ru.vivt.creditpipeline.scoring.domain.model.BureauReport;
+import ru.vivt.creditpipeline.scoring.domain.model.EmploymentType;
+import ru.vivt.creditpipeline.scoring.domain.model.IncomeConfirmation;
+import ru.vivt.creditpipeline.scoring.domain.model.ScoringProfile;
+import ru.vivt.creditpipeline.scoring.domain.model.ScoringResult;
+import ru.vivt.creditpipeline.scoring.domain.model.ScoringRun;
+import ru.vivt.creditpipeline.scoring.domain.service.ScoringCalculator;
+import ru.vivt.creditpipeline.scoring.usecase.port.in.RunScoring;
+import ru.vivt.creditpipeline.scoring.usecase.port.out.CreditBureauClient;
+import ru.vivt.creditpipeline.scoring.usecase.port.out.ScoringRunRepository;
+
+/**
+ * Считает балл и ПДН по анкете и ответу БКИ, сохраняет расчёт и обновляет снимок в заявке.
+ * Вызывается синхронно после перехода в {@code SCORING} (ADR 0016).
+ */
+@Service
+@Transactional
+public class RunScoringService implements RunScoring {
+
+    private static final String MODEL_VERSION = "v1";
+
+    private final ApplicationScoringView applications;
+    private final ClientDirectory clients;
+    private final CreditBureauClient bureauClient;
+    private final InterestRateTable interestRates;
+    private final ScoringRunRepository scoringRuns;
+    private final ApplicationEventPublisher events;
+    private final Clock clock;
+    private final ScoringCalculator calculator = new ScoringCalculator();
+
+    public RunScoringService(
+            ApplicationScoringView applications,
+            ClientDirectory clients,
+            CreditBureauClient bureauClient,
+            InterestRateTable interestRates,
+            ScoringRunRepository scoringRuns,
+            ApplicationEventPublisher events,
+            Clock clock) {
+        this.applications = applications;
+        this.clients = clients;
+        this.bureauClient = bureauClient;
+        this.interestRates = interestRates;
+        this.scoringRuns = scoringRuns;
+        this.events = events;
+        this.clock = clock;
+    }
+
+    @Override
+    public void run(long applicationId) {
+        ApplicationFacts application = applications.findById(applicationId).orElse(null);
+        if (application == null || !"SCORING".equals(application.status())) {
+            return;
+        }
+        BorrowerProfileView profileView = applications
+                .findBorrowerProfile(applicationId)
+                .orElseThrow(
+                        () -> new IllegalStateException("У заявки %d нет анкеты заёмщика".formatted(applicationId)));
+        ClientProfile client = clients.findById(application.clientId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "У заявки %d нет клиента %d".formatted(applicationId, application.clientId())));
+
+        LocalDate today = LocalDate.now(clock);
+        BureauReport bureau = bureauClient.fetch(client.id());
+        ScoringResult result = calculator.calculate(
+                toScoringProfile(application, profileView, client), bureau, today, interestRates::rateFor);
+        OffsetDateTime now = OffsetDateTime.now(clock);
+
+        scoringRuns.save(new ScoringRun(
+                null,
+                applicationId,
+                result.score(),
+                result.pdn(),
+                result.monthlyPayment(),
+                result.factors(),
+                bureauSummary(bureau),
+                MODEL_VERSION,
+                null,
+                now));
+        applications.recordScoring(
+                applicationId, result.score(), result.pdn(), result.interestRate(), result.monthlyPayment(), now);
+        events.publishEvent(new ScoringCompletedEvent(applicationId));
+    }
+
+    private static ScoringProfile toScoringProfile(
+            ApplicationFacts application, BorrowerProfileView profile, ClientProfile client) {
+        return new ScoringProfile(
+                application.amount(),
+                application.termMonths(),
+                profile.monthlyIncome(),
+                IncomeConfirmation.valueOf(profile.incomeConfirmation()),
+                EmploymentType.valueOf(profile.employmentType()),
+                profile.employmentStartDate(),
+                profile.existingMonthlyPayments(),
+                client.birthDate());
+    }
+
+    private static Map<String, Object> bureauSummary(BureauReport bureau) {
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("overdueCount24Months", bureau.overdueCount24Months());
+        summary.put("maxOverdueDays24Months", bureau.maxOverdueDays24Months());
+        summary.put("currentDelinquency", bureau.currentDelinquency());
+        summary.put("activeLoans", bureau.activeLoans());
+        summary.put("inquiries6Months", bureau.inquiries6Months());
+        summary.put("existingMonthlyPayments", bureau.existingMonthlyPayments());
+        return summary;
+    }
+}

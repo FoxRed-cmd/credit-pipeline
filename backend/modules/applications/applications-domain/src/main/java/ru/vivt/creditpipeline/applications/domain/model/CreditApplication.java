@@ -16,11 +16,16 @@ public record CreditApplication(
         String purpose,
         ApplicationStatus status,
         Integer currentScore,
+        BigDecimal currentPdn,
+        BigDecimal currentRate,
+        BigDecimal monthlyPayment,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
         OffsetDateTime submittedAt,
         OffsetDateTime decidedAt,
         OffsetDateTime approvalExpiresAt) {
+
+    private static final int APPROVAL_VALID_DAYS = 14;
 
     /** Условия меняются только в черновике; проверка статуса — в прикладном слое. */
     public CreditApplication withTerms(
@@ -34,6 +39,9 @@ public record CreditApplication(
                 newPurpose,
                 status,
                 currentScore,
+                currentPdn,
+                currentRate,
+                monthlyPayment,
                 createdAt,
                 now,
                 submittedAt,
@@ -46,6 +54,8 @@ public record CreditApplication(
         OffsetDateTime newSubmittedAt = target == ApplicationStatus.SUBMITTED ? now : submittedAt;
         OffsetDateTime newDecidedAt =
                 target == ApplicationStatus.APPROVED || target == ApplicationStatus.REJECTED ? now : decidedAt;
+        OffsetDateTime newApprovalExpiresAt =
+                target == ApplicationStatus.APPROVED ? now.plusDays(APPROVAL_VALID_DAYS) : approvalExpiresAt;
         return new CreditApplication(
                 id,
                 number,
@@ -55,10 +65,35 @@ public record CreditApplication(
                 purpose,
                 target,
                 currentScore,
+                currentPdn,
+                currentRate,
+                monthlyPayment,
                 createdAt,
                 now,
                 newSubmittedAt,
                 newDecidedAt,
+                newApprovalExpiresAt);
+    }
+
+    /** Снимок последнего расчёта; полная история хранится в {@code scoring.scoring_runs}. */
+    public CreditApplication withScoring(
+            int score, BigDecimal pdn, BigDecimal rate, BigDecimal payment, OffsetDateTime now) {
+        return new CreditApplication(
+                id,
+                number,
+                clientId,
+                amount,
+                termMonths,
+                purpose,
+                status,
+                score,
+                pdn,
+                rate,
+                payment,
+                createdAt,
+                now,
+                submittedAt,
+                decidedAt,
                 approvalExpiresAt);
     }
 }

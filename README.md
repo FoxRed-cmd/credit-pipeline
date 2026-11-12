@@ -89,7 +89,7 @@ curl -s -d grant_type=password \
 
 ```
 api/          TypeSpec-источник контракта и сгенерированный openapi.yaml
-backend/      Maven-агрегатор и пять бизнес-модулей (Spring Boot 4.1)
+backend/      Maven-агрегатор и восемь бизнес-модулей (Spring Boot 4.1)
 frontend/     React 19 + TypeScript + Vite, TypeScript-клиент из openapi.yaml
 infra/        Keycloak realm-export и другие файлы инфраструктуры
 scripts/      проверки качества
@@ -112,7 +112,11 @@ backend/
     ├── applications/               api, domain, usecase, adapter-web, adapter-persistence
     ├── documents/                  api, domain, usecase, adapter-web,
     │                               adapter-persistence, adapter-storage, adapter-event
-    └── notifications/              domain, usecase, adapter-persistence, adapter-event
+    ├── notifications/              domain, usecase, adapter-persistence, adapter-event
+    ├── scoring/                    api, domain, usecase, adapter-persistence,
+    │                               adapter-bureau, adapter-event
+    ├── decision/                   api, domain, usecase, adapter-persistence, adapter-event
+    └── audit/                      api, domain, usecase, adapter-persistence
 ```
 
 Кольца Clean Architecture — реальные Maven-модули, а не папки:
@@ -143,6 +147,9 @@ PostgreSQL-схема:
 | `applications`  | `applications`  | 3000–3999       | api, domain, usecase, adapter-web, adapter-persistence                                 |
 | `documents`     | `documents`     | 4000–4999       | api, domain, usecase, adapter-web, adapter-persistence, adapter-storage, adapter-event |
 | `notifications` | `notifications` | 5000–5999       | domain, usecase, adapter-persistence, adapter-event                                    |
+| `scoring`       | `scoring`       | 6000–6999       | api, domain, usecase, adapter-persistence, adapter-bureau, adapter-event               |
+| `decision`      | `decision`      | 7000–7999       | api, domain, usecase, adapter-persistence, adapter-event                               |
+| `audit`         | `audit`         | 8000–8999       | api, domain, usecase, adapter-persistence                                              |
 
 `public` остаётся только под `flyway_schema_history`; между схемами нет внешних ключей —
 модули ссылаются друг на друга идентификаторами, а существование ссылки проверяет сервис.
@@ -284,7 +291,7 @@ Access-токен обновляется тихо через `keycloak.updateTok
 
 - **Spotless** (Palantir Java Format) — форматирование Java, проверка на фазе `verify`;
 - **Maven Enforcer** — Java 25 и Maven 3.9+;
-- **Maven-модули** — агрегатор, `app`, `contract`, `shared-kernel` и пять бизнес-модулей:
+- **Maven-модули** — агрегатор, `app`, `contract`, `shared-kernel` и восемь бизнес-модулей:
   граница модуля и слоя видна на компиляции;
 - **Testcontainers** — тесты идут на PostgreSQL 16, а не на H2, чтобы схема и SQL совпадали со стендом;
 - **ArchUnit** — Clean-кольца (`app → adapter → usecase → domain`), листовой `api` и

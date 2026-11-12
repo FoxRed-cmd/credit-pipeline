@@ -74,27 +74,31 @@
 > `notifications.domain.model` (`Notification`, `NotificationType`). Статусы, события
 > и переходы — `applications.domain.service` (`ApplicationStatus`, `ApplicationEvent`,
 > `ApplicationTransitions`); `ApplicationStatusHistory` в коде называется `StatusHistory`.
-> Классы будущих модулей (`scoring`, `decision`, `audit`, `identity`) остаются в целевой
-> модели и появятся вместе с модулями.
+> Классы будущего модуля `identity` остаются в целевой модели и появятся вместе с ним;
+> `scoring`, `decision` и `audit` уже реализованы как Maven-модули.
 
 **Пакеты и классы (26 из перечня + 2 служебных типа):**
 
-| Пакет                                       | Классы                                                                                  |
-| ------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `accounts.domain.model`                     | `User`, `Employee`                                                                      |
-| `clients.domain.model`                      | `Client`                                                                                |
-| `applications.domain.model`                 | `CreditApplication`, `BorrowerProfile`, `StatusHistory`                                 |
-| `notifications.domain.model`                | `Notification`, `NotificationType`                                                      |
-| `audit.domain.model` (позже)                | `AuditEntry`                                                                            |
-| `identity.domain.model` (позже)             | `IdentityVerification`                                                                  |
-| `applications.domain.service`               | `ApplicationStatus`, `ApplicationEvent`, `ApplicationTransitions`, `AutoDecisionPolicy` |
-| `scoring` (позже)                           | `ScoringRun`, `ScoringService`, `CreditBureauClient`                                    |
-| `decision` (позже)                          | `CreditDecision`, `CreditContract`, `ContractService`                                   |
-| `documents.domain.model`                    | `Document`, `DocumentType`                                                              |
-| `documents.usecase.service`                 | `UploadDocument`, `GetDocument`, `DeleteDocument`                                       |
-| `notifications.usecase.service`             | `NotificationService`                                                                   |
-| `notifications.adapter.email` (позже)       | `EmailSender`                                                                           |
-| `identity` (позже)                          | `IdentityVerificationService`, `SmsGateway`                                             |
+| Пакет                                 | Классы                                                            |
+| ------------------------------------- | ----------------------------------------------------------------- |
+| `accounts.domain.model`               | `User`, `Employee`                                                |
+| `clients.domain.model`                | `Client`                                                          |
+| `applications.domain.model`           | `CreditApplication`, `BorrowerProfile`, `StatusHistory`           |
+| `notifications.domain.model`          | `Notification`, `NotificationType`                                |
+| `audit.domain.model`                  | `AuditRecord`                                                     |
+| `identity.domain.model` (позже)       | `IdentityVerification`                                            |
+| `applications.domain.service`         | `ApplicationStatus`, `ApplicationEvent`, `ApplicationTransitions` |
+| `scoring.domain.model`                | `ScoringRun`, `ScoringProfile`, `BureauReport`                    |
+| `scoring.domain.service`              | `ScoringCalculator`                                               |
+| `scoring.usecase.port.out`            | `CreditBureauClient`                                              |
+| `decision.domain.model`               | `CreditDecision`, `DecisionInput`, `PolicyDecision`               |
+| `decision.domain.service`             | `AutoDecisionPolicy`                                              |
+| `decision` (позже)                    | `CreditContract`, `ContractService`                               |
+| `documents.domain.model`              | `Document`, `DocumentType`                                        |
+| `documents.usecase.service`           | `UploadDocument`, `GetDocument`, `DeleteDocument`                 |
+| `notifications.usecase.service`       | `NotificationService`                                             |
+| `notifications.adapter.email` (позже) | `EmailSender`                                                     |
+| `identity` (позже)                    | `IdentityVerificationService`, `SmsGateway`                       |
 
 Служебные типы `UserProfile` и `AuditService` добавлены к перечню: без них не выполняются
 отношения наследования `Client`/`Employee → UserProfile` и зависимости
@@ -102,21 +106,21 @@
 
 **Отношения:**
 
-| Тип          | Примеры                                                                                                                                                                      |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Наследование | `Client` и `Employee` → `UserProfile` (абстрактный)                                                                                                                          |
-| Композиция   | `CreditApplication` ◆— `BorrowerProfile`, `StatusHistory`                                                                                                                    |
-| Ассоциация   | `CreditApplication` — `CreditDecision`, `CreditContract`                                                                                                                     |
-| Зависимость  | `AutoDecisionPolicy` ⇢ `ScoringService`; `ContractService` ⇢ `DocumentService`; `ContractService` ⇢ `IdentityVerificationService`; `ApplicationTransitions` ⇢ `AuditService` |
+| Тип          | Примеры                                                                                                                                                                       |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Наследование | `Client` и `Employee` → `UserProfile` (абстрактный)                                                                                                                           |
+| Композиция   | `CreditApplication` ◆— `BorrowerProfile`, `StatusHistory`                                                                                                                     |
+| Ассоциация   | `CreditApplication` — `CreditDecision`, `CreditContract`                                                                                                                      |
+| Зависимость  | `AutoDecisionPolicy` ⇢ `ScoringRunsView`; `ContractService` ⇢ `DocumentService`; `ContractService` ⇢ `IdentityVerificationService`; `ApplicationTransitions` ⇢ `AuditService` |
 
 **Существенные атрибуты и методы** (для таблицы описания классов в ПЗ): у
-`CreditApplication` — `status`, `amount`, `termMonths`, `score`, `pdn`,
+`CreditApplication` — `status`, `amount`, `termMonths`, `currentScore`, `currentPdn`,
 `approvalExpiresAt`; у `IdentityVerification` — `status`, `sentAt`, `expiresAt`,
-`confirmedAt`, `validUntil`; у `AutoDecisionPolicy` — `decide(application, scoring,
-clientDocumentsVerifiedAt)`; у `ScoringService` — `calculateScore(profile, bureauReport)`,
-`calculateDebtLoad(...)`; у `IdentityVerificationService` — `verifyIdentity(application,
-actor)`, `confirmCode(challenge, code)`; у `ApplicationTransitions` —
-`byUser(status, event, roleName)`.
+`confirmedAt`, `validUntil`; у `AutoDecisionPolicy` — `decide(DecisionInput)`; у
+`ScoringCalculator` — `calculate(profile, bureauReport, asOf, rateForScore)`,
+`monthlyPayment(...)`, `debtLoad(...)`; у `IdentityVerificationService` —
+`verifyIdentity(application, actor)`, `confirmCode(challenge, code)`; у
+`ApplicationTransitions` — `byUser(status, event, roleName)`.
 
 ## 4. Диаграмма состояний (рисунок 3.2)
 

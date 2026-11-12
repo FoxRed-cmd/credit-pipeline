@@ -11,6 +11,7 @@ import ru.vivt.creditpipeline.accounts.api.port.CurrentUserQuery;
 import ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException;
 import ru.vivt.creditpipeline.applications.api.event.ApplicationSubmittedEvent;
 import ru.vivt.creditpipeline.applications.api.event.DocumentsRequestedEvent;
+import ru.vivt.creditpipeline.applications.api.event.ScoringRequestedEvent;
 import ru.vivt.creditpipeline.applications.api.model.DocumentTypeLabels;
 import ru.vivt.creditpipeline.applications.api.port.ApplicationDocumentFlow;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationEvent;
@@ -101,7 +102,8 @@ public class ApplicationDocumentFlowService implements ApplicationDocumentFlow {
                 return;
             }
             if (missingTypes.isEmpty()) {
-                transition(application, ApplicationEvent.START_SCORING, null);
+                CreditApplication scoring = transition(application, ApplicationEvent.START_SCORING, null);
+                events.publishEvent(new ScoringRequestedEvent(scoring.id()));
                 return;
             }
             CreditApplication requested = transition(

@@ -1,6 +1,8 @@
 package ru.vivt.creditpipeline.applications.adapter.persistence;
 
+import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -57,10 +59,33 @@ class CreditApplicationPersistenceAdapter implements CreditApplicationRepository
             entity.updateTerms(
                     application.amount(), application.termMonths(), application.purpose(), application.updatedAt());
             if (entity.getStatus() != application.status()) {
-                entity.changeStatus(application.status(), application.updatedAt());
+                entity.changeStatus(application.status(), application.approvalExpiresAt(), application.updatedAt());
+            }
+            if (!Objects.equals(entity.getCurrentScore(), application.currentScore())
+                    || !Objects.equals(entity.getCurrentPdn(), application.currentPdn())
+                    || !Objects.equals(entity.getCurrentRate(), application.currentRate())
+                    || !Objects.equals(entity.getMonthlyPayment(), application.monthlyPayment())) {
+                entity.updateScoring(
+                        application.currentScore(),
+                        application.currentPdn(),
+                        application.currentRate(),
+                        application.monthlyPayment(),
+                        application.updatedAt());
             }
         }
         return mapper.toDomain(repository.saveAndFlush(entity));
+    }
+
+    @Override
+    public boolean hasIssuedSince(long clientId, OffsetDateTime since) {
+        return repository.existsByClientIdAndStatusAndUpdatedAtGreaterThanEqual(
+                clientId, ApplicationStatus.ISSUED, since);
+    }
+
+    @Override
+    public boolean hasRejectedSince(long clientId, OffsetDateTime since) {
+        return repository.existsByClientIdAndStatusAndUpdatedAtGreaterThanEqual(
+                clientId, ApplicationStatus.REJECTED, since);
     }
 
     @Override

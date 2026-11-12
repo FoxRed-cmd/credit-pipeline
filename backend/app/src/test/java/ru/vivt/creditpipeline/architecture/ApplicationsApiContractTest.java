@@ -26,9 +26,15 @@ class ApplicationsApiContractTest {
                 .contains(
                         "ru.vivt.creditpipeline.applications.api.event.ApplicationSubmittedEvent",
                         "ru.vivt.creditpipeline.applications.api.event.DocumentsRequestedEvent",
+                        "ru.vivt.creditpipeline.applications.api.event.ScoringRequestedEvent",
                         "ru.vivt.creditpipeline.applications.api.model.DocumentSummary",
+                        "ru.vivt.creditpipeline.applications.api.model.ApplicationFacts",
+                        "ru.vivt.creditpipeline.applications.api.model.BorrowerProfileView",
+                        "ru.vivt.creditpipeline.applications.api.model.AutomaticDecision",
                         "ru.vivt.creditpipeline.applications.api.port.ApplicationDocumentsView",
                         "ru.vivt.creditpipeline.applications.api.port.ApplicationDocumentFlow",
+                        "ru.vivt.creditpipeline.applications.api.port.ApplicationScoringView",
+                        "ru.vivt.creditpipeline.applications.api.port.ApplicationDecisionFlow",
                         "ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException",
                         "ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException",
                         "ru.vivt.creditpipeline.applications.api.error.BorrowerProfileRequiredException");

@@ -1,0 +1,33 @@
+package ru.vivt.creditpipeline.applications.api.port;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.Optional;
+import ru.vivt.creditpipeline.applications.api.model.ApplicationFacts;
+import ru.vivt.creditpipeline.applications.api.model.BorrowerProfileView;
+
+/**
+ * Данные заявки для расчёта скоринга и записи снимка последнего расчёта. Читается
+ * модулем скоринга внутри транзакции конвейера.
+ */
+public interface ApplicationScoringView {
+
+    Optional<ApplicationFacts> findById(long applicationId);
+
+    Optional<BorrowerProfileView> findBorrowerProfile(long applicationId);
+
+    /**
+     * Известный клиент — есть хотя бы одна выданная заявка после {@code notBefore} и нет
+     * отказа банка за тот же период (спека 01 §3.2).
+     */
+    boolean isKnownClient(long clientId, OffsetDateTime notBefore);
+
+    /** Обновляет {@code current_score/current_pdn/current_rate/monthly_payment} заявки. */
+    void recordScoring(
+            long applicationId,
+            int score,
+            BigDecimal pdn,
+            BigDecimal interestRate,
+            BigDecimal monthlyPayment,
+            OffsetDateTime calculatedAt);
+}

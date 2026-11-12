@@ -94,6 +94,18 @@ public final class ArchitectureRules {
 
     public static final ArchRule CLIENTS_API_MUST_BE_LEAF = apiMustBeLeaf(CLIENTS_API_PACKAGE);
 
+    public static final String SCORING_API_PACKAGE = "ru.vivt.creditpipeline.scoring.api..";
+
+    public static final ArchRule SCORING_API_MUST_BE_LEAF = apiMustBeLeaf(SCORING_API_PACKAGE);
+
+    public static final String DECISION_API_PACKAGE = "ru.vivt.creditpipeline.decision.api..";
+
+    public static final ArchRule DECISION_API_MUST_BE_LEAF = apiMustBeLeaf(DECISION_API_PACKAGE);
+
+    public static final String AUDIT_API_PACKAGE = "ru.vivt.creditpipeline.audit.api..";
+
+    public static final ArchRule AUDIT_API_MUST_BE_LEAF = apiMustBeLeaf(AUDIT_API_PACKAGE);
+
     /** Домен документов: только JDK и shared-kernel. */
     public static final String DOCUMENTS_DOMAIN_PACKAGE = "ru.vivt.creditpipeline.documents.domain..";
 
@@ -120,6 +132,20 @@ public final class ArchitectureRules {
 
     public static final ArchRule NOTIFICATIONS_DOMAIN_MUST_BE_FRAMEWORK_FREE =
             domainMustBeFrameworkFree(NOTIFICATIONS_DOMAIN_PACKAGE);
+
+    public static final String SCORING_DOMAIN_PACKAGE = "ru.vivt.creditpipeline.scoring.domain..";
+
+    public static final ArchRule SCORING_DOMAIN_MUST_BE_FRAMEWORK_FREE =
+            domainMustBeFrameworkFree(SCORING_DOMAIN_PACKAGE);
+
+    public static final String DECISION_DOMAIN_PACKAGE = "ru.vivt.creditpipeline.decision.domain..";
+
+    public static final ArchRule DECISION_DOMAIN_MUST_BE_FRAMEWORK_FREE =
+            domainMustBeFrameworkFree(DECISION_DOMAIN_PACKAGE);
+
+    public static final String AUDIT_DOMAIN_PACKAGE = "ru.vivt.creditpipeline.audit.domain..";
+
+    public static final ArchRule AUDIT_DOMAIN_MUST_BE_FRAMEWORK_FREE = domainMustBeFrameworkFree(AUDIT_DOMAIN_PACKAGE);
 
     /**
      * Слушатель уведомлений видит только опубликованный {@code applications-api}: события,
@@ -212,7 +238,10 @@ public final class ArchitectureRules {
             "ru.vivt.creditpipeline.accounts.api",
             "ru.vivt.creditpipeline.clients.api",
             "ru.vivt.creditpipeline.applications.api",
-            "ru.vivt.creditpipeline.documents.api");
+            "ru.vivt.creditpipeline.documents.api",
+            "ru.vivt.creditpipeline.scoring.api",
+            "ru.vivt.creditpipeline.decision.api",
+            "ru.vivt.creditpipeline.audit.api");
 
     /**
      * Технические классы persistence-адаптера лежат в подпакетах: {@code *Entity} —

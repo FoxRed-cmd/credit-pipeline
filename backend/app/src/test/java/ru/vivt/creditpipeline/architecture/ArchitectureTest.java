@@ -49,6 +49,15 @@ class ArchitectureTest {
     static final ArchRule documentsApiMustBeLeaf = ArchitectureRules.DOCUMENTS_API_MUST_BE_LEAF;
 
     @ArchTest
+    static final ArchRule scoringApiMustBeLeaf = ArchitectureRules.SCORING_API_MUST_BE_LEAF;
+
+    @ArchTest
+    static final ArchRule decisionApiMustBeLeaf = ArchitectureRules.DECISION_API_MUST_BE_LEAF;
+
+    @ArchTest
+    static final ArchRule auditApiMustBeLeaf = ArchitectureRules.AUDIT_API_MUST_BE_LEAF;
+
+    @ArchTest
     static final ArchRule moduleApiRootsMustContainOnlyConstants =
             ArchitectureRules.MODULE_API_ROOTS_MUST_CONTAIN_ONLY_CONSTANTS;
 
@@ -88,6 +97,15 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule notificationsDomainMustBeFrameworkFree =
             ArchitectureRules.NOTIFICATIONS_DOMAIN_MUST_BE_FRAMEWORK_FREE;
+
+    @ArchTest
+    static final ArchRule scoringDomainMustBeFrameworkFree = ArchitectureRules.SCORING_DOMAIN_MUST_BE_FRAMEWORK_FREE;
+
+    @ArchTest
+    static final ArchRule decisionDomainMustBeFrameworkFree = ArchitectureRules.DECISION_DOMAIN_MUST_BE_FRAMEWORK_FREE;
+
+    @ArchTest
+    static final ArchRule auditDomainMustBeFrameworkFree = ArchitectureRules.AUDIT_DOMAIN_MUST_BE_FRAMEWORK_FREE;
 
     @ArchTest
     static final ArchRule notificationsEventAdapterMustNotUseApplicationsInternals =
