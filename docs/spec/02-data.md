@@ -1,11 +1,12 @@
 # Спецификация 02. Модель данных
 
-Выводится из [`01-domain.md`](01-domain.md). 15 таблиц в целевой модели, PostgreSQL 16,
-миграции Flyway по схемам модулей (ADR
-[0017](../adr/0017-maven-modules-and-schema-per-module.md)). Сейчас созданы 9 таблиц
-`accounts`, `clients`, `applications`, `documents` и `notifications`; 6 таблиц будущих
-модулей `scoring`, `decision`, `audit` и `identity-verification` появятся вместе с их
-первым сценарием, а не заранее.
+Выводится из [`01-domain.md`](01-domain.md). 15 бизнес-таблиц в целевой модели и
+отдельная инфраструктурная таблица outbox команд `pipeline.workflow_commands` (ADR
+[0018](../adr/0018-temporal-for-pipeline-orchestration.md)), PostgreSQL 16, миграции
+Flyway по схемам модулей (ADR
+[0017](../adr/0017-maven-modules-and-schema-per-module.md)). Сейчас созданы 14 таблиц;
+`credit_contracts` и `identity_verifications` появятся вместе с их первым сценарием,
+а не заранее.
 В плане (п. 5.3) значилось 11 таблиц: добавлены `interest_rates` (ставки по скоринговому
 диапазону), `scoring_runs` (история расчётов, нужна из-за перезапуска скоринга),
 `notification_deliveries` (outbox почтовых отправлений с повторами) и
@@ -31,6 +32,7 @@
 | 13  | `interest_rates`             | `decision`              | `decision`              | справочник ставок по диапазону балла     | создана |
 | 14  | `notification_deliveries`    | `notifications`         | `notifications`         | outbox почтовых отправлений и повторы    | создана |
 | 15  | `identity_verifications`     | `identity_verification` | `identity-verification` | подтверждения личности перед подписанием | позже   |
+| 16  | `workflow_commands`          | `pipeline`              | `pipeline`              | outbox команд воркфлоу и повторы         | создана |
 
 Связи логические: `users 1—1 clients`, `users 1—1 employees`,
 `clients 1—N credit_applications`, `credit_applications 1—1 borrower_profiles`,
@@ -370,6 +372,34 @@ SHA-256 здесь недостаточен: у шестизначного ко�
 Отправка идёт через порт `SmsGateway`; в демо-профиле его реализация пишет код в лог и
 возвращает в ответе `start` (`debugCode`), в остальных профилях поля нет.
 
+### 2.16. `pipeline.workflow_commands`
+
+Транзакционный outbox команд Temporal (ADR
+[0018](../adr/0018-temporal-for-pipeline-orchestration.md), тикет 22). Строка пишется в
+той же транзакции, что и смена статуса заявки, поэтому окна «статус закоммичен, а
+воркфлоу не запущен» нет. `application_id` — ссылка на `applications.credit_applications`
+по значению, без cross-schema FK.
+
+| Поле              | Тип           | Ограничения                                                                                          |
+| ----------------- | ------------- | ---------------------------------------------------------------------------------------------------- |
+| `id`              | `BIGSERIAL`   | PK                                                                                                   |
+| `application_id`  | `BIGINT`      | NOT NULL                                                                                             |
+| `command_type`    | `VARCHAR(24)` | NOT NULL, CHECK IN (`SUBMITTED`, `SIGN`, `DECLINE`, `OFFICER_DECISION`, `ISSUE_MANUALLY`)            |
+| `payload`         | `JSONB`       | NOT NULL, DEFAULT `{}` — снимок для диагностики; источник истины — PostgreSQL                        |
+| `status`          | `VARCHAR(16)` | NOT NULL, DEFAULT `PENDING`, CHECK IN (`PENDING`, `SENT`, `DEAD`)                                    |
+| `attempts`        | `SMALLINT`    | NOT NULL, DEFAULT 0, CHECK ≥ 0                                                                       |
+| `next_attempt_at` | `TIMESTAMPTZ` | NOT NULL, DEFAULT `now()`                                                                            |
+| `created_at`      | `TIMESTAMPTZ` | NOT NULL                                                                                             |
+| `sent_at`         | `TIMESTAMPTZ` | NULL                                                                                                 |
+| `last_error`      | `TEXT`        | NULL — класс и текст ошибки без стектрейсов и персональных данных                                    |
+
+Индексы: (`status`, `next_attempt_at`, `id`) для забора пачки, (`application_id`, `id`)
+для порядка команд одной заявки. Релей раз в 2 секунды забирает готовые строки через
+`SELECT … FOR UPDATE SKIP LOCKED`, отправляет `signalWithStart` и отмечает `SENT`;
+ошибка возвращает команду в `PENDING` с экспоненциальным backoff, после пяти попыток —
+`DEAD`. Гарантия — at-least-once: повторная команда идемпотентна благодаря фиксированному
+`Workflow ID`, `REJECT_DUPLICATE` и сигналу, который лишь будит воркфлоу.
+
 ## 3. Миграции и демо-данные
 
 Миграции лежат в `<module>-adapter-persistence/src/main/resources/db/migration/<module>/`
@@ -380,8 +410,13 @@ SHA-256 здесь недостаточен: у шестизначного ко�
 | `V1000__accounts_schema.sql`      | `accounts`      | `accounts`      | `CREATE SCHEMA`; `users`, `employees`; FK внутри схемы                                                                                 |
 | `V2000__clients_schema.sql`       | `clients`       | `clients`       | `CREATE SCHEMA`; `clients`; `user_id` без FK                                                                                           |
 | `V3000__applications_schema.sql`  | `applications`  | `applications`  | `CREATE SCHEMA`; последовательность номеров, `credit_applications`, `borrower_profiles`, `application_status_history`; FK внутри схемы |
+| `V3001__application_scoring_snapshot.sql` | `applications` | `applications` | `current_pdn`, `current_rate`, `monthly_payment` в `credit_applications` |
 | `V4000__documents_schema.sql`     | `documents`     | `documents`     | `CREATE SCHEMA`; `application_documents` без cross-schema FK                                                                           |
 | `V5000__notifications_schema.sql` | `notifications` | `notifications` | `CREATE SCHEMA`; `notifications`, `notification_deliveries`; FK внутри схемы                                                           |
+| `V6000__scoring_schema.sql`       | `scoring`       | `scoring`       | `CREATE SCHEMA`; `scoring_runs` без cross-schema FK                                                                                    |
+| `V7000__decision_schema.sql`      | `decision`      | `decision`      | `CREATE SCHEMA`; `credit_decisions`, `interest_rates` и ставки по диапазонам                                                           |
+| `V8000__audit_schema.sql`         | `audit`         | `audit`         | `CREATE SCHEMA`; `audit_log`                                                                                                           |
+| `V10000__workflow_commands.sql`   | `pipeline`      | `pipeline`      | `CREATE SCHEMA`; `workflow_commands` — outbox команд Temporal; `application_id` без FK                                                 |
 
 Правила:
 
@@ -394,7 +429,8 @@ SHA-256 здесь недостаточен: у шестизначного ко�
 credit_applications`, `notification_deliveries → notifications`);
 - версии разведены диапазонами: `accounts` 1000–1999, `clients` 2000–2999,
   `applications` 3000–3999, `documents` 4000–4999, `notifications` 5000–5999,
-  `scoring` 6000–6999, `decision` 7000–7999, `audit` 8000–8999;
+  `scoring` 6000–6999, `decision` 7000–7999, `audit` 8000–8999, `pipeline` 10000–10999;
+  9000–9999 оставлены будущему `identity-verification`;
 - таблицы оставшихся будущих модулей (`credit_contracts`, `identity_verifications`)
   появятся вместе с их первым сценарием.
 

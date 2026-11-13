@@ -1,10 +1,8 @@
 package ru.vivt.creditpipeline.pipeline.adapter.temporal;
 
-import io.temporal.api.enums.v1.WorkflowIdReusePolicy;
 import io.temporal.client.BatchRequest;
 import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowNotFoundException;
-import io.temporal.client.WorkflowOptions;
 import io.temporal.client.WorkflowStub;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -13,7 +11,6 @@ import ru.vivt.creditpipeline.pipeline.adapter.temporal.workflow.ApplicationWork
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowIds;
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowInput;
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowOutcome;
-import ru.vivt.creditpipeline.pipeline.api.workflow.PipelineTaskQueues;
 import ru.vivt.creditpipeline.pipeline.api.workflow.WorkflowSignals;
 import ru.vivt.creditpipeline.pipeline.usecase.port.out.ApplicationWorkflowGateway;
 import ru.vivt.creditpipeline.pipeline.usecase.result.PipelineExecution;
@@ -37,7 +34,8 @@ public class TemporalWorkflowGateway implements ApplicationWorkflowGateway {
     @Override
     public void start(ApplicationWorkflowInput input) {
         String workflowId = ApplicationWorkflowIds.of(input.applicationId());
-        ApplicationWorkflow workflow = client.newWorkflowStub(ApplicationWorkflow.class, options(workflowId));
+        ApplicationWorkflow workflow =
+                client.newWorkflowStub(ApplicationWorkflow.class, ApplicationWorkflowOptions.of(workflowId));
         WorkflowClient.start(workflow::run, input);
     }
 
@@ -52,7 +50,8 @@ public class TemporalWorkflowGateway implements ApplicationWorkflowGateway {
             throw new IllegalArgumentException("Спайк знает только сигнал " + WorkflowSignals.SIGN);
         }
         String workflowId = ApplicationWorkflowIds.of(input.applicationId());
-        ApplicationWorkflow workflow = client.newWorkflowStub(ApplicationWorkflow.class, options(workflowId));
+        ApplicationWorkflow workflow =
+                client.newWorkflowStub(ApplicationWorkflow.class, ApplicationWorkflowOptions.of(workflowId));
         BatchRequest request = client.newSignalWithStartRequest();
         request.add(workflow::run, input);
         request.add(workflow::sign);
@@ -71,13 +70,5 @@ public class TemporalWorkflowGateway implements ApplicationWorkflowGateway {
         } catch (TimeoutException stillRunning) {
             return PipelineExecution.running();
         }
-    }
-
-    private WorkflowOptions options(String workflowId) {
-        return WorkflowOptions.newBuilder()
-                .setTaskQueue(PipelineTaskQueues.APPLICATION)
-                .setWorkflowId(workflowId)
-                .setWorkflowIdReusePolicy(WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE)
-                .build();
     }
 }

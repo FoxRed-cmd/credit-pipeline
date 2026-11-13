@@ -106,9 +106,10 @@ public abstract class ApiIntegrationTest {
         registry.add("app.documents.access-key", () -> "minioadmin");
         registry.add("app.documents.secret-key", () -> "minioadmin");
         registry.add("app.documents.bucket", () -> "documents");
-        // Интеграционные тесты не поднимают Temporal: воркеры выключены, клиент создаётся
-        // лениво и не стучится в localhost:7233.
+        // Интеграционные тесты не поднимают Temporal: воркеры и релей outbox выключены,
+        // клиент создаётся лениво и не стучится в localhost:7233.
         registry.add("spring.temporal.start-workers", () -> false);
+        registry.add("app.pipeline.relay.enabled", () -> false);
     }
 
     private static String minioUrl() {

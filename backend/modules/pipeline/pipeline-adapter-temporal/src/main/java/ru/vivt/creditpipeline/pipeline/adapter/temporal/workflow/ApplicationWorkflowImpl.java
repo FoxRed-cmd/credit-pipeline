@@ -38,6 +38,12 @@ public class ApplicationWorkflowImpl implements ApplicationWorkflow {
     }
 
     @Override
+    public void documentsUploaded() {
+        // Состояние заявки читается из PostgreSQL, сигнал лишь будит процесс. Повторную
+        // проверку пакета сюда добавит тикет 23 вместе с активностями конвейера.
+    }
+
+    @Override
     public void sign() {
         signed = true;
     }

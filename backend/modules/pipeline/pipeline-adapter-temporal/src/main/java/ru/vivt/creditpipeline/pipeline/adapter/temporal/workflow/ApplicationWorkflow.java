@@ -17,6 +17,9 @@ public interface ApplicationWorkflow {
     @WorkflowMethod
     ApplicationWorkflowOutcome run(ApplicationWorkflowInput input);
 
+    @SignalMethod(name = WorkflowSignals.DOCUMENTS_UPLOADED)
+    void documentsUploaded();
+
     @SignalMethod(name = WorkflowSignals.SIGN)
     void sign();
 }

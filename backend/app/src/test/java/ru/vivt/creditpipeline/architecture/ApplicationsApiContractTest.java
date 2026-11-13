@@ -25,6 +25,9 @@ class ApplicationsApiContractTest {
         assertThat(names)
                 .contains(
                         "ru.vivt.creditpipeline.applications.api.event.ApplicationSubmittedEvent",
+                        "ru.vivt.creditpipeline.applications.api.event.ApplicationSignedEvent",
+                        "ru.vivt.creditpipeline.applications.api.event.ApplicationDeclinedEvent",
+                        "ru.vivt.creditpipeline.applications.api.event.ApplicationIssuedManuallyEvent",
                         "ru.vivt.creditpipeline.applications.api.event.DocumentsRequestedEvent",
                         "ru.vivt.creditpipeline.applications.api.event.ScoringRequestedEvent",
                         "ru.vivt.creditpipeline.applications.api.model.DocumentSummary",

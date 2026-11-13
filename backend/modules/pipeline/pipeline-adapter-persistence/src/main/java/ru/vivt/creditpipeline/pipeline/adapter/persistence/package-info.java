@@ -1,6 +1,5 @@
 /**
- * Таблица {@code pipeline.workflow_commands} и релей команд появятся в тикете 22.
- * Спайк проверяет только прямые вызовы Temporal из REST-потока, поэтому адаптер пока
- * ограничен пакетом-заглушкой.
+ * Таблица {@code pipeline.workflow_commands}, релей и шедуллер команд. Outbox пишется в
+ * транзакции издателя события, а отправляется отдельно с повторами (ADR 0018, тикет 22).
  */
 package ru.vivt.creditpipeline.pipeline.adapter.persistence;
