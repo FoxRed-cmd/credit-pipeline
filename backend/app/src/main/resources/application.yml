@@ -61,8 +61,6 @@ springdoc:
 
 app:
   pipeline:
-    # Временный smoke-эндпоинт спайка 21: включается только на стенде, удаляется в тикете 23.
-    smoke-enabled: ${APP_PIPELINE_SMOKE_ENABLED:false}
     relay:
       # Фоновый релей outbox команд воркфлоу (тикет 22): пачка раз в 2 секунды.
       enabled: ${APP_PIPELINE_RELAY_ENABLED:true}

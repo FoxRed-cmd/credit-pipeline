@@ -8,8 +8,9 @@ import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowOutcome;
 import ru.vivt.creditpipeline.pipeline.api.workflow.WorkflowSignals;
 
 /**
- * Entity Workflow заявки: один экземпляр на заявку от старта до терминального статуса.
- * Метод {@code run} завершается по сигналу подписи или по 14-дневному таймеру.
+ * Entity Workflow заявки: один экземпляр на заявку от старта до решения. Воркфлоу ведёт
+ * заявку через проверку пакета, скоринг и кредитную политику; в {@code UNDER_REVIEW} ждёт
+ * сигнала специалиста и не завершается.
  */
 @WorkflowInterface
 public interface ApplicationWorkflow {
@@ -20,6 +21,6 @@ public interface ApplicationWorkflow {
     @SignalMethod(name = WorkflowSignals.DOCUMENTS_UPLOADED)
     void documentsUploaded();
 
-    @SignalMethod(name = WorkflowSignals.SIGN)
-    void sign();
+    @SignalMethod(name = WorkflowSignals.OFFICER_DECISION)
+    void officerDecision();
 }

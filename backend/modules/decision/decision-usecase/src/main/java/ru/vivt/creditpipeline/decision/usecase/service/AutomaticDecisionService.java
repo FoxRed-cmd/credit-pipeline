@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException;
 import ru.vivt.creditpipeline.applications.api.model.ApplicationFacts;
 import ru.vivt.creditpipeline.applications.api.model.AutomaticDecision;
 import ru.vivt.creditpipeline.applications.api.port.ApplicationDecisionFlow;
@@ -17,6 +18,7 @@ import ru.vivt.creditpipeline.audit.api.model.AuditEntry;
 import ru.vivt.creditpipeline.audit.api.port.AuditRecorder;
 import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
 import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
+import ru.vivt.creditpipeline.decision.api.model.DecisionResult;
 import ru.vivt.creditpipeline.decision.domain.model.CreditDecision;
 import ru.vivt.creditpipeline.decision.domain.model.DecisionInput;
 import ru.vivt.creditpipeline.decision.domain.model.DecisionMode;
@@ -68,15 +70,21 @@ public class AutomaticDecisionService implements ApplyAutomaticDecision {
     }
 
     @Override
-    public void apply(long applicationId) {
-        ApplicationFacts application = applications.findById(applicationId).orElse(null);
-        if (application == null || !"SCORING".equals(application.status())) {
-            return;
+    public DecisionResult apply(long applicationId) {
+        ApplicationFacts application =
+                applications.findById(applicationId).orElseThrow(ApplicationNotFoundException::new);
+        DecisionResult committed = committedDecision(application.status());
+        if (committed != null) {
+            return committed;
         }
-        ScoringRunView scoring = scoringRuns.findLatest(applicationId).orElse(null);
-        if (scoring == null) {
-            return;
+        if (!"SCORING".equals(application.status())) {
+            throw new IllegalStateException(
+                    "Автоматическое решение недоступно в статусе %s".formatted(application.status()));
         }
+        ScoringRunView scoring = scoringRuns
+                .findLatest(applicationId)
+                .orElseThrow(
+                        () -> new IllegalStateException("У заявки %d нет расчёта скоринга".formatted(applicationId)));
         ClientProfile client = clients.findById(application.clientId())
                 .orElseThrow(() -> new IllegalStateException(
                         "У заявки %d нет клиента %d".formatted(applicationId, application.clientId())));
@@ -108,6 +116,28 @@ public class AutomaticDecisionService implements ApplyAutomaticDecision {
                 "CreditApplication",
                 applicationId,
                 details(result, scoring, knownClient, documentsCurrent, savedDecision)));
+        return decisionResult(applications
+                .findById(applicationId)
+                .orElseThrow(ApplicationNotFoundException::new)
+                .status());
+    }
+
+    /** Уже принятое решение по заявке: повтор активности возвращает его, а не пересчитывает. */
+    private static DecisionResult committedDecision(String status) {
+        return switch (status) {
+            case "APPROVED" -> DecisionResult.APPROVED;
+            case "REJECTED" -> DecisionResult.REJECTED;
+            case "UNDER_REVIEW" -> DecisionResult.UNDER_REVIEW;
+            default -> null;
+        };
+    }
+
+    private static DecisionResult decisionResult(String status) {
+        DecisionResult result = committedDecision(status);
+        if (result == null) {
+            throw new IllegalStateException("Неожиданный статус после решения: " + status);
+        }
+        return result;
     }
 
     private CreditDecision saveDecisionIfFinal(

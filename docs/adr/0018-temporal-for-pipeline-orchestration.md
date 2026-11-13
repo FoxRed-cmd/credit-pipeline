@@ -69,9 +69,8 @@ case'ах, `signalWithStart` для старта и пробуждения по�
 
 В outbox попадают только внешние события: `ApplicationSubmittedEvent` (`submit` и
 `resubmit`), новые `ApplicationSignedEvent`, `ApplicationDeclinedEvent`,
-`OfficerDecisionAppliedEvent`, `ApplicationIssuedManuallyEvent`. Системные
-`DocumentsRequestedEvent` и `ScoringRequestedEvent` команд не порождают — иначе воркфлоу
-будил бы сам себя.
+`OfficerDecisionAppliedEvent`, `ApplicationIssuedManuallyEvent`. Системное
+`DocumentsRequestedEvent` команд не порождает — иначе воркфлоу будил бы сам себя.
 
 ### 4. Ручные действия — прямой use case, не Update
 
@@ -131,11 +130,11 @@ case'ах, `signalWithStart` для старта и пробуждения по�
 чужие `usecase`/`domain`/адаптеры. Схема `pipeline` занимает диапазон 10000–10999, чтобы
 не отнимать 9000–9999 у будущего `identity-verification`.
 
-Спайк 21 добавляет ещё одно сознательное исключение: временный smoke-контроллер живёт в
-`app` (`ru.vivt.creditpipeline.smoke`), потому что `pipeline-adapter-web` в каркас не
-входит, а контракт-first TypeSpec не должен знать о проверочном эндпоинте. Контроллер
-включён только флагом `APP_PIPELINE_SMOKE_ENABLED`; тикет 23 переносит старт в
-`applications-adapter-web` и удаляет его.
+Спайк 21 добавил временный smoke-контроллер в `app`, потому что `pipeline-adapter-web` в
+каркас не входит, а контракт-first TypeSpec не должен знать о проверочном эндпоинте.
+Тикет 23 удалил его: старт переехал в `POST /applications/{id}/submit`. Там же появился
+единственный адаптер активностей: реализация `PipelineActivities` живёт в composition root
+(`app`), потому что `pipeline` не имеет права видеть чужие `usecase`.
 
 Стенд: `temporalio/auto-setup` + PostgreSQL (отдельные БД `temporal` и
 `temporal_visibility`) + `temporalio/ui`. Воркер живёт в том же Spring Boot, что и REST,

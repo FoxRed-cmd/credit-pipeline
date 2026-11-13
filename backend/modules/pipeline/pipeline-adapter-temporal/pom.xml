@@ -25,6 +25,18 @@
       <artifactId>pipeline-usecase</artifactId>
     </dependency>
     <dependency>
+      <groupId>ru.vivt.creditpipeline</groupId>
+      <artifactId>documents-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>ru.vivt.creditpipeline</groupId>
+      <artifactId>decision-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>ru.vivt.creditpipeline</groupId>
+      <artifactId>scoring-api</artifactId>
+    </dependency>
+    <dependency>
       <groupId>io.temporal</groupId>
       <artifactId>temporal-spring-boot-starter</artifactId>
     </dependency>

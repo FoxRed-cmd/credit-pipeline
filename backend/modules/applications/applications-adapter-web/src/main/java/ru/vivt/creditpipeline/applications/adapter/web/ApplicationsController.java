@@ -113,6 +113,6 @@ public class ApplicationsController implements ApplicationsApi {
     @Override
     @PreAuthorize("hasRole('CLIENT')")
     public ResponseEntity<ApplicationDto> applicationsSubmitApplication(Long id) {
-        return ResponseEntity.ok(mapper.toDto(submitApplication.submit(id)));
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(mapper.toDto(submitApplication.submit(id)));
     }
 }

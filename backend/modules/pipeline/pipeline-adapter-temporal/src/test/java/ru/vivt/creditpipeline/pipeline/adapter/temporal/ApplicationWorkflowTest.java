@@ -3,8 +3,8 @@ package ru.vivt.creditpipeline.pipeline.adapter.temporal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -22,21 +22,21 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ru.vivt.creditpipeline.decision.api.model.DecisionResult;
+import ru.vivt.creditpipeline.documents.api.model.DocumentCheckResult;
 import ru.vivt.creditpipeline.pipeline.adapter.temporal.activity.PipelineActivities;
 import ru.vivt.creditpipeline.pipeline.adapter.temporal.workflow.ApplicationWorkflow;
 import ru.vivt.creditpipeline.pipeline.adapter.temporal.workflow.ApplicationWorkflowImpl;
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowIds;
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowInput;
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowOutcome;
-import ru.vivt.creditpipeline.pipeline.api.workflow.PipelineDurations;
-import ru.vivt.creditpipeline.pipeline.api.workflow.PipelineSteps;
 import ru.vivt.creditpipeline.pipeline.api.workflow.PipelineTaskQueues;
-import ru.vivt.creditpipeline.pipeline.api.workflow.WorkflowSignals;
+import ru.vivt.creditpipeline.scoring.api.model.ScoringStepResult;
 
 /**
- * Спайк-проверки воркфлоу на {@link TestWorkflowEnvironment}: сигнал, таймер на 14 дней с
- * time-skipping, повторный старт и signalWithStart. Сервер в тесте — in-memory, поэтому
- * 14 дней проматываются за миллисекунды (ADR 0018).
+ * Воркфлоу заявки на {@link TestWorkflowEnvironment}: проверка пакета, скоринг, решение и
+ * ожидание ручного решения. Сервер in-memory, поэтому сигналы доставляются сразу, без
+ * реальных задержек.
  */
 class ApplicationWorkflowTest {
 
@@ -49,7 +49,7 @@ class ApplicationWorkflowTest {
         // Mockito копирует @ActivityMethod на сгенерированный метод, а SDK разрешает
         // аннотацию только на исходном интерфейсе — мок создаётся без аннотаций.
         activities = mock(PipelineActivities.class, withSettings().withoutAnnotations());
-        when(activities.recordStep(anyLong(), anyString())).thenAnswer(invocation -> "ok");
+        when(activities.runScoring(anyLong())).thenReturn(ScoringStepResult.CALCULATED);
 
         Worker worker = testEnv.newWorker(PipelineTaskQueues.APPLICATION);
         worker.registerWorkflowImplementationTypes(ApplicationWorkflowImpl.class);
@@ -63,62 +63,84 @@ class ApplicationWorkflowTest {
     }
 
     @Test
-    void signalCompletesWorkflowBeforeTimer() throws Exception {
+    void completePackageScoresAndCompletesWithAutomaticDecision() throws Exception {
+        when(activities.checkDocumentPackage(1)).thenReturn(DocumentCheckResult.COMPLETE);
+        when(activities.applyDecision(1)).thenReturn(DecisionResult.APPROVED);
+
         ApplicationWorkflow workflow = start(1);
 
-        workflow.sign();
-
-        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.SIGNED);
-        verify(activities).recordStep(1, PipelineSteps.STARTED);
+        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.APPROVED);
+        verify(activities).checkDocumentPackage(1);
+        verify(activities).runScoring(1);
+        verify(activities).applyDecision(1);
     }
 
     @Test
-    void timerExpiresOfferAfterFourteenDaysWithoutWaiting() throws Exception {
+    void missingDocumentsWaitForSignalAndThenContinue() throws Exception {
+        when(activities.checkDocumentPackage(2))
+                .thenReturn(DocumentCheckResult.NEEDS_DOCUMENTS, DocumentCheckResult.COMPLETE);
+        when(activities.applyDecision(2)).thenReturn(DecisionResult.REJECTED);
+
         ApplicationWorkflow workflow = start(2);
+        testEnv.sleep(Duration.ofSeconds(1));
 
-        testEnv.sleep(PipelineDurations.OFFER_VALIDITY.plusSeconds(1));
+        verify(activities, times(1)).checkDocumentPackage(2);
+        verify(activities, never()).runScoring(2);
 
-        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.EXPIRED);
-        verify(activities).recordStep(2, PipelineSteps.STARTED);
+        workflow.documentsUploaded();
+
+        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.REJECTED);
+        verify(activities, times(2)).checkDocumentPackage(2);
+        verify(activities).runScoring(2);
+        verify(activities).applyDecision(2);
+    }
+
+    @Test
+    void manualReviewWaitsForOfficerDecisionSignal() throws Exception {
+        when(activities.checkDocumentPackage(3)).thenReturn(DocumentCheckResult.COMPLETE);
+        when(activities.applyDecision(3)).thenReturn(DecisionResult.UNDER_REVIEW, DecisionResult.APPROVED);
+
+        ApplicationWorkflow workflow = start(3);
+        testEnv.sleep(Duration.ofSeconds(1));
+
+        verify(activities, times(1)).applyDecision(3);
+
+        workflow.officerDecision();
+
+        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.APPROVED);
+        verify(activities, times(2)).applyDecision(3);
+    }
+
+    @Test
+    void documentsUploadedDuringManualReviewReturnsToPackageCheck() throws Exception {
+        when(activities.checkDocumentPackage(5)).thenReturn(DocumentCheckResult.COMPLETE);
+        when(activities.applyDecision(5)).thenReturn(DecisionResult.UNDER_REVIEW, DecisionResult.APPROVED);
+
+        ApplicationWorkflow workflow = start(5);
+        testEnv.sleep(Duration.ofSeconds(1));
+        verify(activities, times(1)).applyDecision(5);
+
+        workflow.documentsUploaded();
+
+        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.APPROVED);
+        verify(activities, times(2)).checkDocumentPackage(5);
+        verify(activities, times(2)).runScoring(5);
+        verify(activities, times(2)).applyDecision(5);
     }
 
     @Test
     void repeatedStartDoesNotCreateSecondInstance() {
-        start(3);
+        when(activities.checkDocumentPackage(4)).thenReturn(DocumentCheckResult.COMPLETE);
+        when(activities.applyDecision(4)).thenReturn(DecisionResult.UNDER_REVIEW);
 
-        ApplicationWorkflow duplicate = client().newWorkflowStub(ApplicationWorkflow.class, options(3));
+        start(4);
+        ApplicationWorkflow duplicate = client().newWorkflowStub(ApplicationWorkflow.class, options(4));
 
-        assertThatThrownBy(() -> WorkflowClient.start(duplicate::run, new ApplicationWorkflowInput(3)))
+        assertThatThrownBy(() -> WorkflowClient.start(duplicate::run, new ApplicationWorkflowInput(4)))
                 .isInstanceOf(WorkflowExecutionAlreadyStarted.class);
 
         testEnv.sleep(Duration.ofSeconds(1));
-        verify(activities, times(1)).recordStep(3, PipelineSteps.STARTED);
-    }
-
-    @Test
-    void signalWithStartStartsWorkflowWhenItIsAbsent() throws Exception {
-        TemporalWorkflowGateway gateway = new TemporalWorkflowGateway(client());
-        String workflowId = ApplicationWorkflowIds.of(4);
-
-        gateway.signalWithStart(new ApplicationWorkflowInput(4), WorkflowSignals.SIGN);
-        testEnv.sleep(Duration.ofSeconds(1));
-
-        assertThat(gateway.execution(workflowId).outcome()).isEqualTo(ApplicationWorkflowOutcome.SIGNED);
-        verify(activities, times(1)).recordStep(4, PipelineSteps.STARTED);
-    }
-
-    @Test
-    void signalWithStartSignalsRunningWorkflowWithoutStartingAnother() throws Exception {
-        TemporalWorkflowGateway gateway = new TemporalWorkflowGateway(client());
-        String workflowId = ApplicationWorkflowIds.of(5);
-        gateway.start(new ApplicationWorkflowInput(5));
-        testEnv.sleep(Duration.ofSeconds(1));
-
-        gateway.signalWithStart(new ApplicationWorkflowInput(5), WorkflowSignals.SIGN);
-        testEnv.sleep(Duration.ofSeconds(1));
-
-        assertThat(gateway.execution(workflowId).outcome()).isEqualTo(ApplicationWorkflowOutcome.SIGNED);
-        verify(activities, times(1)).recordStep(5, PipelineSteps.STARTED);
+        verify(activities, times(1)).checkDocumentPackage(4);
     }
 
     private ApplicationWorkflow start(long applicationId) {

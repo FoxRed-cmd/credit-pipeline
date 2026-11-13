@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -34,6 +35,8 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
+import ru.vivt.creditpipeline.documents.api.model.DocumentCheckResult;
+import ru.vivt.creditpipeline.pipeline.adapter.temporal.activity.PipelineActivities;
 
 /**
  * Интеграционный тест на реальных PostgreSQL и MinIO: Flyway, JPA, S3 и HTTP-слой
@@ -92,6 +95,9 @@ public abstract class ApiIntegrationTest {
     @Value("${local.server.port}")
     protected int port;
 
+    @Autowired
+    protected PipelineActivities pipelineActivities;
+
     @DynamicPropertySource
     static void testProperties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
@@ -118,6 +124,18 @@ public abstract class ApiIntegrationTest {
 
     protected HttpResponse<String> get(String path, String bearerToken) throws Exception {
         return send(HttpRequest.newBuilder(URI.create(url(path))).GET(), bearerToken);
+    }
+
+    /**
+     * Прогоняет шаги конвейера вручную: в интеграционных тестах Temporal выключен, поэтому
+     * активности не вызываются. Это тот же публичный контракт, что и у воркфлоу.
+     */
+    protected void runPipeline(long applicationId) {
+        if (pipelineActivities.checkDocumentPackage(applicationId) == DocumentCheckResult.NEEDS_DOCUMENTS) {
+            return;
+        }
+        pipelineActivities.runScoring(applicationId);
+        pipelineActivities.applyDecision(applicationId);
     }
 
     protected HttpResponse<String> post(String path, String bearerToken, String json) throws Exception {

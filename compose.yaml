@@ -127,8 +127,6 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
       TEMPORAL_ADDRESS: temporal:7233
-      # Временный smoke-эндпоинт спайка 21; тикет 23 заменит его на submit → 202.
-      APP_PIPELINE_SMOKE_ENABLED: "true"
     depends_on:
       keycloak:
         condition: service_healthy

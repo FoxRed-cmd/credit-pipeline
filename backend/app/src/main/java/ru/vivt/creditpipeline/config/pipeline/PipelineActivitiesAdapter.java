@@ -1,0 +1,45 @@
+package ru.vivt.creditpipeline.config.pipeline;
+
+import org.springframework.stereotype.Component;
+import ru.vivt.creditpipeline.decision.api.model.DecisionResult;
+import ru.vivt.creditpipeline.decision.usecase.port.in.ApplyAutomaticDecision;
+import ru.vivt.creditpipeline.documents.api.model.DocumentCheckResult;
+import ru.vivt.creditpipeline.documents.usecase.port.in.CheckDocumentPackage;
+import ru.vivt.creditpipeline.pipeline.adapter.temporal.activity.PipelineActivities;
+import ru.vivt.creditpipeline.scoring.api.model.ScoringStepResult;
+import ru.vivt.creditpipeline.scoring.usecase.port.in.RunScoring;
+
+/**
+ * Адаптер Temporal-активностей к use case'ам бизнес-модулей. Живёт в composition root
+ * приложения: модуль {@code pipeline} видит только {@code *.api} чужих модулей, поэтому
+ * связывание с их сценариями делает {@code app}.
+ */
+@Component("pipelineActivities")
+public class PipelineActivitiesAdapter implements PipelineActivities {
+
+    private final CheckDocumentPackage checkDocumentPackage;
+    private final RunScoring runScoring;
+    private final ApplyAutomaticDecision applyDecision;
+
+    public PipelineActivitiesAdapter(
+            CheckDocumentPackage checkDocumentPackage, RunScoring runScoring, ApplyAutomaticDecision applyDecision) {
+        this.checkDocumentPackage = checkDocumentPackage;
+        this.runScoring = runScoring;
+        this.applyDecision = applyDecision;
+    }
+
+    @Override
+    public DocumentCheckResult checkDocumentPackage(long applicationId) {
+        return checkDocumentPackage.check(applicationId);
+    }
+
+    @Override
+    public ScoringStepResult runScoring(long applicationId) {
+        return runScoring.run(applicationId);
+    }
+
+    @Override
+    public DecisionResult applyDecision(long applicationId) {
+        return applyDecision.apply(applicationId);
+    }
+}

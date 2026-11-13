@@ -43,10 +43,13 @@ interface Applications {
     @body body: UpsertBorrowerProfileRequest,
   ): BorrowerProfileDto;
 
-  @doc("Отправить заявку и запустить конвейер.")
+  @doc("Отправить заявку и запустить конвейер. Ответ 202: карточка в SUBMITTED, дальше статус приходит по WebSocket.")
   @post
   @route("/api/v1/applications/{id}/submit")
-  submitApplication(@path id: int64): ApplicationDto;
+  submitApplication(@path id: int64): {
+    @statusCode statusCode: 202;
+    @body body: ApplicationDto;
+  };
 
   @doc("Запросить у клиента дополнительные документы. Только в UNDER_REVIEW.")
   @post

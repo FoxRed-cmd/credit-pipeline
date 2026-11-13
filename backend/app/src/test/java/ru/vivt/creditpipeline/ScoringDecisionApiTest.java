@@ -211,7 +211,9 @@ class ScoringDecisionApiTest extends ApiIntegrationTest {
         upload(token, applicationId, "EMPLOYMENT_PROOF", "employment.pdf");
 
         var submitted = post("/api/v1/applications/" + applicationId + "/submit", token, "");
-        assertThat(submitted.statusCode()).isEqualTo(200);
+        assertThat(submitted.statusCode()).isEqualTo(202);
+        assertThat((String) JsonPath.read(submitted.body(), "$.status")).isEqualTo("SUBMITTED");
+        runPipeline(applicationId);
         return applicationId;
     }
 

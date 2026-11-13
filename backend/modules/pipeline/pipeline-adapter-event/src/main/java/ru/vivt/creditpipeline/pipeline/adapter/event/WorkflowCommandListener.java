@@ -15,8 +15,8 @@ import ru.vivt.creditpipeline.pipeline.usecase.port.out.WorkflowCommands;
  * Превращает внешние события конвейера в команды outbox. Слушатель синхронный и работает в
  * транзакции издателя, поэтому команда коммитится вместе со сменой статуса.
  *
- * <p>Системные {@code DocumentsRequestedEvent} и {@code ScoringRequestedEvent} сюда
- * намеренно не подписаны: иначе воркфлоу будил бы сам себя (ADR 0018).
+ * <p>Системные {@code DocumentsRequestedEvent} сюда намеренно не подписан: иначе воркфлоу
+ * будил бы сам себя (ADR 0018).
  */
 @Component
 public class WorkflowCommandListener {

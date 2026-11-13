@@ -7,8 +7,8 @@ import ru.vivt.creditpipeline.applications.api.model.ApplicationFacts;
 import ru.vivt.creditpipeline.applications.api.model.BorrowerProfileView;
 
 /**
- * Данные заявки для расчёта скоринга и записи снимка последнего расчёта. Читается
- * модулем скоринга внутри транзакции конвейера.
+ * Данные заявки для соседних шагов конвейера: проверки пакета, скоринга и решения. Все
+ * методы вызываются в транзакции конвейера, начатой модулем заявок.
  */
 public interface ApplicationScoringView {
 

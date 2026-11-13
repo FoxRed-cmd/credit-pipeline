@@ -245,8 +245,10 @@ class DocumentApiTest extends ApiIntegrationTest {
 
         var submit = post("/api/v1/applications/" + applicationId + "/submit", token, "");
 
-        assertThat(submit.statusCode()).isEqualTo(200);
-        assertThat((String) JsonPath.read(submit.body(), "$.status")).isEqualTo("NEEDS_DOCUMENTS");
+        assertThat(submit.statusCode()).isEqualTo(202);
+        assertThat((String) JsonPath.read(submit.body(), "$.status")).isEqualTo("SUBMITTED");
+
+        runPipeline(applicationId);
 
         var card = get("/api/v1/applications/" + applicationId, token);
         assertThat((String) JsonPath.read(card.body(), "$.status")).isEqualTo("NEEDS_DOCUMENTS");
@@ -287,6 +289,8 @@ class DocumentApiTest extends ApiIntegrationTest {
                         .statusCode())
                 .isEqualTo(201);
 
+        runPipeline(applicationId);
+
         assertThat(status(applicationId, token)).isEqualTo("UNDER_REVIEW");
         var card = get("/api/v1/applications/" + applicationId, token);
         List<String> events = JsonPath.read(card.body(), "$.history[*].event");
@@ -308,8 +312,9 @@ class DocumentApiTest extends ApiIntegrationTest {
 
         var submit = post("/api/v1/applications/" + applicationId + "/submit", token, "");
 
-        assertThat(submit.statusCode()).isEqualTo(200);
-        assertThat((String) JsonPath.read(submit.body(), "$.status")).isEqualTo("UNDER_REVIEW");
+        assertThat(submit.statusCode()).isEqualTo(202);
+        runPipeline(applicationId);
+        assertThat((String) JsonPath.read(submit.body(), "$.status")).isEqualTo("SUBMITTED");
         assertThat(JsonPath.<List<String>>read(
                         get("/api/v1/applications/" + applicationId, token).body(), "$.history[*].event"))
                 .endsWith("submit", "autoCheck", "startScoring", "referToOfficer");
@@ -335,8 +340,10 @@ class DocumentApiTest extends ApiIntegrationTest {
                         .statusCode())
                 .isEqualTo(200);
         var submitted = post("/api/v1/applications/" + applicationId + "/submit", token, "");
-        assertThat(submitted.statusCode()).isEqualTo(200);
-        assertThat((String) JsonPath.read(submitted.body(), "$.status")).isEqualTo("NEEDS_DOCUMENTS");
+        assertThat(submitted.statusCode()).isEqualTo(202);
+        assertThat((String) JsonPath.read(submitted.body(), "$.status")).isEqualTo("SUBMITTED");
+        runPipeline(applicationId);
+        assertThat(status(applicationId, token)).isEqualTo("NEEDS_DOCUMENTS");
         return applicationId;
     }
 

@@ -5,7 +5,6 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.vivt.creditpipeline.applications.api.model.ApplicationFacts;
@@ -14,7 +13,7 @@ import ru.vivt.creditpipeline.applications.api.port.ApplicationScoringView;
 import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
 import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
 import ru.vivt.creditpipeline.decision.api.port.InterestRateTable;
-import ru.vivt.creditpipeline.scoring.api.event.ScoringCompletedEvent;
+import ru.vivt.creditpipeline.scoring.api.model.ScoringStepResult;
 import ru.vivt.creditpipeline.scoring.domain.model.BureauReport;
 import ru.vivt.creditpipeline.scoring.domain.model.EmploymentType;
 import ru.vivt.creditpipeline.scoring.domain.model.IncomeConfirmation;
@@ -28,7 +27,8 @@ import ru.vivt.creditpipeline.scoring.usecase.port.out.ScoringRunRepository;
 
 /**
  * Считает балл и ПДН по анкете и ответу БКИ, сохраняет расчёт и обновляет снимок в заявке.
- * Вызывается синхронно после перехода в {@code SCORING} (ADR 0016).
+ * Вызывается активностью воркфлоу после перехода в {@code SCORING} (ADR 0018), а не
+ * синхронным слушателем события.
  */
 @Service
 @Transactional
@@ -41,7 +41,6 @@ public class RunScoringService implements RunScoring {
     private final CreditBureauClient bureauClient;
     private final InterestRateTable interestRates;
     private final ScoringRunRepository scoringRuns;
-    private final ApplicationEventPublisher events;
     private final Clock clock;
     private final ScoringCalculator calculator = new ScoringCalculator();
 
@@ -51,22 +50,23 @@ public class RunScoringService implements RunScoring {
             CreditBureauClient bureauClient,
             InterestRateTable interestRates,
             ScoringRunRepository scoringRuns,
-            ApplicationEventPublisher events,
             Clock clock) {
         this.applications = applications;
         this.clients = clients;
         this.bureauClient = bureauClient;
         this.interestRates = interestRates;
         this.scoringRuns = scoringRuns;
-        this.events = events;
         this.clock = clock;
     }
 
     @Override
-    public void run(long applicationId) {
+    public ScoringStepResult run(long applicationId) {
         ApplicationFacts application = applications.findById(applicationId).orElse(null);
         if (application == null || !"SCORING".equals(application.status())) {
-            return;
+            return ScoringStepResult.NOT_APPLICABLE;
+        }
+        if (alreadyCalculated(application)) {
+            return ScoringStepResult.ALREADY_CALCULATED;
         }
         BorrowerProfileView profileView = applications
                 .findBorrowerProfile(applicationId)
@@ -95,7 +95,22 @@ public class RunScoringService implements RunScoring {
                 now));
         applications.recordScoring(
                 applicationId, result.score(), result.pdn(), result.interestRate(), result.monthlyPayment(), now);
-        events.publishEvent(new ScoringCompletedEvent(applicationId));
+        return ScoringStepResult.CALCULATED;
+    }
+
+    /**
+     * Заявка уже имеет снимок расчёта, и после него не было нового перехода в {@code SCORING}:
+     * значит, предыдущая попытка активности закоммичена. Перезапуск из {@code UNDER_REVIEW}
+     * обновляет {@code updatedAt} заявки позже последнего расчёта и снова считается.
+     */
+    private boolean alreadyCalculated(ApplicationFacts application) {
+        if (application.currentScore() == null) {
+            return false;
+        }
+        return scoringRuns
+                .findLatest(application.id())
+                .map(run -> !application.updatedAt().isAfter(run.createdAt()))
+                .orElse(false);
     }
 
     private static ScoringProfile toScoringProfile(

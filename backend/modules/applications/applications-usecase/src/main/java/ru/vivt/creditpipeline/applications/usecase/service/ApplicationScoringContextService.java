@@ -65,7 +65,9 @@ public class ApplicationScoringContextService implements ApplicationScoringView 
                 application.clientId(),
                 application.amount(),
                 application.termMonths(),
-                application.status().name());
+                application.status().name(),
+                application.currentScore(),
+                application.updatedAt());
     }
 
     private static BorrowerProfileView toView(BorrowerProfile profile) {

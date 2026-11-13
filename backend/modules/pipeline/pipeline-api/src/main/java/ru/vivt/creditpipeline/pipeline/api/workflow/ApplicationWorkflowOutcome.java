@@ -1,7 +1,10 @@
 package ru.vivt.creditpipeline.pipeline.api.workflow;
 
-/** Чем закончилось ожидание подписи: сигналом или истечением 14-дневного таймера. */
+/**
+ * Чем закончился автоматический участок конвейера: финальным решением по заявке.
+ * Ожидание подписи, таймер истечения и выдача добавляются тикетом 07.
+ */
 public enum ApplicationWorkflowOutcome {
-    SIGNED,
-    EXPIRED
+    APPROVED,
+    REJECTED
 }
