@@ -1,7 +1,7 @@
 package ru.vivt.creditpipeline.pipeline.usecase.port.out;
 
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowInput;
-import ru.vivt.creditpipeline.pipeline.usecase.model.PipelineExecution;
+import ru.vivt.creditpipeline.pipeline.usecase.result.PipelineExecution;
 
 /**
  * Клиент Temporal, скрытый за портом: сценарий не знает ни про {@code WorkflowClient}, ни
@@ -9,11 +9,11 @@ import ru.vivt.creditpipeline.pipeline.usecase.model.PipelineExecution;
  */
 public interface ApplicationWorkflowGateway {
 
-    void start(String workflowId, ApplicationWorkflowInput input);
+    void start(ApplicationWorkflowInput input);
 
     void signal(String workflowId, String signalName);
 
-    void signalWithStart(String workflowId, ApplicationWorkflowInput input, String signalName);
+    void signalWithStart(ApplicationWorkflowInput input, String signalName);
 
     PipelineExecution execution(String workflowId);
 }

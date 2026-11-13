@@ -171,7 +171,8 @@ PostgreSQL-схема:
 модули ссылаются друг на друга идентификаторами, а существование ссылки проверяет сервис.
 Внутри одной схемы FK сохраняются. История статусов хранит `changed_by_user_id` и снимок
 `changed_by_email`, а `credit_applications.client_id` и `clients.user_id` — просто `BIGINT`
-без FK.
+без FK. Диапазон `pipeline` (10000–10999) зарезервирован под таблицу
+`workflow_commands` из тикета 22; в спайке 21 миграций `pipeline` ещё нет.
 
 После перехода на модульные миграции старую локальную БД нужно пересоздать:
 `./run.sh down -v && ./run.sh up` — Flyway несовместим по checksum со старой единой
@@ -203,20 +204,22 @@ Java-интерфейсы (`ru.vivt.creditpipeline.api.*`) генерируют�
 
 ## Оркестрация конвейера
 
-Жизненный цикл заявки — от подачи до выдачи, с ожиданием подписи до 14 дней и ручными
-решениями — ведёт `ApplicationWorkflow` в Temporal. PostgreSQL остаётся системой записи:
-статус и история меняются use case'ами, воркфлоу управляет только порядком шагов,
-таймерами и сигналами. Команды воркфлоу передаются через transactional outbox
-`pipeline.workflow_commands`, поэтому окна «статус закоммичен, а воркфлоу не запущен» нет.
-Почта и OTP остаются вне Temporal: первая — в outbox (ADR 0011), второй — в PostgreSQL.
+Целевая схема (тикеты 22–25): жизненный цикл заявки — от подачи до выдачи, с ожиданием
+подписи до 14 дней и ручными решениями — будет вести `ApplicationWorkflow` в Temporal.
+PostgreSQL остаётся системой записи: статус и история меняются use case'ами, воркфлоу
+управляет только порядком шагов, таймерами и сигналами. Команды воркфлоу будут
+передаваться через transactional outbox `pipeline.workflow_commands`, поэтому окна
+«статус закоммичен, а воркфлоу не запущен» не будет. Почта и OTP остаются вне Temporal:
+первая — в outbox (ADR 0011), второй — в PostgreSQL. Пока тикет 23 не переписал конвейер,
+синхронные слушатели работают по-прежнему.
 Подробности — ADR [0018](docs/adr/0018-temporal-for-pipeline-orchestration.md).
 
-Пока конвейер не переписан, спайк 21 держит временный вход
-`/api/v1/pipeline-smoke/{applicationId}` (включается `APP_PIPELINE_SMOKE_ENABLED`, в compose
-включён): `POST` запускает воркфлоу из REST-потока, `POST .../sign` шлёт сигнал,
-`POST .../signal-with-start` будит или стартует, `GET` отдаёт `RUNNING/COMPLETED/NOT_FOUND`.
-Тот же сценарий проверяется тестом `ApplicationWorkflowTest` с `TestWorkflowEnvironment`:
-14 дней таймера проматываются за миллисекунды.
+Спайк 21 добавил стенд и временный вход `/api/v1/pipeline-smoke/{applicationId}`
+(включается `APP_PIPELINE_SMOKE_ENABLED`, в compose включён): `POST` запускает воркфлоу из
+REST-потока, `POST .../sign` шлёт сигнал, `POST .../signal-with-start` будит или стартует,
+`GET` отдаёт `RUNNING/COMPLETED/NOT_FOUND`. Повторяемый сценарий, включая рестарт backend:
+`./scripts/temporal-smoke.sh`. Тот же воркфлоу проверяется тестом `ApplicationWorkflowTest`
+с `TestWorkflowEnvironment`: 14 дней таймера проматываются за миллисекунды.
 
 ## Команды (mise)
 

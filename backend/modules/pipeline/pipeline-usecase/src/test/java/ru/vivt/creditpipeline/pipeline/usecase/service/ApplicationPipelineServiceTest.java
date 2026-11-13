@@ -8,8 +8,8 @@ import static org.mockito.Mockito.when;
 import org.junit.jupiter.api.Test;
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowInput;
 import ru.vivt.creditpipeline.pipeline.api.workflow.WorkflowSignals;
-import ru.vivt.creditpipeline.pipeline.usecase.model.PipelineExecution;
 import ru.vivt.creditpipeline.pipeline.usecase.port.out.ApplicationWorkflowGateway;
+import ru.vivt.creditpipeline.pipeline.usecase.result.PipelineExecution;
 
 class ApplicationPipelineServiceTest {
 
@@ -20,7 +20,7 @@ class ApplicationPipelineServiceTest {
     void startUsesFixedApplicationWorkflowId() {
         assertThat(service.start(42)).isEqualTo("application-42");
 
-        verify(gateway).start("application-42", new ApplicationWorkflowInput(42));
+        verify(gateway).start(new ApplicationWorkflowInput(42));
     }
 
     @Test
@@ -34,7 +34,7 @@ class ApplicationPipelineServiceTest {
     void signalWithStartUsesTheSameWorkflowId() {
         assertThat(service.signalWithStart(42)).isEqualTo("application-42");
 
-        verify(gateway).signalWithStart("application-42", new ApplicationWorkflowInput(42), WorkflowSignals.SIGN);
+        verify(gateway).signalWithStart(new ApplicationWorkflowInput(42), WorkflowSignals.SIGN);
     }
 
     @Test

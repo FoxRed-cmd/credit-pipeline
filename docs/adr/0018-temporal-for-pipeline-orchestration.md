@@ -32,8 +32,9 @@ Temporal — durable execution engine: он хранит историю выпо
 до `approval_expires_at`. Воркфлоу не отдаёт данные для чтения: карточка, реестр и история
 читаются из PostgreSQL.
 
-Workflow ID фиксирован, `WorkflowIdReusePolicy.REJECT_DUPLICATE`; повторный старт или
-повторный сигнал — no-op, а не второй экземпляр.
+Workflow ID фиксирован, `WorkflowIdReusePolicy.REJECT_DUPLICATE`: повторный старт не
+создаёт второй экземпляр (сервер отклоняет уже существующий), а повторный сигнал
+идемпотентен по смыслу — он лишь выставляет флаг, который уже поднят.
 
 ### 2. PostgreSQL — система записи
 
@@ -129,6 +130,12 @@ case'ах, `signalWithStart` для старта и пробуждения по�
 `*.api` бизнес-модулей и своего `usecase`; ArchUnit получает правило, запрещающее видеть
 чужие `usecase`/`domain`/адаптеры. Схема `pipeline` занимает диапазон 10000–10999, чтобы
 не отнимать 9000–9999 у будущего `identity-verification`.
+
+Спайк 21 добавляет ещё одно сознательное исключение: временный smoke-контроллер живёт в
+`app` (`ru.vivt.creditpipeline.smoke`), потому что `pipeline-adapter-web` в каркас не
+входит, а контракт-first TypeSpec не должен знать о проверочном эндпоинте. Контроллер
+включён только флагом `APP_PIPELINE_SMOKE_ENABLED`; тикет 23 переносит старт в
+`applications-adapter-web` и удаляет его.
 
 Стенд: `temporalio/auto-setup` + PostgreSQL (отдельные БД `temporal` и
 `temporal_visibility`) + `temporalio/ui`. Воркер живёт в том же Spring Boot, что и REST,

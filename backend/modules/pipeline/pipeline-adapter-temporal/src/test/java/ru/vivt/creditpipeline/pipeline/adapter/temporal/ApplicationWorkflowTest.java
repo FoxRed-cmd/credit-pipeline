@@ -29,6 +29,7 @@ import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowIds;
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowInput;
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowOutcome;
 import ru.vivt.creditpipeline.pipeline.api.workflow.PipelineDurations;
+import ru.vivt.creditpipeline.pipeline.api.workflow.PipelineSteps;
 import ru.vivt.creditpipeline.pipeline.api.workflow.PipelineTaskQueues;
 import ru.vivt.creditpipeline.pipeline.api.workflow.WorkflowSignals;
 
@@ -68,7 +69,7 @@ class ApplicationWorkflowTest {
         workflow.sign();
 
         assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.SIGNED);
-        verify(activities).recordStep(1, "started");
+        verify(activities).recordStep(1, PipelineSteps.STARTED);
     }
 
     @Test
@@ -78,7 +79,7 @@ class ApplicationWorkflowTest {
         testEnv.sleep(PipelineDurations.OFFER_VALIDITY.plusSeconds(1));
 
         assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.EXPIRED);
-        verify(activities).recordStep(2, "started");
+        verify(activities).recordStep(2, PipelineSteps.STARTED);
     }
 
     @Test
@@ -91,7 +92,7 @@ class ApplicationWorkflowTest {
                 .isInstanceOf(WorkflowExecutionAlreadyStarted.class);
 
         testEnv.sleep(Duration.ofSeconds(1));
-        verify(activities, times(1)).recordStep(3, "started");
+        verify(activities, times(1)).recordStep(3, PipelineSteps.STARTED);
     }
 
     @Test
@@ -99,25 +100,25 @@ class ApplicationWorkflowTest {
         TemporalWorkflowGateway gateway = new TemporalWorkflowGateway(client());
         String workflowId = ApplicationWorkflowIds.of(4);
 
-        gateway.signalWithStart(workflowId, new ApplicationWorkflowInput(4), WorkflowSignals.SIGN);
+        gateway.signalWithStart(new ApplicationWorkflowInput(4), WorkflowSignals.SIGN);
         testEnv.sleep(Duration.ofSeconds(1));
 
         assertThat(gateway.execution(workflowId).outcome()).isEqualTo(ApplicationWorkflowOutcome.SIGNED);
-        verify(activities, times(1)).recordStep(4, "started");
+        verify(activities, times(1)).recordStep(4, PipelineSteps.STARTED);
     }
 
     @Test
     void signalWithStartSignalsRunningWorkflowWithoutStartingAnother() throws Exception {
         TemporalWorkflowGateway gateway = new TemporalWorkflowGateway(client());
         String workflowId = ApplicationWorkflowIds.of(5);
-        gateway.start(workflowId, new ApplicationWorkflowInput(5));
+        gateway.start(new ApplicationWorkflowInput(5));
         testEnv.sleep(Duration.ofSeconds(1));
 
-        gateway.signalWithStart(workflowId, new ApplicationWorkflowInput(5), WorkflowSignals.SIGN);
+        gateway.signalWithStart(new ApplicationWorkflowInput(5), WorkflowSignals.SIGN);
         testEnv.sleep(Duration.ofSeconds(1));
 
         assertThat(gateway.execution(workflowId).outcome()).isEqualTo(ApplicationWorkflowOutcome.SIGNED);
-        verify(activities, times(1)).recordStep(5, "started");
+        verify(activities, times(1)).recordStep(5, PipelineSteps.STARTED);
     }
 
     private ApplicationWorkflow start(long applicationId) {

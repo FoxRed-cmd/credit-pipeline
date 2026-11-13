@@ -43,6 +43,9 @@
     <testcontainers.version>1.21.4</testcontainers.version>
     <!-- SDK 1.31.0 проверен на Boot 4.1 / JDK 25 спайком 21. -->
     <temporal.version>1.31.0</temporal.version>
+    <!-- Jackson: Boot 4 приносит Jackson 3 (tools.jackson.*), Temporal SDK 1.31 —
+         Jackson 2.21.7 (com.fasterxml.jackson.*). Пакеты разные, конфликта нет:
+         исключения и переопределения версий не нужны. -->
   </properties>
 
   <dependencyManagement>

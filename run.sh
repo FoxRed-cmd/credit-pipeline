@@ -127,13 +127,18 @@ status() {
   "${COMPOSE[@]}" ps
 }
 
+restart() {
+  "${COMPOSE[@]}" restart "$@"
+}
+
 case "${1:-up}" in
   up) up ;;
   down) shift; down "$@" ;;
+  restart) shift; restart "$@" ;;
   logs) shift; logs "$@" ;;
   ps | status) status ;;
   *)
-    echo "Использование: ./run.sh [up|down|logs|ps]" >&2
+    echo "Использование: ./run.sh [up|down|restart|logs|ps]" >&2
     exit 2
     ;;
 esac

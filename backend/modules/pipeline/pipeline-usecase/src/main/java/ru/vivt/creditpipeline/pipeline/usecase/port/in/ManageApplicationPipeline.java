@@ -1,6 +1,6 @@
 package ru.vivt.creditpipeline.pipeline.usecase.port.in;
 
-import ru.vivt.creditpipeline.pipeline.usecase.model.PipelineExecution;
+import ru.vivt.creditpipeline.pipeline.usecase.result.PipelineExecution;
 
 /**
  * Команды управления воркфлоу заявки. Во время спайка вызывается smoke-эндпоинтом; в

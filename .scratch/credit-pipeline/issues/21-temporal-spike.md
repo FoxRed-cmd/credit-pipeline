@@ -36,12 +36,12 @@ compose, воркфлоу стартует и переживает рестар�
 
 ## Не входит в спайк
 
-- переписывание конвейера и удаление синхронных слушателей;
+- переписывание конвейера и удаление синхронных слушателей (тикет 23);
 - `pipeline.workflow_commands` и релей (тикет 22);
-- `ESCALATE` и правки матрицы переходов (тикет 23);
-- оптимистичная блокировка `version` (тикет 24);
+- `ESCALATE` и правки матрицы переходов (тикет 24);
+- оптимистичная блокировка `version` (тикет 25);
 - WebSocket-канал статусов (тикет 08);
-- `202 Accepted`, TypeSpec и фронтенд (тикет 25).
+- `202 Accepted`, TypeSpec и фронтенд (тикет 23).
 
 ## Комментарии
 
@@ -74,8 +74,9 @@ compose, воркфлоу стартует и переживает рестар�
   отсутствующего и сигнал уже идущему без второго экземпляра). Время теста — секунды.
 
   **Jackson.** Boot 4 приносит Jackson 3, SDK 1.31 — Jackson 2.21.7
-  (`com.fasterxml.jackson.*`). Пакеты разные, конфликта нет; исключения не понадобились,
-  обе версии живут в classpath.
+  (`com.fasterxml.jackson.core:jackson-databind`, плюс `jackson-datatype-jsr310` и
+  `jackson-datatype-jdk8` 2.21.7 по `dependency:tree`). Пакеты разные, конфликта нет;
+  исключения и переопределения версий не понадобились, обе версии живут в classpath.
 
   **Что не взлетело и обходы.**
   - Тега `temporalio/auto-setup:1.31.0` не существует (404); взят `1.29.7` с сервером
@@ -89,14 +90,16 @@ compose, воркфлоу стартует и переживает рестар�
   - `Dockerfile` не копировал POM-ы `scoring`, `decision`, `audit` (сборка образа падала
     ещё до спайка) и новых модулей `pipeline`. COPY-строки добавлены.
 
-  **Смоук на стенде.** `./run.sh up`, токен `credit-pipeline-cli` (password grant):
-  `POST /api/v1/pipeline-smoke/900001` → `202 {"workflowId":"application-900001"}`,
-  `GET` → `RUNNING`, `POST .../sign` → `COMPLETED/SIGNED`. Воркфлоу `application-900002`
-  после `podman restart credit-pipeline_backend_1` остался `RUNNING` и завершился по
-  сигналу. `POST .../signal-with-start` на отсутствующем воркфлоу сразу довёл его до
+  **Смоук на стенде.** `./run.sh up`, токен `credit-pipeline-cli` (password grant),
+  повторяемый сценарий — `./scripts/temporal-smoke.sh`: `POST
+  /api/v1/pipeline-smoke/900001` → `200 {"workflowId":"application-900001"}`, `GET` →
+  `RUNNING`, `POST .../sign` → `COMPLETED/SIGNED`. Воркфлоу `application-900002`
+  после `./run.sh restart backend` остался `RUNNING` и завершился по сигналу.
+  `POST .../signal-with-start` на отсутствующем воркфлоу сразу довёл его до
   `COMPLETED/SIGNED`. Эндпоинт временный, включается `APP_PIPELINE_SMOKE_ENABLED=true`
   (в compose включён) и исчезнет в тикете 23.
 
-  **Команды.** `./run.sh up` — стенд; `./scripts/test-backend.sh -B verify` — тесты,
-  ArchUnit и Spotless; `./backend/mvnw -pl modules/pipeline/pipeline-adapter-temporal -am
-  test` — только тесты воркфлоу (без контейнеров).
+  **Команды.** `./run.sh up` — стенд; `./scripts/temporal-smoke.sh` — смоук с рестартом
+  backend; `./scripts/test-backend.sh -B verify` — тесты, ArchUnit и Spotless;
+  `./backend/mvnw -B -f backend/pom.xml -pl modules/pipeline/pipeline-adapter-temporal
+  -am test` — только тесты воркфлоу (без контейнеров).

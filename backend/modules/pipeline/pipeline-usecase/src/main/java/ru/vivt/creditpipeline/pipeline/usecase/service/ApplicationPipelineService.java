@@ -4,9 +4,9 @@ import org.springframework.stereotype.Service;
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowIds;
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowInput;
 import ru.vivt.creditpipeline.pipeline.api.workflow.WorkflowSignals;
-import ru.vivt.creditpipeline.pipeline.usecase.model.PipelineExecution;
 import ru.vivt.creditpipeline.pipeline.usecase.port.in.ManageApplicationPipeline;
 import ru.vivt.creditpipeline.pipeline.usecase.port.out.ApplicationWorkflowGateway;
+import ru.vivt.creditpipeline.pipeline.usecase.result.PipelineExecution;
 
 /**
  * Переводит команды «старт/сигнал/состояние» в вызовы клиента Temporal с фиксированным
@@ -24,16 +24,14 @@ public class ApplicationPipelineService implements ManageApplicationPipeline {
 
     @Override
     public String start(long applicationId) {
-        String workflowId = ApplicationWorkflowIds.of(applicationId);
-        workflows.start(workflowId, new ApplicationWorkflowInput(applicationId));
-        return workflowId;
+        workflows.start(new ApplicationWorkflowInput(applicationId));
+        return ApplicationWorkflowIds.of(applicationId);
     }
 
     @Override
     public String signalWithStart(long applicationId) {
-        String workflowId = ApplicationWorkflowIds.of(applicationId);
-        workflows.signalWithStart(workflowId, new ApplicationWorkflowInput(applicationId), WorkflowSignals.SIGN);
-        return workflowId;
+        workflows.signalWithStart(new ApplicationWorkflowInput(applicationId), WorkflowSignals.SIGN);
+        return ApplicationWorkflowIds.of(applicationId);
     }
 
     @Override

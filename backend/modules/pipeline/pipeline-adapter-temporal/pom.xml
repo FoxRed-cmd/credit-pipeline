@@ -18,6 +18,10 @@
   <dependencies>
     <dependency>
       <groupId>ru.vivt.creditpipeline</groupId>
+      <artifactId>pipeline-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>ru.vivt.creditpipeline</groupId>
       <artifactId>pipeline-usecase</artifactId>
     </dependency>
     <dependency>

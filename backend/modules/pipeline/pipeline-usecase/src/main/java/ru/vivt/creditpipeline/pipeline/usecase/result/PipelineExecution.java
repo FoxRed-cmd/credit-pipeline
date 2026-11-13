@@ -1,4 +1,4 @@
-package ru.vivt.creditpipeline.pipeline.usecase.model;
+package ru.vivt.creditpipeline.pipeline.usecase.result;
 
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowOutcome;
 

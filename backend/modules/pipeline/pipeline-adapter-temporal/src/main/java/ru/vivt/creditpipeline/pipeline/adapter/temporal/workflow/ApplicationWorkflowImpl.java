@@ -7,6 +7,7 @@ import ru.vivt.creditpipeline.pipeline.adapter.temporal.activity.PipelineActivit
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowInput;
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowOutcome;
 import ru.vivt.creditpipeline.pipeline.api.workflow.PipelineDurations;
+import ru.vivt.creditpipeline.pipeline.api.workflow.PipelineSteps;
 
 /**
  * Минимальный воркфлоу спайка: одна активность, один сигнал, один таймер. Он ничего не
@@ -30,7 +31,7 @@ public class ApplicationWorkflowImpl implements ApplicationWorkflow {
                         .setStartToCloseTimeout(ACTIVITY_TIMEOUT)
                         .build());
 
-        activities.recordStep(input.applicationId(), "started");
+        activities.recordStep(input.applicationId(), PipelineSteps.STARTED);
 
         boolean signedInTime = Workflow.await(PipelineDurations.OFFER_VALIDITY, () -> signed);
         return signedInTime ? ApplicationWorkflowOutcome.SIGNED : ApplicationWorkflowOutcome.EXPIRED;

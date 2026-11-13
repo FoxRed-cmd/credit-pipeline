@@ -10,18 +10,18 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.springframework.stereotype.Component;
 import ru.vivt.creditpipeline.pipeline.adapter.temporal.workflow.ApplicationWorkflow;
+import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowIds;
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowInput;
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowOutcome;
 import ru.vivt.creditpipeline.pipeline.api.workflow.PipelineTaskQueues;
 import ru.vivt.creditpipeline.pipeline.api.workflow.WorkflowSignals;
-import ru.vivt.creditpipeline.pipeline.usecase.model.PipelineExecution;
 import ru.vivt.creditpipeline.pipeline.usecase.port.out.ApplicationWorkflowGateway;
+import ru.vivt.creditpipeline.pipeline.usecase.result.PipelineExecution;
 
 /**
- * Клиент Temporal, реализующий порт сценария. Workflow ID фиксирован, а политика
- * {@code REJECT_DUPLICATE} превращает повторный старт в ошибку, а не во второй экземпляр
- * (ADR 0018). Проверка результата ждёт секунду: smoke-эндпоинт не должен висеть на
- * четырнадцатидневном таймере.
+ * Клиент Temporal, реализующий порт сценария. Workflow ID выводится из заявки и фиксирован,
+ * а политика {@code REJECT_DUPLICATE} не даёт создать второй экземпляр (ADR 0018). Проверка
+ * результата ждёт секунду: smoke-эндпоинт не должен висеть на четырнадцатидневном таймере.
  */
 @Component
 public class TemporalWorkflowGateway implements ApplicationWorkflowGateway {
@@ -35,7 +35,8 @@ public class TemporalWorkflowGateway implements ApplicationWorkflowGateway {
     }
 
     @Override
-    public void start(String workflowId, ApplicationWorkflowInput input) {
+    public void start(ApplicationWorkflowInput input) {
+        String workflowId = ApplicationWorkflowIds.of(input.applicationId());
         ApplicationWorkflow workflow = client.newWorkflowStub(ApplicationWorkflow.class, options(workflowId));
         WorkflowClient.start(workflow::run, input);
     }
@@ -46,10 +47,11 @@ public class TemporalWorkflowGateway implements ApplicationWorkflowGateway {
     }
 
     @Override
-    public void signalWithStart(String workflowId, ApplicationWorkflowInput input, String signalName) {
+    public void signalWithStart(ApplicationWorkflowInput input, String signalName) {
         if (!WorkflowSignals.SIGN.equals(signalName)) {
             throw new IllegalArgumentException("Спайк знает только сигнал " + WorkflowSignals.SIGN);
         }
+        String workflowId = ApplicationWorkflowIds.of(input.applicationId());
         ApplicationWorkflow workflow = client.newWorkflowStub(ApplicationWorkflow.class, options(workflowId));
         BatchRequest request = client.newSignalWithStartRequest();
         request.add(workflow::run, input);
