@@ -4,7 +4,13 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import ru.vivt.creditpipeline.documents.api.DocumentLimits;
 
 /**
@@ -105,6 +111,18 @@ public final class ArchitectureRules {
     public static final String AUDIT_API_PACKAGE = "ru.vivt.creditpipeline.audit.api..";
 
     public static final ArchRule AUDIT_API_MUST_BE_LEAF = apiMustBeLeaf(AUDIT_API_PACKAGE);
+
+    public static final String PIPELINE_API_PACKAGE = "ru.vivt.creditpipeline.pipeline.api..";
+
+    public static final ArchRule PIPELINE_API_MUST_BE_LEAF = apiMustBeLeaf(PIPELINE_API_PACKAGE);
+
+    /**
+     * У {@code pipeline} нет своего {@code domain}: модуль оркестрирует чужие сценарии.
+     * Поэтому ему разрешены только {@code *.api} бизнес-модулей и собственные
+     * {@code api}/{@code usecase}/{@code adapter}; чужие domain, usecase и адаптеры закрыты.
+     */
+    public static final ArchRule PIPELINE_MUST_SEE_ONLY_OTHER_MODULE_APIS =
+            pipelineMustSeeOnlyOtherModuleApis("ru.vivt.creditpipeline");
 
     /** Домен документов: только JDK и shared-kernel. */
     public static final String DOCUMENTS_DOMAIN_PACKAGE = "ru.vivt.creditpipeline.documents.domain..";
@@ -241,7 +259,8 @@ public final class ArchitectureRules {
             "ru.vivt.creditpipeline.documents.api",
             "ru.vivt.creditpipeline.scoring.api",
             "ru.vivt.creditpipeline.decision.api",
-            "ru.vivt.creditpipeline.audit.api");
+            "ru.vivt.creditpipeline.audit.api",
+            "ru.vivt.creditpipeline.pipeline.api");
 
     /**
      * Технические классы persistence-адаптера лежат в подпакетах: {@code *Entity} —
@@ -285,6 +304,34 @@ public final class ArchitectureRules {
                 .should()
                 .beAssignableTo(DocumentLimits.class)
                 .because("модели и порты api живут в api.model/api.port; в корне остаются только константы");
+    }
+
+    /**
+     * Модуль оркестрации видит только опубликованные контракты соседей. Правило
+     * параметризовано корнем пакетов, чтобы его падение можно было доказать на фикстурах.
+     */
+    public static ArchRule pipelineMustSeeOnlyOtherModuleApis(String basePackage) {
+        Pattern foreignInternalLayer =
+                Pattern.compile(Pattern.quote(basePackage) + "\\.([a-z][a-z0-9]*)\\.(domain|usecase|adapter)(\\..*)?");
+        return classes()
+                .that()
+                .resideInAPackage(basePackage + ".pipeline..")
+                .should(new ArchCondition<JavaClass>("видеть только api чужих модулей и собственные слои") {
+                    @Override
+                    public void check(JavaClass item, ConditionEvents events) {
+                        item.getDirectDependenciesFromSelf().forEach(dependency -> {
+                            String targetPackage = dependency.getTargetClass().getPackageName();
+                            Matcher matcher = foreignInternalLayer.matcher(targetPackage);
+                            if (matcher.matches() && !"pipeline".equals(matcher.group(1))) {
+                                events.add(SimpleConditionEvent.violated(
+                                        dependency,
+                                        item.getName() + " зависит от внутреннего слоя чужого модуля "
+                                                + targetPackage));
+                            }
+                        });
+                    }
+                })
+                .because("pipeline оркестрирует чужие сценарии через *.api, а не через их внутренние кольца");
     }
 
     /** Технические классы адаптера с заданным суффиксом имени должны лежать в своём подпакете. */

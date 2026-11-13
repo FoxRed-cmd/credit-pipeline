@@ -131,6 +131,14 @@ class ArchitectureRulesFailTest {
     }
 
     @Test
+    void pipelineRuleFailsWhenPipelineUsesForeignUsecase() {
+        assertThatThrownBy(() -> ArchitectureRules.pipelineMustSeeOnlyOtherModuleApis("fixtures")
+                        .check(fixtures))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("fixtures.pipeline.PipelineUsesForeignUsecaseFixture");
+    }
+
+    @Test
     void adapterIndependenceRuleSeesEveryAdapterKindInProductionCode() {
         JavaClasses production = new ClassFileImporter().importPackages("ru.vivt.creditpipeline");
 

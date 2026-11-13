@@ -136,6 +136,14 @@
       <groupId>ru.vivt.creditpipeline</groupId>
       <artifactId>audit-adapter-persistence</artifactId>
     </dependency>
+    <dependency>
+      <groupId>ru.vivt.creditpipeline</groupId>
+      <artifactId>pipeline-usecase</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>ru.vivt.creditpipeline</groupId>
+      <artifactId>pipeline-adapter-temporal</artifactId>
+    </dependency>
 
     <dependency>
       <groupId>org.springframework.boot</groupId>

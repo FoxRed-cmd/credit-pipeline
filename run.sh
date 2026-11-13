@@ -61,12 +61,31 @@ wait_tcp() {
   return 1
 }
 
+wait_temporal() {
+  local attempts="${1:-150}"
+  printf '  %-22s ' "Temporal Server"
+  for ((i = 1; i <= attempts; i++)); do
+    # TCP-порта мало: на старте сервер уже слушает, но кластер ещё не готов принимать
+    # воркфлоу. Поэтому спрашиваем health у самого сервера через его CLI в контейнере.
+    if "${COMPOSE[@]}" exec -T temporal temporal operator cluster health \
+      --address 127.0.0.1:7233 >/dev/null 2>&1; then
+      echo "готово"
+      return 0
+    fi
+    sleep 2
+  done
+  echo "не дождались (cluster health)"
+  return 1
+}
+
 up() {
   echo "Собираю и поднимаю стенд…"
   "${COMPOSE[@]}" up -d --build
 
   echo "Жду готовности сервисов:"
   wait_tcp "PostgreSQL" 127.0.0.1 5432
+  wait_temporal
+  wait_http "Temporal UI" "http://localhost:8082/"
   wait_http "Keycloak" "http://localhost:8081/realms/credit-pipeline"
   wait_http "MinIO" "http://localhost:9000/minio/health/live"
   wait_http "Mailpit" "http://localhost:8025/api/v1/info"
@@ -78,6 +97,8 @@ up() {
 Стенд готов:
   Frontend          http://localhost:5173
   Swagger UI        http://localhost:8080/swagger-ui.html
+  Temporal UI       http://localhost:8082
+  Temporal gRPC     localhost:7233
   Keycloak          http://localhost:8081/admin  (логин/пароль — в .env)
   MinIO Console     http://localhost:9001       (логин/пароль — в .env)
   Mailpit           http://localhost:8025

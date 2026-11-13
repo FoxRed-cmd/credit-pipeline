@@ -4,7 +4,7 @@
 клиентом до выдачи кредита. Курсовая работа, ВИВТ.
 
 Стенд поднимается одной командой: PostgreSQL, Keycloak с импортированным realm, MinIO,
-Mailpit, backend на Spring Boot и frontend на React.
+Mailpit, Temporal Server и UI, backend на Spring Boot и frontend на React.
 
 ```bash
 ./run.sh
@@ -29,12 +29,20 @@ Mailpit, backend на Spring Boot и frontend на React.
 | Backend API     | <http://localhost:8080/api/v1>          | JWT от Keycloak                  |
 | Swagger UI      | <http://localhost:8080/swagger-ui.html> | —                                |
 | Actuator health | <http://localhost:8080/actuator/health> | —                                |
+| Temporal gRPC   | `localhost:7233`                        | —                                |
+| Temporal UI     | <http://localhost:8082>                 | —                                |
 | Keycloak        | <http://localhost:8081>                 | `KC_BOOTSTRAP_ADMIN_*` из `.env` |
 | PostgreSQL      | `localhost:5432`, БД `credit_pipeline`  | `POSTGRES_*` из `.env`           |
 | MinIO S3        | <http://localhost:9000>                 | `MINIO_ROOT_*` из `.env`         |
 | MinIO Console   | <http://localhost:9001>                 | `MINIO_ROOT_*` из `.env`         |
 | Mailpit UI      | <http://localhost:8025>                 | —                                |
 | Mailpit SMTP    | `localhost:1025`                        | —                                |
+
+Temporal поднимается в compose сервисами `temporal` (auto-setup, gRPC `7233`) и
+`temporal-ui` (`8082`); `./run.sh` ждёт `temporal operator cluster health`, а не просто
+открытый порт. Спайк [21](.scratch/credit-pipeline/issues/21-temporal-spike.md) проверяет
+этот стенд и каркас модуля `pipeline` (ADR
+[0018](docs/adr/0018-temporal-for-pipeline-orchestration.md)).
 
 Бакет `documents` создаётся автоматически при старте MinIO (`MINIO_DEFAULT_BUCKETS`).
 Публичный `quay.io/minio/minio` больше не отдаёт образы без авторизации, поэтому стенд
@@ -89,7 +97,7 @@ curl -s -d grant_type=password \
 
 ```
 api/          TypeSpec-источник контракта и сгенерированный openapi.yaml
-backend/      Maven-агрегатор и восемь бизнес-модулей (Spring Boot 4.1)
+backend/      Maven-агрегатор и девять бизнес-модулей (Spring Boot 4.1)
 frontend/     React 19 + TypeScript + Vite, TypeScript-клиент из openapi.yaml
 infra/        Keycloak realm-export и другие файлы инфраструктуры
 scripts/      проверки качества
@@ -116,8 +124,15 @@ backend/
     ├── scoring/                    api, domain, usecase, adapter-persistence,
     │                               adapter-bureau, adapter-event
     ├── decision/                   api, domain, usecase, adapter-persistence, adapter-event
-    └── audit/                      api, domain, usecase, adapter-persistence
+    ├── audit/                      api, domain, usecase, adapter-persistence
+    └── pipeline/                   api, usecase, adapter-event, adapter-persistence,
+                                    adapter-temporal   (оркестрация, ADR 0018)
 ```
+
+Модуль `pipeline` не имеет `domain`: он не владеет бизнес-правилами, а только
+оркестрирует чужие сценарии через их `*.api` (ADR 0018). Каркас и проверки Temporal
+появились в спайке [21](.scratch/credit-pipeline/issues/21-temporal-spike.md); переписывание
+конвейера — в тикетах 22–25.
 
 Кольца Clean Architecture — реальные Maven-модули, а не папки:
 
@@ -150,6 +165,7 @@ PostgreSQL-схема:
 | `scoring`       | `scoring`       | 6000–6999       | api, domain, usecase, adapter-persistence, adapter-bureau, adapter-event               |
 | `decision`      | `decision`      | 7000–7999       | api, domain, usecase, adapter-persistence, adapter-event                               |
 | `audit`         | `audit`         | 8000–8999       | api, domain, usecase, adapter-persistence                                              |
+| `pipeline`      | `pipeline`      | 10000–10999     | api, usecase, adapter-event, adapter-persistence, adapter-temporal                     |
 
 `public` остаётся только под `flyway_schema_history`; между схемами нет внешних ключей —
 модули ссылаются друг на друга идентификаторами, а существование ссылки проверяет сервис.
@@ -184,6 +200,23 @@ Java-интерфейсы (`ru.vivt.creditpipeline.api.*`) генерируют�
 в исходники не коммитятся. Контроллеры реализуют эти интерфейсы, поэтому расхождение
 контракта и кода ловится компиляцией. Swagger UI читает тот же `openapi.yaml`
 (`springdoc.swagger-ui.url=/openapi.yaml`), а не собирает спеку из аннотаций.
+
+## Оркестрация конвейера
+
+Жизненный цикл заявки — от подачи до выдачи, с ожиданием подписи до 14 дней и ручными
+решениями — ведёт `ApplicationWorkflow` в Temporal. PostgreSQL остаётся системой записи:
+статус и история меняются use case'ами, воркфлоу управляет только порядком шагов,
+таймерами и сигналами. Команды воркфлоу передаются через transactional outbox
+`pipeline.workflow_commands`, поэтому окна «статус закоммичен, а воркфлоу не запущен» нет.
+Почта и OTP остаются вне Temporal: первая — в outbox (ADR 0011), второй — в PostgreSQL.
+Подробности — ADR [0018](docs/adr/0018-temporal-for-pipeline-orchestration.md).
+
+Пока конвейер не переписан, спайк 21 держит временный вход
+`/api/v1/pipeline-smoke/{applicationId}` (включается `APP_PIPELINE_SMOKE_ENABLED`, в compose
+включён): `POST` запускает воркфлоу из REST-потока, `POST .../sign` шлёт сигнал,
+`POST .../signal-with-start` будит или стартует, `GET` отдаёт `RUNNING/COMPLETED/NOT_FOUND`.
+Тот же сценарий проверяется тестом `ApplicationWorkflowTest` с `TestWorkflowEnvironment`:
+14 дней таймера проматываются за миллисекунды.
 
 ## Команды (mise)
 
@@ -241,9 +274,9 @@ systemctl --user start podman.socket
 ./scripts/test-backend.sh -B verify
 ```
 
-Локальный запуск без compose требует PostgreSQL на `localhost:5432` и Keycloak на
-`localhost:8081`. Проще поднять инфраструктуру через `./run.sh up` и остановить лишние
-сервисы, либо переопределить адреса:
+Локальный запуск без compose требует PostgreSQL на `localhost:5432`, Keycloak на
+`localhost:8081` и Temporal на `localhost:7233`. Проще поднять инфраструктуру через
+`./run.sh up` и остановить лишние сервисы, либо переопределить адреса:
 
 ```bash
 SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/credit_pipeline \
@@ -251,6 +284,7 @@ SPRING_DATASOURCE_USERNAME=credit_pipeline \
 SPRING_DATASOURCE_PASSWORD=credit_pipeline \
 APP_SECURITY_ISSUER=http://localhost:8081/realms/credit-pipeline \
 APP_SECURITY_JWK_SET_URI=http://localhost:8081/realms/credit-pipeline/protocol/openid-connect/certs \
+TEMPORAL_ADDRESS=localhost:7233 \
 ./backend/mvnw -B -f backend/pom.xml -pl app spring-boot:run
 ```
 
@@ -291,7 +325,7 @@ Access-токен обновляется тихо через `keycloak.updateTok
 
 - **Spotless** (Palantir Java Format) — форматирование Java, проверка на фазе `verify`;
 - **Maven Enforcer** — Java 25 и Maven 3.9+;
-- **Maven-модули** — агрегатор, `app`, `contract`, `shared-kernel` и восемь бизнес-модулей:
+- **Maven-модули** — агрегатор, `app`, `contract`, `shared-kernel` и девять бизнес-модулей:
   граница модуля и слоя видна на компиляции;
 - **Testcontainers** — тесты идут на PostgreSQL 16, а не на H2, чтобы схема и SQL совпадали со стендом;
 - **ArchUnit** — Clean-кольца (`app → adapter → usecase → domain`), листовой `api` и

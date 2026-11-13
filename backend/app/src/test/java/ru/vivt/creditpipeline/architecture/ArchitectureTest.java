@@ -58,6 +58,13 @@ class ArchitectureTest {
     static final ArchRule auditApiMustBeLeaf = ArchitectureRules.AUDIT_API_MUST_BE_LEAF;
 
     @ArchTest
+    static final ArchRule pipelineApiMustBeLeaf = ArchitectureRules.PIPELINE_API_MUST_BE_LEAF;
+
+    @ArchTest
+    static final ArchRule pipelineMustSeeOnlyOtherModuleApis =
+            ArchitectureRules.PIPELINE_MUST_SEE_ONLY_OTHER_MODULE_APIS;
+
+    @ArchTest
     static final ArchRule moduleApiRootsMustContainOnlyConstants =
             ArchitectureRules.MODULE_API_ROOTS_MUST_CONTAIN_ONLY_CONSTANTS;
 

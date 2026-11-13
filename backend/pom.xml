@@ -30,6 +30,7 @@
     <module>modules/scoring</module>
     <module>modules/decision</module>
     <module>modules/audit</module>
+    <module>modules/pipeline</module>
   </modules>
 
   <properties>
@@ -40,6 +41,8 @@
     <mapstruct.version>1.6.3</mapstruct.version>
     <minio.version>8.5.17</minio.version>
     <testcontainers.version>1.21.4</testcontainers.version>
+    <!-- SDK 1.31.0 проверен на Boot 4.1 / JDK 25 спайком 21. -->
+    <temporal.version>1.31.0</temporal.version>
   </properties>
 
   <dependencyManagement>
@@ -263,6 +266,36 @@
         <groupId>ru.vivt.creditpipeline</groupId>
         <artifactId>audit-adapter-persistence</artifactId>
         <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>pipeline-api</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>pipeline-usecase</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>pipeline-adapter-event</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>pipeline-adapter-persistence</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>pipeline-adapter-temporal</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.temporal</groupId>
+        <artifactId>temporal-spring-boot-starter</artifactId>
+        <version>${temporal.version}</version>
       </dependency>
       <dependency>
         <groupId>org.mapstruct</groupId>

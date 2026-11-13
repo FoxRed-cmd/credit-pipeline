@@ -15,6 +15,49 @@ services:
       timeout: 3s
       retries: 30
 
+  temporal:
+    image: docker.io/temporalio/auto-setup:1.29.7
+    # Тег образа 1.29.7 — последний опубликованный auto-setup; внутри лежит Temporal Server
+    # 1.31.1 (проверено `temporal --version`), поэтому версия SDK и сервера согласованы.
+    environment:
+      DB: postgres12
+      DB_PORT: "5432"
+      POSTGRES_SEEDS: postgres
+      POSTGRES_USER: "${POSTGRES_USER:?задайте POSTGRES_USER в .env (шаблон — .env.example)}"
+      POSTGRES_PWD: "${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD в .env (шаблон — .env.example)}"
+      DBNAME: temporal
+      VISIBILITY_DBNAME: temporal_visibility
+      # Без этого auto-setup слушает только IP контейнера, и healthcheck через localhost
+      # не проходит в rootless Podman.
+      BIND_ON_IP: "0.0.0.0"
+    ports:
+      - "7233:7233"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "cluster", "health", "--address", "127.0.0.1:7233"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 10s
+
+  temporal-ui:
+    image: docker.io/temporalio/ui:2.58.1
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: http://localhost:8082
+    ports:
+      - "8082:8080"
+    depends_on:
+      temporal:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
     command: ["start-dev", "--import-realm"]
@@ -83,12 +126,17 @@ services:
       APP_DOCUMENTS_PUBLIC_ENDPOINT: http://localhost:9000
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      TEMPORAL_ADDRESS: temporal:7233
+      # Временный smoke-эндпоинт спайка 21; тикет 23 заменит его на submit → 202.
+      APP_PIPELINE_SMOKE_ENABLED: "true"
     depends_on:
       keycloak:
         condition: service_healthy
       postgres:
         condition: service_healthy
       minio:
+        condition: service_healthy
+      temporal:
         condition: service_healthy
     ports:
       - "8080:8080"
