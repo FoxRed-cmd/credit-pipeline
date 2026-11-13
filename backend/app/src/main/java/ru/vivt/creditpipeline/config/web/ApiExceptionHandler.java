@@ -103,7 +103,7 @@ class ApiExceptionHandler {
     @ExceptionHandler({MaxUploadSizeExceededException.class, DocumentTooLargeException.class})
     ResponseEntity<ProblemDetail> documentTooLarge(Exception exception) {
         return response(ApiProblems.problem(
-                HttpStatus.PAYLOAD_TOO_LARGE,
+                HttpStatus.CONTENT_TOO_LARGE,
                 "/errors/document-too-large",
                 "Файл слишком большой",
                 "Максимальный размер документа — 10 МБ"));
