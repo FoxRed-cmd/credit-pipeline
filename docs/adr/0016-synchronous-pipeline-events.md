@@ -1,5 +1,8 @@
 # Системные шаги конвейера — синхронные события в одной транзакции
 
+> **Статус:** superseded — шаги конвейера перенесены в Temporal, см.
+> [0018](0018-temporal-for-pipeline-orchestration.md).
+
 ## Контекст
 
 ADR [0009](0009-spring-modulith-and-split-rules.md) требует событийной интеграции модулей

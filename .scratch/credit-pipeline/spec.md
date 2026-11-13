@@ -13,4 +13,8 @@
 
 Словарь — [`GLOSSARY.md`](../../GLOSSARY.md), решения — `docs/adr/`.
 
+> **Обновление 13.11.2026:** конвейер оркестрирует Temporal, PostgreSQL остаётся системой
+> записи (ADR [0018](../../docs/adr/0018-temporal-for-pipeline-orchestration.md)). Тикеты
+> 04–09 и 20 выполняются с учётом спайка [21](issues/21-temporal-spike.md).
+
 Тикеты реализации — в `issues/`, блокеры указаны в каждом файле.

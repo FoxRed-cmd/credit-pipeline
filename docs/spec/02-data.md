@@ -107,7 +107,8 @@ UNIQUE (`passport_series`, `passport_number`). Паспортные данные
 | `approval_expires_at`        | `TIMESTAMPTZ`   | NULL — срок действия одобрения, `decided_at + 14 дней`     |
 
 Индексы: (`status`, `created_at` DESC), (`client_id`), (`status`, `approval_expires_at`) —
-последний нужен шедуллеру, который закрывает просроченные `APPROVED`.
+последний используется проверками срока и отчётами; таймер истечения ведёт конвейер
+(ADR [0018](../adr/0018-temporal-for-pipeline-orchestration.md)), а не скан таблицы.
 `current_score`, `current_pdn`, `current_rate` и `monthly_payment` — денормализованный
 снимок последнего расчёта для реестра, фильтров и карточки; полная история лежит в
 `scoring.scoring_runs`. Колонки добавлены миграцией `V3001` вместе с модулем `scoring`.

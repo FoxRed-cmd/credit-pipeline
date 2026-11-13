@@ -243,7 +243,7 @@
 | `reject` | специалист | `UNDER_REVIEW` → `REJECTED` | `POST …/decision` |
 | `sign` | клиент | `APPROVED` → `CONTRACT_SIGNED` | `POST …/sign`, только если срок не истёк |
 | `decline` | клиент | `APPROVED` → `CANCELLED` | `POST …/decline` |
-| `expireOffer` | система | `APPROVED` → `EXPIRED` | шедуллер и проверка срока при `sign` |
+| `expireOffer` | система | `APPROVED` → `EXPIRED` | таймер конвейера и проверка срока при `sign` |
 | `issue` | система | `CONTRACT_SIGNED` → `ISSUED` | сразу после подписания |
 | `issueManually` | специалист/админ | `CONTRACT_SIGNED` → `ISSUED` | `POST …/issue` (аварийно) |
 
@@ -407,7 +407,7 @@ options:
    паузы 1 мин / 5 мин / 15 мин / 1 ч / 6 ч, затем `DEAD`; ручной повтор сбрасывает
    `attempts` в 0.
 4. Одобрение действует 14 дней; отказ клиента — `POST …/decline` → `CANCELLED`, истечение
-   срока — `expireOffer` → `EXPIRED` (шедуллер + проверка при `sign`). Письмо о готовом
+   срока — `expireOffer` → `EXPIRED` (таймер конвейера + проверка при `sign`). Письмо о готовом
    договоре содержит deep link на карточку `/my/applications/{id}?action=sign`, а не прямую
    ссылку на подпись.
 5. Личность при подписании подтверждается step-up в Keycloak (проверка `auth_time` на
