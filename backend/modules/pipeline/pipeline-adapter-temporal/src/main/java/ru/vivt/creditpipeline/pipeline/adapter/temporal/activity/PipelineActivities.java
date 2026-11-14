@@ -35,4 +35,12 @@ public interface PipelineActivities {
      */
     @ActivityMethod(name = "advanceApproval")
     ApprovalState advanceApproval(long applicationId);
+
+    /**
+     * Системный переход {@code ESCALATE} после исчерпания попыток шага: заявка уходит в
+     * {@code UNDER_REVIEW}, а причина (код шага) пишется в историю и аудит. Повтор после
+     * коммита идемпотентен.
+     */
+    @ActivityMethod(name = "escalate")
+    void escalate(long applicationId, String step);
 }
