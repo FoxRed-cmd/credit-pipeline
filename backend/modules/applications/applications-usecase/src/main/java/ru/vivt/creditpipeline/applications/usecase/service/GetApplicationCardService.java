@@ -21,6 +21,8 @@ import ru.vivt.creditpipeline.applications.usecase.port.out.StatusHistoryReposit
 import ru.vivt.creditpipeline.applications.usecase.result.ApplicationCard;
 import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
 import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
+import ru.vivt.creditpipeline.decision.api.model.ContractSummary;
+import ru.vivt.creditpipeline.decision.api.port.ContractQuery;
 import ru.vivt.creditpipeline.identity.api.model.IdentityVerificationSummary;
 import ru.vivt.creditpipeline.identity.api.port.IdentityVerificationQuery;
 
@@ -35,6 +37,7 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
     private final StatusHistoryRepository history;
     private final ApplicationDocumentsView documents;
     private final IdentityVerificationQuery identityVerifications;
+    private final ContractQuery contracts;
     private final Clock clock;
 
     public GetApplicationCardService(
@@ -45,6 +48,7 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
             StatusHistoryRepository history,
             ApplicationDocumentsView documents,
             IdentityVerificationQuery identityVerifications,
+            ContractQuery contracts,
             Clock clock) {
         this.currentUserQuery = currentUserQuery;
         this.access = access;
@@ -53,6 +57,7 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
         this.history = history;
         this.documents = documents;
         this.identityVerifications = identityVerifications;
+        this.contracts = contracts;
         this.clock = clock;
     }
 
@@ -69,14 +74,16 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
         IdentityVerificationSummary identityVerification =
                 identityVerifications.findLastConfirmed(id).orElse(null);
         boolean identityValid = identityVerifications.hasValidVerification(id, now.toInstant());
+        ContractSummary contract = contracts.findByApplicationId(id).orElse(null);
         return new ApplicationCard(
                 application,
                 client,
                 profile,
+                contract,
                 documents.list(id),
                 changes,
                 identityVerification,
-                allowedOperations(application, account.role(), profile != null, identityValid, now));
+                allowedOperations(application, account.role(), profile != null, identityValid, contract != null, now));
     }
 
     private static List<String> allowedOperations(
@@ -84,12 +91,17 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
             Role role,
             boolean hasBorrowerProfile,
             boolean identityValid,
+            boolean hasContract,
             OffsetDateTime now) {
-        if (role != Role.CLIENT) {
-            return List.of();
-        }
         List<String> operations = new ArrayList<>();
         ApplicationStatus status = application.status();
+        if (role != Role.CLIENT) {
+            // Аварийная выдача — единственное ручное действие после подписи.
+            if (status == ApplicationStatus.CONTRACT_SIGNED) {
+                operations.add("issue");
+            }
+            return List.copyOf(operations);
+        }
         if (status == ApplicationStatus.DRAFT) {
             operations.add("editProfile");
             if (hasBorrowerProfile) {
@@ -100,6 +112,10 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
                 && application.approvalExpiresAt() != null
                 && application.approvalExpiresAt().isAfter(now)) {
             operations.add(identityValid ? "sign" : "verifyIdentity");
+            operations.add("decline");
+        }
+        if (hasContract) {
+            operations.add("downloadContract");
         }
         if (ApplicationDocumentPolicy.canUpload(status)) {
             operations.add("uploadDocuments");

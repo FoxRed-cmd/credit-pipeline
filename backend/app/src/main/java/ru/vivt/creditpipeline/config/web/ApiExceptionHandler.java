@@ -20,6 +20,7 @@ import ru.vivt.creditpipeline.applications.api.error.IdentityVerificationRequire
 import ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException;
 import ru.vivt.creditpipeline.applications.api.error.OfferExpiredException;
 import ru.vivt.creditpipeline.clients.api.error.ProfileRequiredException;
+import ru.vivt.creditpipeline.decision.api.error.ContractNotFoundException;
 import ru.vivt.creditpipeline.documents.api.error.DocumentNotFoundException;
 import ru.vivt.creditpipeline.documents.api.error.DocumentStorageException;
 import ru.vivt.creditpipeline.documents.api.error.DocumentTooLargeException;
@@ -144,6 +145,12 @@ class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> documentNotFound(DocumentNotFoundException exception) {
         return response(ApiProblems.problem(
                 HttpStatus.NOT_FOUND, "/errors/not-found", "Документ не найден", exception.getMessage()));
+    }
+
+    @ExceptionHandler(ContractNotFoundException.class)
+    ResponseEntity<ProblemDetail> contractNotFound(ContractNotFoundException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.NOT_FOUND, "/errors/not-found", "Договор не найден", exception.getMessage()));
     }
 
     @ExceptionHandler({MaxUploadSizeExceededException.class, DocumentTooLargeException.class})

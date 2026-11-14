@@ -22,5 +22,6 @@
     <module>decision-usecase</module>
     <module>decision-adapter-persistence</module>
     <module>decision-adapter-event</module>
+    <module>decision-adapter-pdf</module>
   </modules>
 </project>

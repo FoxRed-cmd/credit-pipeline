@@ -75,6 +75,11 @@ public record CreditApplication(
                 newApprovalExpiresAt);
     }
 
+    /** Срок действия одобрения не задан или уже прошёл. */
+    public boolean approvalExpired(OffsetDateTime at) {
+        return approvalExpiresAt == null || !approvalExpiresAt.isAfter(at);
+    }
+
     /** Снимок последнего расчёта; полная история хранится в {@code scoring.scoring_runs}. */
     public CreditApplication withScoring(
             int score, BigDecimal pdn, BigDecimal rate, BigDecimal payment, OffsetDateTime now) {

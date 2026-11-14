@@ -13,6 +13,7 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -21,6 +22,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -29,12 +31,14 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
+import ru.vivt.creditpipeline.decision.domain.service.AnnuitySchedule;
 import ru.vivt.creditpipeline.documents.api.model.DocumentCheckResult;
 import ru.vivt.creditpipeline.pipeline.adapter.temporal.activity.PipelineActivities;
 
@@ -98,6 +102,9 @@ public abstract class ApiIntegrationTest {
     @Autowired
     protected PipelineActivities pipelineActivities;
 
+    @Autowired
+    protected JdbcTemplate jdbc;
+
     @DynamicPropertySource
     static void testProperties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
@@ -138,6 +145,54 @@ public abstract class ApiIntegrationTest {
         }
         pipelineActivities.runScoring(applicationId);
         pipelineActivities.applyDecision(applicationId);
+    }
+
+    /**
+     * Принудительно одобряет заявку и создаёт договор напрямую в схеме decision. Так тесты,
+     * которым важен только статус {@code APPROVED} (подтверждение личности), не проходят
+     * весь скоринговый путь; продакшн-путь проверяет {@code ContractSigningApiTest}.
+     */
+    protected void approveApplication(long applicationId) {
+        OffsetDateTime now = OffsetDateTime.now();
+        Map<String, Object> terms = jdbc.queryForMap(
+                "select amount, term_months from applications.credit_applications where id = ?", applicationId);
+        BigDecimal amount = (BigDecimal) terms.get("amount");
+        int termMonths = ((Number) terms.get("term_months")).intValue();
+        BigDecimal rate = new BigDecimal("18.50");
+        BigDecimal payment = AnnuitySchedule.monthlyPayment(amount, termMonths, rate);
+        jdbc.update(
+                "update applications.credit_applications set status = 'APPROVED', current_score = 700, "
+                        + "current_pdn = 25.00, current_rate = ?, monthly_payment = ?, decided_at = ?, "
+                        + "approval_expires_at = ?, updated_at = ? where id = ?",
+                rate,
+                payment,
+                now,
+                now.plusDays(14),
+                now,
+                applicationId);
+        Long decisionId = jdbc.queryForObject(
+                "insert into decision.credit_decisions (application_id, decision, reason, approved_amount, "
+                        + "approved_term_months, interest_rate, mode, decided_by, created_at) "
+                        + "values (?, 'APPROVED', 'тестовая заявка', ?, ?, ?, 'AUTO', null, ?) returning id",
+                Long.class,
+                applicationId,
+                amount,
+                termMonths,
+                rate,
+                now);
+        jdbc.update(
+                "insert into decision.credit_contracts (application_id, decision_id, contract_number, amount, "
+                        + "monthly_payment, term_months, interest_rate, first_payment_date, created_at) "
+                        + "values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                applicationId,
+                decisionId,
+                "ДК-%d-%06d".formatted(now.getYear(), applicationId),
+                amount,
+                payment,
+                termMonths,
+                rate,
+                now.toLocalDate().plusMonths(1),
+                now);
     }
 
     protected HttpResponse<String> post(String path, String bearerToken, String json) throws Exception {
@@ -189,6 +244,15 @@ public abstract class ApiIntegrationTest {
     protected HttpResponse<byte[]> download(String url) throws Exception {
         return HTTP.send(
                 HttpRequest.newBuilder(URI.create(url)).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+    }
+
+    protected HttpResponse<byte[]> getBytes(String path, String bearerToken) throws Exception {
+        HttpRequest.Builder request =
+                HttpRequest.newBuilder(URI.create(url(path))).GET();
+        if (bearerToken != null) {
+            request.header("Authorization", "Bearer " + bearerToken);
+        }
+        return HTTP.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
     }
 
     private static void writeAscii(ByteArrayOutputStream body, String text) throws IOException {

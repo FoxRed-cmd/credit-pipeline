@@ -1,6 +1,9 @@
 package ru.vivt.creditpipeline.config.pipeline;
 
+import java.time.OffsetDateTime;
 import org.springframework.stereotype.Component;
+import ru.vivt.creditpipeline.applications.api.model.ApprovalState;
+import ru.vivt.creditpipeline.applications.usecase.port.in.ResolveApproval;
 import ru.vivt.creditpipeline.decision.api.model.DecisionResult;
 import ru.vivt.creditpipeline.decision.usecase.port.in.ApplyAutomaticDecision;
 import ru.vivt.creditpipeline.documents.api.model.DocumentCheckResult;
@@ -20,12 +23,17 @@ public class PipelineActivitiesAdapter implements PipelineActivities {
     private final CheckDocumentPackage checkDocumentPackage;
     private final RunScoring runScoring;
     private final ApplyAutomaticDecision applyDecision;
+    private final ResolveApproval resolveOffer;
 
     public PipelineActivitiesAdapter(
-            CheckDocumentPackage checkDocumentPackage, RunScoring runScoring, ApplyAutomaticDecision applyDecision) {
+            CheckDocumentPackage checkDocumentPackage,
+            RunScoring runScoring,
+            ApplyAutomaticDecision applyDecision,
+            ResolveApproval resolveOffer) {
         this.checkDocumentPackage = checkDocumentPackage;
         this.runScoring = runScoring;
         this.applyDecision = applyDecision;
+        this.resolveOffer = resolveOffer;
     }
 
     @Override
@@ -41,5 +49,15 @@ public class PipelineActivitiesAdapter implements PipelineActivities {
     @Override
     public DecisionResult applyDecision(long applicationId) {
         return applyDecision.apply(applicationId);
+    }
+
+    @Override
+    public OffsetDateTime approvalDeadline(long applicationId) {
+        return resolveOffer.approvalDeadline(applicationId);
+    }
+
+    @Override
+    public ApprovalState advanceApproval(long applicationId) {
+        return resolveOffer.resolve(applicationId);
     }
 }

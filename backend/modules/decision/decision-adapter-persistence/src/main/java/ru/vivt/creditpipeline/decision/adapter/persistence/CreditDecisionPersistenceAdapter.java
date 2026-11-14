@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 import ru.vivt.creditpipeline.decision.adapter.persistence.entity.CreditDecisionEntity;
 import ru.vivt.creditpipeline.decision.adapter.persistence.repository.CreditDecisionJpaRepository;
 import ru.vivt.creditpipeline.decision.domain.model.CreditDecision;
+import ru.vivt.creditpipeline.decision.domain.model.DecisionType;
 import ru.vivt.creditpipeline.decision.usecase.port.out.CreditDecisionRepository;
 
 /** JPA-адаптер решений: схема decision, application_id без FK на applications. */
@@ -29,6 +30,13 @@ class CreditDecisionPersistenceAdapter implements CreditDecisionRepository {
                 decision.decidedBy(),
                 decision.createdAt());
         return toDomain(repository.saveAndFlush(entity));
+    }
+
+    @Override
+    public java.util.Optional<CreditDecision> findLatestApproved(long applicationId) {
+        return repository
+                .findFirstByApplicationIdAndDecisionOrderByIdDesc(applicationId, DecisionType.APPROVED)
+                .map(CreditDecisionPersistenceAdapter::toDomain);
     }
 
     private static CreditDecision toDomain(CreditDecisionEntity entity) {

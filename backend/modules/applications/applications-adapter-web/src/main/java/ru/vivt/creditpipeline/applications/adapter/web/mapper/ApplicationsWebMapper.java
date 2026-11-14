@@ -28,8 +28,8 @@ import ru.vivt.creditpipeline.applications.usecase.command.CreateApplicationComm
 import ru.vivt.creditpipeline.applications.usecase.command.UpdateApplicationCommand;
 import ru.vivt.creditpipeline.applications.usecase.command.UpsertBorrowerProfileCommand;
 import ru.vivt.creditpipeline.applications.usecase.result.ApplicationListItem;
-import ru.vivt.creditpipeline.applications.usecase.result.ContractView;
 import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
+import ru.vivt.creditpipeline.decision.api.model.ContractSummary;
 import ru.vivt.creditpipeline.identity.api.model.IdentityChallenge;
 import ru.vivt.creditpipeline.identity.api.model.IdentityVerificationResult;
 import ru.vivt.creditpipeline.identity.api.model.IdentityVerificationSummary;
@@ -89,7 +89,7 @@ public interface ApplicationsWebMapper {
     @Mapping(target = "channel", source = "channel", qualifiedByName = "notificationChannel")
     IdentityVerificationDto toIdentityVerification(IdentityVerificationSummary summary);
 
-    ContractDto toContract(ContractView contract);
+    ContractDto toContract(ContractSummary contract);
 
     @Named("documentType")
     default DocumentType documentType(String code) {

@@ -15,6 +15,7 @@ import ru.vivt.creditpipeline.api.model.BorrowerProfileDto;
 import ru.vivt.creditpipeline.api.model.ConfirmIdentityRequest;
 import ru.vivt.creditpipeline.api.model.ContractDto;
 import ru.vivt.creditpipeline.api.model.CreateApplicationRequest;
+import ru.vivt.creditpipeline.api.model.DeclineApplicationRequest;
 import ru.vivt.creditpipeline.api.model.IdentityChallengeDto;
 import ru.vivt.creditpipeline.api.model.IdentityVerificationDto;
 import ru.vivt.creditpipeline.api.model.UpdateApplicationRequest;
@@ -22,7 +23,9 @@ import ru.vivt.creditpipeline.api.model.UpsertBorrowerProfileRequest;
 import ru.vivt.creditpipeline.applications.adapter.web.mapper.ApplicationsWebMapper;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.applications.usecase.port.in.CreateApplicationUseCase;
+import ru.vivt.creditpipeline.applications.usecase.port.in.DeclineContractUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.GetApplicationCardUseCase;
+import ru.vivt.creditpipeline.applications.usecase.port.in.IssueApplicationUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.ListApplicationsUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.SignContractUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.SubmitApplicationUseCase;
@@ -46,6 +49,8 @@ public class ApplicationsController implements ApplicationsApi {
     private final StartIdentityVerification startIdentityVerification;
     private final ConfirmIdentityVerification confirmIdentityVerification;
     private final SignContractUseCase signContract;
+    private final DeclineContractUseCase declineContract;
+    private final IssueApplicationUseCase issueApplication;
     private final ApplicationsWebMapper mapper;
     private final HttpServletRequest request;
 
@@ -59,6 +64,8 @@ public class ApplicationsController implements ApplicationsApi {
             StartIdentityVerification startIdentityVerification,
             ConfirmIdentityVerification confirmIdentityVerification,
             SignContractUseCase signContract,
+            DeclineContractUseCase declineContract,
+            IssueApplicationUseCase issueApplication,
             ApplicationsWebMapper mapper,
             HttpServletRequest request) {
         this.createApplication = createApplication;
@@ -70,6 +77,8 @@ public class ApplicationsController implements ApplicationsApi {
         this.startIdentityVerification = startIdentityVerification;
         this.confirmIdentityVerification = confirmIdentityVerification;
         this.signContract = signContract;
+        this.declineContract = declineContract;
+        this.issueApplication = issueApplication;
         this.mapper = mapper;
         this.request = request;
     }
@@ -110,6 +119,9 @@ public class ApplicationsController implements ApplicationsApi {
         dto.setHistory(card.history().stream().map(mapper::toStatusChange).toList());
         dto.setAllowedOperations(card.allowedOperations());
         dto.setDocuments(card.documents().stream().map(mapper::toDocumentDto).toList());
+        if (card.contract() != null) {
+            dto.setContract(mapper.toContract(card.contract()));
+        }
         if (card.identityVerification() != null) {
             dto.setIdentityVerification(mapper.toIdentityVerification(card.identityVerification()));
         }
@@ -157,6 +169,19 @@ public class ApplicationsController implements ApplicationsApi {
     @PreAuthorize("hasRole('CLIENT')")
     public ResponseEntity<ContractDto> applicationsSignContract(Long id) {
         return ResponseEntity.ok(mapper.toContract(signContract.sign(id)));
+    }
+
+    @Override
+    @PreAuthorize("hasRole('CLIENT')")
+    public ResponseEntity<ApplicationDto> applicationsDeclineApplication(
+            Long id, DeclineApplicationRequest declineApplicationRequest) {
+        return ResponseEntity.ok(mapper.toDto(declineContract.decline(id, declineApplicationRequest.getReason())));
+    }
+
+    @Override
+    @PreAuthorize("hasAnyRole('OFFICER', 'ADMIN')")
+    public ResponseEntity<ApplicationDto> applicationsIssueApplication(Long id) {
+        return ResponseEntity.ok(mapper.toDto(issueApplication.issue(id)));
     }
 
     private String clientIp() {

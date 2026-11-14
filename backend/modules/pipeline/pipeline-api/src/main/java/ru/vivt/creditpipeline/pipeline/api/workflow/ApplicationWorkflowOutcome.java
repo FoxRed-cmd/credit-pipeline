@@ -1,10 +1,13 @@
 package ru.vivt.creditpipeline.pipeline.api.workflow;
 
 /**
- * Чем закончился автоматический участок конвейера: финальным решением по заявке.
- * Ожидание подписи, таймер истечения и выдача добавляются тикетом 07.
+ * Терминальное состояние экземпляра воркфлоу. {@code ISSUED} — подпись клиента и
+ * автоматическая выдача, {@code CANCELLED} — отказ клиента, {@code EXPIRED} — истёк срок
+ * одобрения, {@code REJECTED} — отказ банка по кредитной политике.
  */
 public enum ApplicationWorkflowOutcome {
-    APPROVED,
+    ISSUED,
+    CANCELLED,
+    EXPIRED,
     REJECTED
 }

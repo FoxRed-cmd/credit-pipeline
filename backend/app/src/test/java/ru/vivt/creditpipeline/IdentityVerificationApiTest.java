@@ -251,16 +251,7 @@ class IdentityVerificationApiTest extends ApiIntegrationTest {
 
     private long approvedApplication(ClientSession session) throws Exception {
         long id = createDraft(session);
-        OffsetDateTime now = OffsetDateTime.now();
-        jdbc.update(
-                "update applications.credit_applications "
-                        + "set status = 'APPROVED', current_score = 700, current_pdn = 25.00, "
-                        + "current_rate = 18.50, monthly_payment = 16300.00, decided_at = ?, "
-                        + "approval_expires_at = ?, updated_at = ? where id = ?",
-                now,
-                now.plusDays(14),
-                now,
-                id);
+        approveApplication(id);
         return id;
     }
 

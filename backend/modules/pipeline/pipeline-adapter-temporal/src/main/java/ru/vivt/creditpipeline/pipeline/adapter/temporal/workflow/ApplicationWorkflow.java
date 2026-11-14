@@ -8,9 +8,9 @@ import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowOutcome;
 import ru.vivt.creditpipeline.pipeline.api.workflow.WorkflowSignals;
 
 /**
- * Entity Workflow заявки: один экземпляр на заявку от старта до решения. Воркфлоу ведёт
- * заявку через проверку пакета, скоринг и кредитную политику; в {@code UNDER_REVIEW} ждёт
- * сигнала специалиста и не завершается.
+ * Entity Workflow заявки: один экземпляр на заявку от старта до терминального статуса.
+ * Воркфлоу ведёт заявку через проверку пакета, скоринг и кредитную политику; после
+ * одобрения ждёт подписи, отказа или истечения срока и выполняет выдачу.
  */
 @WorkflowInterface
 public interface ApplicationWorkflow {
@@ -23,4 +23,13 @@ public interface ApplicationWorkflow {
 
     @SignalMethod(name = WorkflowSignals.OFFICER_DECISION)
     void officerDecision();
+
+    @SignalMethod(name = WorkflowSignals.SIGN)
+    void signed();
+
+    @SignalMethod(name = WorkflowSignals.DECLINE)
+    void declined();
+
+    @SignalMethod(name = WorkflowSignals.ISSUE_MANUALLY)
+    void issuedManually();
 }

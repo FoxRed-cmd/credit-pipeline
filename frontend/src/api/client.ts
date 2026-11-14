@@ -2,15 +2,21 @@ import {
   ApplicationsApi,
   ClientProfileApi,
   Configuration,
+  ContractApi,
   DocumentsApi,
   MeApi,
   type ApplicationCardDto,
+  type ApplicationDto,
   type ApplicationStatus,
   type ApplicationsListApplications200Response,
   type ClientProfileDto,
   type CreateApplicationRequest,
+  type ContractDto,
+  type DeclineApplicationRequest,
   type DocumentDto,
   type DocumentType,
+  type IdentityChallengeDto,
+  type IdentityVerificationDto,
   type MeDto,
   type UpdateApplicationRequest,
   type UpsertBorrowerProfileRequest,
@@ -26,6 +32,7 @@ const meApi = new MeApi(configuration);
 const clientProfileApi = new ClientProfileApi(configuration);
 const applicationsApi = new ApplicationsApi(configuration);
 const documentsApi = new DocumentsApi(configuration);
+const contractApi = new ContractApi(configuration);
 
 export function fetchMe(): Promise<MeDto> {
   return meApi.meGetMe();
@@ -70,6 +77,36 @@ export function saveBorrowerProfile(id: number, request: UpsertBorrowerProfileRe
 
 export function submitApplication(id: number) {
   return applicationsApi.applicationsSubmitApplication({ id });
+}
+
+export function startIdentityVerification(id: number): Promise<IdentityChallengeDto> {
+  return applicationsApi.applicationsStartIdentityVerification({ id });
+}
+
+export function confirmIdentityVerification(
+  id: number,
+  code: string,
+): Promise<IdentityVerificationDto> {
+  return applicationsApi.applicationsConfirmIdentityVerification({
+    id,
+    confirmIdentityRequest: { code },
+  });
+}
+
+export function signContract(id: number): Promise<ContractDto> {
+  return applicationsApi.applicationsSignContract({ id });
+}
+
+export function declineApplication(
+  id: number,
+  request: DeclineApplicationRequest,
+): Promise<ApplicationDto> {
+  return applicationsApi.applicationsDeclineApplication({ id, declineApplicationRequest: request });
+}
+
+/** PDF приходит с Bearer-токеном, поэтому скачивание идёт через API-клиент, а не <a href>. */
+export async function downloadContract(id: number): Promise<Blob> {
+  return contractApi.contractGetContractPdf({ id });
 }
 
 export function uploadDocument(

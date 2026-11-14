@@ -4,8 +4,8 @@
 отдельная инфраструктурная таблица outbox команд `pipeline.workflow_commands` (ADR
 [0018](../adr/0018-temporal-for-pipeline-orchestration.md)), PostgreSQL 16, миграции
 Flyway по схемам модулей (ADR
-[0017](../adr/0017-maven-modules-and-schema-per-module.md)). Сейчас созданы 15 таблиц;
-`credit_contracts` появится вместе с договорами, а `identity_verifications` создана тикетом 20.
+[0017](../adr/0017-maven-modules-and-schema-per-module.md)). Созданы все 15 бизнес-таблиц;
+`credit_contracts` появилась вместе с договорами, `identity_verifications` — тикетом 20.
 В плане (п. 5.3) значилось 11 таблиц: добавлены `interest_rates` (ставки по скоринговому
 диапазону), `scoring_runs` (история расчётов, нужна из-за перезапуска скоринга),
 `notification_deliveries` (outbox почтовых отправлений с повторами) и
@@ -24,7 +24,7 @@ Flyway по схемам модулей (ADR
 | 6   | `application_documents`      | `documents`             | `documents`             | файлы, приложенные к заявке              | создана |
 | 7   | `scoring_runs`               | `scoring`               | `scoring`               | история расчётов балла и ПДН             | создана |
 | 8   | `credit_decisions`           | `decision`              | `decision`              | кредитные решения                        | создана |
-| 9   | `credit_contracts`           | `decision`              | `decision`              | договоры                                 | позже   |
+| 9   | `credit_contracts`           | `decision`              | `decision`              | договоры                                 | создана |
 | 10  | `notifications`              | `notifications`         | `notifications`         | уведомления пользователям                | создана |
 | 11  | `application_status_history` | `applications`          | `applications`          | история переходов статусов               | создана |
 | 12  | `audit_log`                  | `audit`                 | `audit`                 | журнал действий                          | создана |
@@ -208,9 +208,9 @@ ADR [0005](../adr/0005-minio-for-documents.md)), в БД — только клю
 CHECK: при `APPROVED` поля `approved_amount`, `approved_term_months`, `interest_rate`
 не NULL; при `mode = MANUAL` поле `decided_by` не NULL.
 
-### 2.9. `decision.credit_contracts` (позже)
+### 2.9. `decision.credit_contracts`
 
-Таблица появится вместе с модулем `decision`; сейчас не создаётся.
+Таблица создана миграцией `V7001` вместе с договорами (тикет 07).
 
 | Поле                        | Тип             | Ограничения                                                           |
 | --------------------------- | --------------- | --------------------------------------------------------------------- |
@@ -431,7 +431,7 @@ credit_applications`, `notification_deliveries → notifications`);
   `applications` 3000–3999, `documents` 4000–4999, `notifications` 5000–5999,
   `scoring` 6000–6999, `decision` 7000–7999, `audit` 8000–8999,
   `identity_verification` 9000–9999, `pipeline` 10000–10999;
-- таблица оставшегося будущего модуля (`credit_contracts`) появится вместе с договорами.
+- договоры появились миграцией `V7001` (тикет 07); таблиц будущих модулей не осталось.
 
 Старая `V1__schema.sql` удалена вместе с 15 таблицами в `public`. Локальную и тестовую БД
 нужно пересоздать (`./run.sh down -v && ./run.sh up`): миграции несовместимы по checksum,

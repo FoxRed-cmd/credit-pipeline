@@ -15,10 +15,12 @@ import io.temporal.client.WorkflowStub;
 import io.temporal.testing.TestWorkflowEnvironment;
 import io.temporal.worker.Worker;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ru.vivt.creditpipeline.applications.api.model.ApprovalState;
 import ru.vivt.creditpipeline.decision.api.model.DecisionResult;
 import ru.vivt.creditpipeline.documents.api.model.DocumentCheckResult;
 import ru.vivt.creditpipeline.pipeline.adapter.temporal.activity.PipelineActivities;
@@ -99,11 +101,13 @@ class TemporalCommandSenderTest {
     void signalToCompletedWorkflowIsTreatedAsDelivered() throws Exception {
         when(activities.checkDocumentPackage(13)).thenReturn(DocumentCheckResult.COMPLETE);
         when(activities.applyDecision(13)).thenReturn(DecisionResult.APPROVED);
+        when(activities.approvalDeadline(13)).thenReturn(OffsetDateTime.now().minusSeconds(1));
+        when(activities.advanceApproval(13)).thenReturn(ApprovalState.EXPIRED);
 
         sender.signalWithStart(new ApplicationWorkflowInput(13), WorkflowSignals.DOCUMENTS_UPLOADED);
-        assertThat(outcome(13)).isEqualTo(ApplicationWorkflowOutcome.APPROVED);
+        assertThat(outcome(13)).isEqualTo(ApplicationWorkflowOutcome.EXPIRED);
 
-        sender.signalWithStart(new ApplicationWorkflowInput(13), WorkflowSignals.DOCUMENTS_UPLOADED);
+        sender.signalWithStart(new ApplicationWorkflowInput(13), WorkflowSignals.SIGN);
         testEnv.sleep(Duration.ofSeconds(1));
 
         verify(activities, times(1)).checkDocumentPackage(13);

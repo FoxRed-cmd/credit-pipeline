@@ -18,10 +18,12 @@ import io.temporal.client.WorkflowStub;
 import io.temporal.testing.TestWorkflowEnvironment;
 import io.temporal.worker.Worker;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ru.vivt.creditpipeline.applications.api.model.ApprovalState;
 import ru.vivt.creditpipeline.decision.api.model.DecisionResult;
 import ru.vivt.creditpipeline.documents.api.model.DocumentCheckResult;
 import ru.vivt.creditpipeline.pipeline.adapter.temporal.activity.PipelineActivities;
@@ -35,8 +37,8 @@ import ru.vivt.creditpipeline.scoring.api.model.ScoringStepResult;
 
 /**
  * Воркфлоу заявки на {@link TestWorkflowEnvironment}: проверка пакета, скоринг, решение и
- * ожидание ручного решения. Сервер in-memory, поэтому сигналы доставляются сразу, без
- * реальных задержек.
+ * ожидание подписи или истечения одобрения. Сервер in-memory, поэтому сигналы и таймеры
+ * доставляются без реальных задержек.
  */
 class ApplicationWorkflowTest {
 
@@ -63,16 +65,20 @@ class ApplicationWorkflowTest {
     }
 
     @Test
-    void completePackageScoresAndCompletesWithAutomaticDecision() throws Exception {
+    void approvedApplicationWaitsForSignatureAndThenIssues() throws Exception {
         when(activities.checkDocumentPackage(1)).thenReturn(DocumentCheckResult.COMPLETE);
         when(activities.applyDecision(1)).thenReturn(DecisionResult.APPROVED);
+        when(activities.approvalDeadline(1)).thenReturn(OffsetDateTime.now().plusDays(14));
+        when(activities.advanceApproval(1)).thenReturn(ApprovalState.ISSUED);
 
         ApplicationWorkflow workflow = start(1);
+        testEnv.sleep(Duration.ofSeconds(1));
 
-        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.APPROVED);
-        verify(activities).checkDocumentPackage(1);
-        verify(activities).runScoring(1);
-        verify(activities).applyDecision(1);
+        verify(activities, never()).advanceApproval(1);
+        workflow.signed();
+
+        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.ISSUED);
+        verify(activities).advanceApproval(1);
     }
 
     @Test
@@ -98,7 +104,7 @@ class ApplicationWorkflowTest {
     @Test
     void manualReviewWaitsForOfficerDecisionSignal() throws Exception {
         when(activities.checkDocumentPackage(3)).thenReturn(DocumentCheckResult.COMPLETE);
-        when(activities.applyDecision(3)).thenReturn(DecisionResult.UNDER_REVIEW, DecisionResult.APPROVED);
+        when(activities.applyDecision(3)).thenReturn(DecisionResult.UNDER_REVIEW, DecisionResult.REJECTED);
 
         ApplicationWorkflow workflow = start(3);
         testEnv.sleep(Duration.ofSeconds(1));
@@ -107,14 +113,14 @@ class ApplicationWorkflowTest {
 
         workflow.officerDecision();
 
-        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.APPROVED);
+        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.REJECTED);
         verify(activities, times(2)).applyDecision(3);
     }
 
     @Test
     void documentsUploadedDuringManualReviewReturnsToPackageCheck() throws Exception {
         when(activities.checkDocumentPackage(5)).thenReturn(DocumentCheckResult.COMPLETE);
-        when(activities.applyDecision(5)).thenReturn(DecisionResult.UNDER_REVIEW, DecisionResult.APPROVED);
+        when(activities.applyDecision(5)).thenReturn(DecisionResult.UNDER_REVIEW, DecisionResult.REJECTED);
 
         ApplicationWorkflow workflow = start(5);
         testEnv.sleep(Duration.ofSeconds(1));
@@ -122,10 +128,52 @@ class ApplicationWorkflowTest {
 
         workflow.documentsUploaded();
 
-        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.APPROVED);
+        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.REJECTED);
         verify(activities, times(2)).checkDocumentPackage(5);
         verify(activities, times(2)).runScoring(5);
         verify(activities, times(2)).applyDecision(5);
+    }
+
+    @Test
+    void declineSignalCompletesWithCancelled() throws Exception {
+        when(activities.checkDocumentPackage(6)).thenReturn(DocumentCheckResult.COMPLETE);
+        when(activities.applyDecision(6)).thenReturn(DecisionResult.APPROVED);
+        when(activities.approvalDeadline(6)).thenReturn(OffsetDateTime.now().plusDays(14));
+        when(activities.advanceApproval(6)).thenReturn(ApprovalState.CANCELLED);
+
+        ApplicationWorkflow workflow = start(6);
+        testEnv.sleep(Duration.ofSeconds(1));
+        workflow.declined();
+
+        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.CANCELLED);
+    }
+
+    @Test
+    void expiryTimerClosesTheOffer() throws Exception {
+        when(activities.checkDocumentPackage(7)).thenReturn(DocumentCheckResult.COMPLETE);
+        when(activities.applyDecision(7)).thenReturn(DecisionResult.APPROVED);
+        when(activities.approvalDeadline(7)).thenReturn(OffsetDateTime.now().plusSeconds(2));
+        when(activities.advanceApproval(7)).thenReturn(ApprovalState.EXPIRED);
+
+        ApplicationWorkflow workflow = start(7);
+        testEnv.sleep(Duration.ofDays(1));
+
+        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.EXPIRED);
+        verify(activities).advanceApproval(7);
+    }
+
+    @Test
+    void manualIssuanceSignalCompletesWithIssued() throws Exception {
+        when(activities.checkDocumentPackage(8)).thenReturn(DocumentCheckResult.COMPLETE);
+        when(activities.applyDecision(8)).thenReturn(DecisionResult.APPROVED);
+        when(activities.approvalDeadline(8)).thenReturn(OffsetDateTime.now().plusDays(14));
+        when(activities.advanceApproval(8)).thenReturn(ApprovalState.ISSUED);
+
+        ApplicationWorkflow workflow = start(8);
+        testEnv.sleep(Duration.ofSeconds(1));
+        workflow.issuedManually();
+
+        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.ISSUED);
     }
 
     @Test

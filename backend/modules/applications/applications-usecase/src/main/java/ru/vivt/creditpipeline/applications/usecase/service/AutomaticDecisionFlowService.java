@@ -2,10 +2,12 @@ package ru.vivt.creditpipeline.applications.usecase.service;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException;
 import ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException;
+import ru.vivt.creditpipeline.applications.api.event.ApplicationApprovedEvent;
 import ru.vivt.creditpipeline.applications.api.model.AutomaticDecision;
 import ru.vivt.creditpipeline.applications.api.port.ApplicationDecisionFlow;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationEvent;
@@ -18,7 +20,8 @@ import ru.vivt.creditpipeline.applications.usecase.port.out.StatusHistoryReposit
 
 /**
  * Системные переходы из {@code SCORING}: решение принимает модуль решений, а заявка
- * проверяет переход, пишет историю и выставляет срок действия одобрения.
+ * проверяет переход, пишет историю и выставляет срок действия одобрения. Одобрение
+ * публикует {@link ApplicationApprovedEvent}: договор формируется в этой же транзакции.
  */
 @Service
 @Transactional
@@ -26,12 +29,17 @@ public class AutomaticDecisionFlowService implements ApplicationDecisionFlow {
 
     private final CreditApplicationRepository applications;
     private final StatusHistoryRepository history;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public AutomaticDecisionFlowService(
-            CreditApplicationRepository applications, StatusHistoryRepository history, Clock clock) {
+            CreditApplicationRepository applications,
+            StatusHistoryRepository history,
+            ApplicationEventPublisher events,
+            Clock clock) {
         this.applications = applications;
         this.history = history;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -51,5 +59,8 @@ public class AutomaticDecisionFlowService implements ApplicationDecisionFlow {
         CreditApplication saved = applications.save(application.withStatus(target, now));
         history.append(new StatusHistory(
                 null, saved.id(), application.status(), target, event.code(), reason, null, null, now));
+        if (target == ApplicationStatus.APPROVED) {
+            events.publishEvent(new ApplicationApprovedEvent(saved.id()));
+        }
     }
 }

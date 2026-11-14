@@ -82,6 +82,10 @@ app  →  adapter/*  →  usecase  →  domain
 > **Обновление (тикет 20):** модуль `identity-verification` реализован как Maven-агрегатор
 > (`api`, `domain`, `usecase`, `adapter-persistence`, `adapter-sms`) со схемой
 > `identity_verification`; пометка «позже» в таблице выше историческая.
+>
+> **Обновление (тикет 07):** модуль `decision` реализован (`api`, `domain`, `usecase`,
+> `adapter-persistence`, `adapter-event`, `adapter-pdf`), таблица `credit_contracts`
+> создана миграцией `V7001`.
 
 `public` остаётся только под `flyway_schema_history`. Между схемами нет внешних ключей:
 модули ссылаются друг на друга идентификаторами, а существование ссылки проверяет сервис.

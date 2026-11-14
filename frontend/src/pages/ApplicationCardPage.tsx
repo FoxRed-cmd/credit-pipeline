@@ -1,17 +1,23 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
-import { Alert, Button, Card, Col, Form, Row, Table } from "react-bootstrap";
-import { Link, useParams } from "react-router-dom";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Alert, Button, Card, Col, Form, Modal, Row, Table } from "react-bootstrap";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
+  confirmIdentityVerification,
+  declineApplication,
   deleteDocument,
+  downloadContract,
   saveBorrowerProfile,
+  signContract,
+  startIdentityVerification,
   submitApplication,
   uploadDocument,
 } from "../api/client";
 import { applyFieldErrors, readProblem, type ApiProblem } from "../api/errors";
-import type { DocumentType } from "../api/generated";
+import type { DocumentType, IdentityChallengeDto } from "../api/generated";
 import { useApplication } from "../api/hooks";
 import { useProblem } from "../api/useProblem";
+import { needsStepUp, stepUp } from "../auth/keycloak";
 import {
   EMPLOYMENT_LABELS,
   INCOME_CONFIRMATION_LABELS,
@@ -30,6 +36,12 @@ import { DOCUMENT_TYPE_LABELS, EVENT_LABELS, STATUS_LABELS } from "../status";
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 const DOCUMENT_TYPES: DocumentType[] = ["PASSPORT", "INCOME_PROOF", "EMPLOYMENT_PROOF", "OTHER"];
 
+function formatSeconds(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
 export function ApplicationCardPage() {
   const { id: idParam } = useParams();
   const id = Number(idParam);
@@ -37,6 +49,7 @@ export function ApplicationCardPage() {
   const problem = useProblem(error);
   const queryClient = useQueryClient();
   const borrowerForm = useBorrowerProfileForm(application?.profile);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [editing, setEditing] = useState(false);
   const [actionProblem, setActionProblem] = useState<ApiProblem | null>(null);
@@ -49,6 +62,74 @@ export function ApplicationCardPage() {
   const [fileInputKey, setFileInputKey] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [deletingDocumentId, setDeletingDocumentId] = useState<number | null>(null);
+
+  const [challenge, setChallenge] = useState<IdentityChallengeDto | null>(null);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpNow, setOtpNow] = useState(() => Date.now());
+  const [startingVerification, setStartingVerification] = useState(false);
+  const [confirmingCode, setConfirmingCode] = useState(false);
+  const [showSignDialog, setShowSignDialog] = useState(false);
+  const [signing, setSigning] = useState(false);
+  const [showDeclineDialog, setShowDeclineDialog] = useState(false);
+  const [declineReason, setDeclineReason] = useState("");
+  const [declining, setDeclining] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const autoStarted = useRef(false);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!challenge) {
+      return;
+    }
+    const timer = window.setInterval(() => setOtpNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [challenge]);
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ["application", id] });
+    queryClient.invalidateQueries({ queryKey: ["applications"] });
+  };
+
+  const startVerification = async () => {
+    if (needsStepUp()) {
+      await stepUp(`${window.location.pathname}?action=sign`);
+      return;
+    }
+    setStartingVerification(true);
+    setActionProblem(null);
+    try {
+      setChallenge(await startIdentityVerification(id));
+      setOtpCode("");
+    } catch (mutationError) {
+      setActionProblem(await readProblem(mutationError));
+    } finally {
+      setStartingVerification(false);
+    }
+  };
+
+  const requestedAction = searchParams.get("action");
+
+  // Возврат из Keycloak после step-up ведёт на карточку с action=sign: сразу просим код.
+  useEffect(() => {
+    if (requestedAction !== "sign" || !application || autoStarted.current) {
+      return;
+    }
+    if (!application.allowedOperations.includes("verifyIdentity") || needsStepUp()) {
+      return;
+    }
+    autoStarted.current = true;
+    setSearchParams({}, { replace: true });
+    // setTimeout выводит установку состояния из тела эффекта: lint справедливо запрещает
+    // синхронный setState в эффекте, а возврат из Keycloak должен сам запросить код.
+    const timer = window.setTimeout(() => void startVerification(), 0);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedAction, application?.id, application?.status]);
 
   if (!Number.isFinite(id)) {
     return (
@@ -77,12 +158,27 @@ export function ApplicationCardPage() {
   const canSubmit = application.allowedOperations.includes("submit");
   const canUploadDocuments = application.allowedOperations.includes("uploadDocuments");
   const canDeleteDocuments = application.allowedOperations.includes("deleteDocument");
+  const identityValid = application.identityVerification?.validUntil
+    ? new Date(application.identityVerification.validUntil).getTime() > now
+    : true;
+  const canSign = application.allowedOperations.includes("sign") && identityValid;
+  const canVerifyIdentity =
+    application.allowedOperations.includes("verifyIdentity") ||
+    (application.allowedOperations.includes("sign") && !identityValid);
+  const canDecline = application.allowedOperations.includes("decline");
   const isDraft = application.status === "DRAFT";
-
-  const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: ["application", id] });
-    queryClient.invalidateQueries({ queryKey: ["applications"] });
-  };
+  const isTerminal = ["ISSUED", "REJECTED", "CANCELLED", "EXPIRED"].includes(application.status);
+  const contract = application.contract;
+  const offerExpired =
+    application.status === "APPROVED" &&
+    !!application.approvalExpiresAt &&
+    new Date(application.approvalExpiresAt).getTime() <= now;
+  const resendIn = challenge
+    ? Math.max(0, Math.ceil((new Date(challenge.resendAvailableAt).getTime() - otpNow) / 1000))
+    : 0;
+  const codeIn = challenge
+    ? Math.max(0, Math.ceil((new Date(challenge.expiresAt).getTime() - otpNow) / 1000))
+    : 0;
 
   const saveProfile = async (values: BorrowerFormValues) => {
     setSaving(true);
@@ -112,6 +208,85 @@ export function ApplicationCardPage() {
       setActionProblem(await readProblem(mutationError));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleConfirmCode = async () => {
+    setConfirmingCode(true);
+    setActionProblem(null);
+    try {
+      await confirmIdentityVerification(id, otpCode);
+      setChallenge(null);
+      setOtpCode("");
+      setNotice("Личность подтверждена. Подтверждение действует 15 минут.");
+      refresh();
+      setShowSignDialog(true);
+    } catch (mutationError) {
+      const parsed = await readProblem(mutationError);
+      setActionProblem(parsed);
+      if (parsed.type !== "/errors/otp-invalid") {
+        setChallenge(null);
+      }
+    } finally {
+      setConfirmingCode(false);
+    }
+  };
+
+  const handleSign = async () => {
+    setSigning(true);
+    setActionProblem(null);
+    try {
+      const signed = await signContract(id);
+      setShowSignDialog(false);
+      setNotice(
+        `Договор ${signed.contractNumber} подписан. Кредит выдаётся автоматически, статус обновится в карточке.`,
+      );
+      refresh();
+    } catch (mutationError) {
+      const parsed = await readProblem(mutationError);
+      setActionProblem(parsed);
+      setShowSignDialog(false);
+      if (parsed.type === "/errors/identity-verification-required") {
+        setNotice("Подтверждение личности истекло — получите новый код.");
+        void startVerification();
+      }
+    } finally {
+      setSigning(false);
+    }
+  };
+
+  const handleDecline = async () => {
+    setDeclining(true);
+    setActionProblem(null);
+    try {
+      await declineApplication(id, { reason: declineReason.trim() || undefined });
+      setShowDeclineDialog(false);
+      setDeclineReason("");
+      setNotice("Заявка закрыта. Для новой попытки подайте новую заявку.");
+      refresh();
+    } catch (mutationError) {
+      setActionProblem(await readProblem(mutationError));
+      setShowDeclineDialog(false);
+    } finally {
+      setDeclining(false);
+    }
+  };
+
+  const handleDownloadContract = async () => {
+    setDownloading(true);
+    setActionProblem(null);
+    try {
+      const pdf = await downloadContract(id);
+      const url = URL.createObjectURL(pdf);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${contract?.contractNumber ?? "contract"}.pdf`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (mutationError) {
+      setActionProblem(await readProblem(mutationError));
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -180,6 +355,9 @@ export function ApplicationCardPage() {
       {actionProblem ? (
         <Alert variant="danger">
           <strong>{actionProblem.title}.</strong> {actionProblem.detail}
+          {actionProblem.attemptsLeft !== undefined ? (
+            <> Осталось попыток: {actionProblem.attemptsLeft}.</>
+          ) : null}
         </Alert>
       ) : null}
 
@@ -201,8 +379,70 @@ export function ApplicationCardPage() {
                   <span className="text-muted"> · {application.client.phone}</span>
                 </dd>
               </dl>
+              {application.status === "APPROVED" && application.approvalExpiresAt ? (
+                <Alert variant={offerExpired ? "warning" : "success"} className="mb-0">
+                  {offerExpired
+                    ? "Срок действия одобрения истёк. Подайте новую заявку."
+                    : `Одобрено до ${formatDate(application.approvalExpiresAt)}. В этот срок можно подписать договор или отказаться.`}
+                </Alert>
+              ) : null}
+              {application.status === "EXPIRED" ? (
+                <Alert variant="warning" className="mb-0">
+                  Срок действия одобрения истёк. Подайте новую заявку.
+                </Alert>
+              ) : null}
+              {application.status === "CANCELLED" ? (
+                <Alert variant="secondary" className="mb-0">
+                  Заявка закрыта отказом клиента. Для новой попытки подайте новую заявку.
+                </Alert>
+              ) : null}
             </Card.Body>
           </Card>
+
+          {contract ? (
+            <Card className="form-card mb-4">
+              <Card.Body>
+                <div className="d-flex justify-content-between align-items-start gap-3">
+                  <h2 className="h4">Договор</h2>
+                  <Button
+                    variant="outline-primary"
+                    size="sm"
+                    onClick={() => void handleDownloadContract()}
+                    disabled={downloading}
+                  >
+                    {downloading ? "Готовим PDF…" : "Скачать PDF"}
+                  </Button>
+                </div>
+                <dl className="summary-list">
+                  <dt>Номер</dt>
+                  <dd>{contract.contractNumber}</dd>
+                  <dt>Сумма</dt>
+                  <dd>{formatMoney(contract.amount)}</dd>
+                  <dt>Срок</dt>
+                  <dd>{contract.termMonths} мес.</dd>
+                  <dt>Ставка</dt>
+                  <dd>{contract.interestRate} % годовых</dd>
+                  <dt>Ежемесячный платёж</dt>
+                  <dd>{formatMoney(contract.monthlyPayment)}</dd>
+                  <dt>Первый платёж</dt>
+                  <dd>{formatDate(contract.firstPaymentDate)}</dd>
+                  <dt>Сформирован</dt>
+                  <dd>{formatDateTime(contract.createdAt)}</dd>
+                  {contract.signedAt ? (
+                    <>
+                      <dt>Подписан</dt>
+                      <dd>{formatDateTime(contract.signedAt)}</dd>
+                    </>
+                  ) : null}
+                </dl>
+                {contract.signedAt ? (
+                  <Alert variant="success" className="mb-0">
+                    Договор подписан. Кредит выдаётся автоматически, без ожидания сотрудника.
+                  </Alert>
+                ) : null}
+              </Card.Body>
+            </Card>
+          ) : null}
 
           <Card className="form-card mb-4">
             <Card.Body>
@@ -413,12 +653,48 @@ export function ApplicationCardPage() {
                     {submitting ? "Отправляем…" : "Отправить заявку"}
                   </Button>
                 ) : null}
+                {canVerifyIdentity ? (
+                  <Button
+                    variant="primary"
+                    onClick={() => void startVerification()}
+                    disabled={startingVerification}
+                  >
+                    {startingVerification ? "Отправляем код…" : "Подтвердить личность и подписать"}
+                  </Button>
+                ) : null}
+                {canSign ? (
+                  <Button variant="success" onClick={() => setShowSignDialog(true)}>
+                    Подписать договор
+                  </Button>
+                ) : null}
+                {requestedAction === "sign" && canSign ? (
+                  <Alert variant="info" className="mb-0">
+                    Договор готов к подписанию — подтвердите условия в окне.
+                  </Alert>
+                ) : null}
+                {canDecline ? (
+                  <Button variant="outline-danger" onClick={() => setShowDeclineDialog(true)}>
+                    Отказаться
+                  </Button>
+                ) : null}
+                {offerExpired ? (
+                  <Alert variant="warning" className="mb-0">
+                    Срок действия одобрения истёк — подписание и отказ недоступны. Подайте новую
+                    заявку.
+                  </Alert>
+                ) : null}
                 {isDraft && !canSubmit ? (
                   <Alert variant="info" className="mb-0">
                     Заполните анкету, чтобы отправить заявку.
                   </Alert>
                 ) : null}
-                {!isDraft ? (
+                {!isDraft &&
+                !isTerminal &&
+                !canVerifyIdentity &&
+                !canSign &&
+                !canDecline &&
+                !offerExpired &&
+                application.status !== "APPROVED" ? (
                   <p className="text-muted mb-0">Дальнейшие шаги выполняет конвейер банка.</p>
                 ) : null}
               </div>
@@ -426,6 +702,104 @@ export function ApplicationCardPage() {
           </Card>
         </Col>
       </Row>
+
+      <Modal show={challenge !== null} onHide={() => setChallenge(null)} centered>
+        <Modal.Header closeButton>
+          <Modal.Title>Подтверждение личности</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p>
+            Код отправлен на номер <strong>{challenge?.phoneMasked}</strong>. Он действует 5 минут,
+            ввести можно 5 раз.
+          </p>
+          {challenge?.debugCode ? (
+            <Alert variant="secondary">
+              Демо-режим: код <strong>{challenge.debugCode}</strong>
+            </Alert>
+          ) : null}
+          <Form.Control
+            value={otpCode}
+            onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="Шесть цифр"
+            maxLength={6}
+          />
+          <div className="d-flex justify-content-between text-muted small mt-2">
+            <span>Код действует {formatSeconds(codeIn)}</span>
+            <span>Новый код — через {formatSeconds(resendIn)}</span>
+          </div>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            variant="outline-secondary"
+            onClick={() => void startVerification()}
+            disabled={resendIn > 0 || startingVerification}
+          >
+            {startingVerification ? "Отправляем…" : "Отправить повторно"}
+          </Button>
+          <Button
+            onClick={() => void handleConfirmCode()}
+            disabled={otpCode.length !== 6 || confirmingCode}
+          >
+            {confirmingCode ? "Проверяем…" : "Подтвердить"}
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+      <Modal show={showSignDialog} onHide={() => setShowSignDialog(false)} centered>
+        <Modal.Header closeButton>
+          <Modal.Title>Подписать договор</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {contract ? (
+            <p className="mb-0">
+              Подписать договор <strong>{contract.contractNumber}</strong> на{" "}
+              <strong>{formatMoney(contract.amount)}</strong> под{" "}
+              <strong>{contract.interestRate} %</strong> годовых? Ежемесячный платёж —{" "}
+              {formatMoney(contract.monthlyPayment)}.
+            </p>
+          ) : (
+            <p className="mb-0">Подписать договор по одобренным условиям?</p>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="outline-secondary" onClick={() => setShowSignDialog(false)}>
+            Отмена
+          </Button>
+          <Button variant="success" onClick={() => void handleSign()} disabled={signing}>
+            {signing ? "Подписываем…" : "Подписать"}
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+      <Modal show={showDeclineDialog} onHide={() => setShowDeclineDialog(false)} centered>
+        <Modal.Header closeButton>
+          <Modal.Title>Отказаться от предложения</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p>Заявка закроется, выдача не произойдёт. Для новой попытки потребуется новая заявка.</p>
+          <Form.Group controlId="declineReason">
+            <Form.Label>Причина (необязательно)</Form.Label>
+            <Form.Control
+              as="textarea"
+              rows={3}
+              maxLength={500}
+              value={declineReason}
+              onChange={(event) => setDeclineReason(event.target.value)}
+              placeholder="Например, не устраивает ставка"
+            />
+          </Form.Group>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="outline-secondary" onClick={() => setShowDeclineDialog(false)}>
+            Отмена
+          </Button>
+          <Button variant="danger" onClick={() => void handleDecline()} disabled={declining}>
+            {declining ? "Закрываем…" : "Отказаться"}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </>
   );
 }

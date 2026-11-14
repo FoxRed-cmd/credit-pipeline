@@ -123,7 +123,8 @@ backend/
     ├── notifications/              domain, usecase, adapter-persistence, adapter-event
     ├── scoring/                    api, domain, usecase, adapter-persistence,
     │                               adapter-bureau, adapter-event
-    ├── decision/                   api, domain, usecase, adapter-persistence, adapter-event
+    ├── decision/                   api, domain, usecase, adapter-persistence, adapter-event,
+    │                               adapter-pdf
     ├── audit/                      api, domain, usecase, adapter-persistence
     ├── identity-verification/      api, domain, usecase, adapter-persistence, adapter-sms
     └── pipeline/                   api, usecase, adapter-event, adapter-persistence,
@@ -164,7 +165,7 @@ PostgreSQL-схема:
 | `documents`             | `documents`             | 4000–4999       | api, domain, usecase, adapter-web, adapter-persistence, adapter-storage, adapter-event |
 | `notifications`         | `notifications`         | 5000–5999       | domain, usecase, adapter-persistence, adapter-event                                    |
 | `scoring`               | `scoring`               | 6000–6999       | api, domain, usecase, adapter-persistence, adapter-bureau, adapter-event               |
-| `decision`              | `decision`              | 7000–7999       | api, domain, usecase, adapter-persistence, adapter-event                               |
+| `decision`              | `decision`              | 7000–7999       | api, domain, usecase, adapter-persistence, adapter-event, adapter-pdf                  |
 | `audit`                 | `audit`                 | 8000–8999       | api, domain, usecase, adapter-persistence                                              |
 | `identity-verification` | `identity_verification` | 9000–9999       | api, domain, usecase, adapter-persistence, adapter-sms                                 |
 | `pipeline`              | `pipeline`              | 10000–10999     | api, usecase, adapter-event, adapter-persistence, adapter-temporal                     |
@@ -208,11 +209,13 @@ Java-интерфейсы (`ru.vivt.creditpipeline.api.*`) генерируют�
 
 Жизненный цикл заявки ведёт `ApplicationWorkflow` в Temporal. PostgreSQL остаётся
 системой записи: статус и история меняются use case'ами, воркфлоу управляет только
-порядком шагов, таймерами и сигналами. Сейчас он проводит заявку через проверку пакета,
-скоринг и авторешение; ручное решение в `UNDER_REVIEW` ждёт сигнала специалиста, а
-подпись, 14-дневный таймер и выдача добавляются тикетом 07. Команды воркфлоу передаются
-через transactional outbox `pipeline.workflow_commands`: событие пишет строку в
-транзакции смены статуса, а релей раз в 2 секунды доставляет её в Temporal через
+порядком шагов, таймерами и сигналами. Он проводит заявку через проверку пакета,
+скоринг и авторешение; ручное решение в `UNDER_REVIEW` ждёт сигнала специалиста. После
+одобрения воркфлоу ждёт подпись, отказ или таймер до `approval_expires_at`, затем
+выполняет выдачу (`CONTRACT_SIGNED → ISSUED`); если автоматическая выдача не прошла,
+остаётся аварийный `POST /applications/{id}/issue` для специалиста. Команды воркфлоу
+передаются через transactional outbox `pipeline.workflow_commands`: событие пишет строку
+в транзакции смены статуса, а релей раз в 2 секунды доставляет её в Temporal через
 `signalWithStart` с повторами и `DEAD` после исчерпания попыток — окна «статус
 закоммичен, а воркфлоу не запущен» нет. Почта и OTP остаются вне Temporal: первая — в
 outbox (ADR 0011), второй — в PostgreSQL.
@@ -220,11 +223,28 @@ outbox (ADR 0011), второй — в PostgreSQL.
 
 `POST /api/v1/applications/{id}/submit` отвечает `202 Accepted` и карточкой в `SUBMITTED`:
 статус дальше меняют активности воркфлоу, а не синхронные слушатели. Шаги конвейера
-(`checkDocumentPackage`, `runScoring`, `applyDecision`) возвращают состояние и
-идемпотентны при повторе после коммита. Воркфлоу проверяется тестом
-`ApplicationWorkflowTest` с `TestWorkflowEnvironment`: сценарии с полным пакетом,
-`NEEDS_DOCUMENTS` и `UNDER_REVIEW` проходят без ожидания реальных сигналов.
+(`checkDocumentPackage`, `runScoring`, `applyDecision`, `approvalDeadline`,
+`advanceOffer`) возвращают состояние и идемпотентны при повторе после коммита. Воркфлоу
+проверяется тестом `ApplicationWorkflowTest` с `TestWorkflowEnvironment`: полный пакет,
+`NEEDS_DOCUMENTS`, `UNDER_REVIEW`, подпись, отказ и истечение 14 дней проходят без
+ожидания реальных сигналов. Договор и PDF описаны ниже в разделе «Договор и выдача».
 Сценарий на стенде, включая рестарт backend: `./scripts/temporal-smoke.sh`.
+
+## Договор и выдача
+
+Договор формируется в транзакции перехода в `APPROVED` (событие `ApplicationApprovedEvent`
+и синхронный слушатель модуля `decision`): номер `ДК-{год}-{6 цифр}` из последовательности,
+сумма и срок из одобренного решения, ставка из справочника, платёж по аннуитету, первый
+платёж — через месяц после решения. Одобрение действует 14 дней (`approvalExpiresAt` в
+карточке); истечение закрывает заявку статусом `EXPIRED`.
+
+PDF не хранится и собирается по запросу через `GET /applications/{id}/contract/pdf`
+(адаптер `decision-adapter-pdf`, OpenPDF + шрифт Liberation Sans для кириллицы): реквизиты,
+условия и график платежей, вычисленный из суммы, срока и ставки. Подпись
+(`POST /applications/{id}/sign`) требует действующего подтверждения личности и фиксирует
+`decision.credit_contracts.signed_at`; отказ (`POST /applications/{id}/decline`) закрывает заявку без
+подписи. После подписи воркфлоу выдаёт кредит автоматически, а
+`POST /applications/{id}/issue` остаётся аварийным путём для `OFFICER`/`ADMIN`.
 
 ## Команды (mise)
 
@@ -300,7 +320,7 @@ TEMPORAL_ADDRESS=localhost:7233 \
 
 Flyway применяет модульные миграции при старте: `accounts` (V1000), `clients` (V2000),
 `applications` (V3000), `documents` (V4000), `notifications` (V5000), `scoring` (V6000),
-`decision` (V7000), `audit` (V8000), `identity_verification` (V9000) и `pipeline` (V10000).
+`decision` (V7000, V7001), `audit` (V8000), `identity_verification` (V9000) и `pipeline` (V10000).
 `GET /api/v1/me` без токена
 возвращает `401`; с токеном — `id`, `email`, роль и профиль, а строку `accounts.users` создаёт при
 первом обращении. `PUT /api/v1/me/profile` доступен только роли `CLIENT`, проверяет паспорт

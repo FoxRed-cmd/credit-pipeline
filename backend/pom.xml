@@ -41,6 +41,7 @@
     <openapi-generator.version>7.27.0</openapi-generator.version>
     <mapstruct.version>1.6.3</mapstruct.version>
     <minio.version>8.5.17</minio.version>
+    <openpdf.version>2.0.3</openpdf.version>
     <testcontainers.version>1.21.4</testcontainers.version>
     <!-- SDK 1.31.0 проверен на Boot 4.1 / JDK 25 спайком 21. -->
     <temporal.version>1.31.0</temporal.version>
@@ -253,6 +254,11 @@
       </dependency>
       <dependency>
         <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>decision-adapter-pdf</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
         <artifactId>audit-api</artifactId>
         <version>${project.version}</version>
       </dependency>
@@ -335,6 +341,16 @@
         <groupId>io.minio</groupId>
         <artifactId>minio</artifactId>
         <version>${minio.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.github.librepdf</groupId>
+        <artifactId>openpdf</artifactId>
+        <version>${openpdf.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.github.librepdf</groupId>
+        <artifactId>openpdf-fonts-extra</artifactId>
+        <version>${openpdf.version}</version>
       </dependency>
       <dependency>
         <groupId>org.springdoc</groupId>

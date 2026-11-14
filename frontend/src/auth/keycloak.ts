@@ -63,6 +63,26 @@ export function login(returnTo?: string): Promise<void> {
   });
 }
 
+/**
+ * Step-up перед подтверждением личности: Keycloak заново спрашивает пароль, поэтому
+ * {@code auth_time} становится свежим. Возврат — на ту же карточку с {@code action=sign}.
+ */
+export function stepUp(returnTo?: string): Promise<void> {
+  cachedReturnTo = undefined;
+  const target = returnTo ?? `${window.location.pathname}${window.location.search}`;
+  sessionStorage.setItem(RETURN_TO_KEY, target);
+  return keycloak.login({
+    redirectUri: `${window.location.origin}/auth/callback`,
+    prompt: "login",
+  });
+}
+
+/** Бэкенд принимает {@code auth_time} не старше 5 минут на шаге {@code start}. */
+export function needsStepUp(maxAgeSeconds = 300): boolean {
+  const authTime = (keycloak.tokenParsed as { auth_time?: number } | undefined)?.auth_time;
+  return typeof authTime !== "number" || Date.now() / 1000 - authTime > maxAgeSeconds;
+}
+
 export function consumeReturnTo(): string | null {
   if (cachedReturnTo !== undefined) {
     return cachedReturnTo;
