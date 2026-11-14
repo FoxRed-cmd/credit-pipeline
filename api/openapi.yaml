@@ -1364,7 +1364,6 @@ components:
         - id
         - notificationId
         - notificationType
-        - recipientEmail
         - channel
         - status
         - attempts
@@ -1382,7 +1381,7 @@ components:
           description: Тип письма из уведомления.
         recipientEmail:
           type: string
-          description: Адрес получателя из справочника учётных записей.
+          description: Адрес получателя из справочника учётных записей; пусто, если учётная запись недоступна.
         channel:
           $ref: '#/components/schemas/NotificationChannel'
         status:

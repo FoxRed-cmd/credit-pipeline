@@ -19,8 +19,8 @@ model DeliveryDto {
   @doc("Тип письма из уведомления.")
   notificationType: NotificationType;
 
-  @doc("Адрес получателя из справочника учётных записей.")
-  recipientEmail: string;
+  @doc("Адрес получателя из справочника учётных записей; пусто, если учётная запись недоступна.")
+  recipientEmail?: string;
 
   channel: NotificationChannel;
   status: DeliveryStatus;

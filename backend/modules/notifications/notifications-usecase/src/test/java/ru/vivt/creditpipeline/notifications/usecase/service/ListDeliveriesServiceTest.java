@@ -68,14 +68,14 @@ class ListDeliveriesServiceTest {
     }
 
     @Test
-    void fallsBackToUserIdWhenAccountIsMissing() {
+    void leavesRecipientAddressEmptyWhenAccountIsMissing() {
         Notification notification = notifications.add(9L, NotificationType.STATUS_CHANGED, "Статус");
         deliveries.rows = List.of(delivery(1L, notification.id(), DeliveryStatus.DEAD));
 
         DeliveryPage page = service.list(DeliveryStatus.DEAD, 0, 20);
 
         assertThat(page.content()).singleElement().satisfies(view -> {
-            assertThat(view.recipientEmail()).isEqualTo("пользователь #9");
+            assertThat(view.recipientEmail()).isNull();
             assertThat(view.notificationType()).isEqualTo(NotificationType.STATUS_CHANGED);
         });
     }

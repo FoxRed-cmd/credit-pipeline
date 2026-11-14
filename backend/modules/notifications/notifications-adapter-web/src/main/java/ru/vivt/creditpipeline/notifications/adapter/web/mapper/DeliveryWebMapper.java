@@ -18,21 +18,28 @@ public class DeliveryWebMapper {
                 delivery.id(),
                 delivery.notificationId(),
                 type(view.notificationType()),
-                view.recipientEmail(),
                 channel(delivery.channel()),
                 status(delivery.status()),
                 delivery.attempts(),
                 delivery.nextAttemptAt());
+        dto.setRecipientEmail(view.recipientEmail());
         dto.setLastError(delivery.lastError());
         dto.setSentAt(delivery.sentAt());
         return dto;
     }
 
-    /** Фильтр приходит из контракта; в доменном слое остаётся доменный enum. */
+    /** Фильтр приходит из контракта; исчерпывающий switch ловит новый статус при компиляции. */
     public ru.vivt.creditpipeline.notifications.domain.model.DeliveryStatus toDomain(DeliveryStatus status) {
-        return status == null
-                ? null
-                : ru.vivt.creditpipeline.notifications.domain.model.DeliveryStatus.valueOf(status.name());
+        if (status == null) {
+            return null;
+        }
+        return switch (status) {
+            case PENDING -> ru.vivt.creditpipeline.notifications.domain.model.DeliveryStatus.PENDING;
+            case SENDING -> ru.vivt.creditpipeline.notifications.domain.model.DeliveryStatus.SENDING;
+            case SENT -> ru.vivt.creditpipeline.notifications.domain.model.DeliveryStatus.SENT;
+            case FAILED -> ru.vivt.creditpipeline.notifications.domain.model.DeliveryStatus.FAILED;
+            case DEAD -> ru.vivt.creditpipeline.notifications.domain.model.DeliveryStatus.DEAD;
+        };
     }
 
     /** Исчерпывающие switch: новый доменный статус ломает компиляцию, а не запрос. */

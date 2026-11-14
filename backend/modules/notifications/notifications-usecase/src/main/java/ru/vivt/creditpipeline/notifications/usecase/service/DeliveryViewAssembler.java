@@ -32,15 +32,29 @@ class DeliveryViewAssembler {
         Map<Long, Notification> byId = notificationsById(deliveries);
         Map<Long, UserSummary> recipients = recipientsOf(byId.values());
         return deliveries.stream()
-                .map(delivery -> view(delivery, byId.get(delivery.notificationId()), recipients))
+                .map(delivery -> view(delivery, notificationOrFail(delivery, byId), recipients))
                 .toList();
     }
 
     DeliveryView assemble(NotificationDelivery delivery) {
         Notification notification =
-                notifications.findById(delivery.notificationId()).orElse(null);
-        Map<Long, UserSummary> recipients = notification == null ? Map.of() : recipientsOf(List.of(notification));
+                notifications.findById(delivery.notificationId()).orElseThrow(() -> notificationMissing(delivery));
+        Map<Long, UserSummary> recipients = recipientsOf(List.of(notification));
         return view(delivery, notification, recipients);
+    }
+
+    private static Notification notificationOrFail(
+            NotificationDelivery delivery, Map<Long, Notification> notifications) {
+        Notification notification = notifications.get(delivery.notificationId());
+        if (notification == null) {
+            throw notificationMissing(delivery);
+        }
+        return notification;
+    }
+
+    private static IllegalStateException notificationMissing(NotificationDelivery delivery) {
+        return new IllegalStateException(
+                "Уведомление %d для доставки %d исчезло".formatted(delivery.notificationId(), delivery.id()));
     }
 
     private Map<Long, Notification> notificationsById(List<NotificationDelivery> deliveries) {
@@ -66,14 +80,11 @@ class DeliveryViewAssembler {
 
     private static DeliveryView view(
             NotificationDelivery delivery, Notification notification, Map<Long, UserSummary> recipients) {
-        if (notification == null) {
-            return new DeliveryView(delivery, null, null);
-        }
         UserSummary recipient = recipients.get(notification.userId());
         String email = recipient == null
                         || recipient.email() == null
                         || recipient.email().isBlank()
-                ? "пользователь #" + notification.userId()
+                ? null
                 : recipient.email();
         return new DeliveryView(delivery, notification.type(), email);
     }

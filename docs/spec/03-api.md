@@ -214,9 +214,10 @@
 и кнопку «Подписать». Прямая ссылка на PDF не используется, потому что presigned-ссылка
 живёт 5 минут.
 
-`DeliveryDto`: `id`, `notificationId`, `notificationType`, `recipientEmail`, `channel`,
+`DeliveryDto`: `id`, `notificationId`, `notificationType`, `recipientEmail?`, `channel`,
 `status`, `attempts`, `nextAttemptAt`, `lastError?`, `sentAt?`. Тип письма и адрес получателя
-берутся из уведомления и справочника учётных записей пакетно на страницу.
+берутся из уведомления и справочника учётных записей пакетно на страницу; адрес пуст, только
+если учётная запись получателя недоступна.
 
 `GET /admin/deliveries` отдаёт очередь новыми сверху и принимает `page`, `size` и
 `status` (`PENDING`/`SENDING`/`SENT`/`FAILED`/`DEAD`). `POST /admin/deliveries/{id}/retry`

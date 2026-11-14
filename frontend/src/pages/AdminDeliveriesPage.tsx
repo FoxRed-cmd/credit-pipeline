@@ -20,14 +20,14 @@ const STATUS_ORDER: DeliveryStatus[] = ["PENDING", "SENDING", "SENT", "FAILED", 
 const RETRYABLE: ReadonlySet<DeliveryStatus> = new Set(["FAILED", "DEAD"]);
 
 interface RetryNotice {
-  recipient: string;
+  recipient?: string;
   type: DeliveryDto["notificationType"];
 }
 
 /**
  * Очередь писем: администратор видит, кому и какое письмо не ушло, сколько было попыток
  * и текст последней ошибки. Повтор возвращает доставку в `PENDING`, а шедуллер отправит
- * её в ближайший проход (не позже 30 секунд).
+ * её при следующем проходе.
  */
 export function AdminDeliveriesPage() {
   const [filter, setFilter] = useState<AdminDeliveriesFilter>({ page: 0 });
@@ -106,8 +106,9 @@ export function AdminDeliveriesPage() {
 
       {notice ? (
         <Alert variant="success" dismissible onClose={() => setNotice(null)}>
-          Письмо «{NOTIFICATION_TYPE_LABELS[notice.type]}» для {notice.recipient} снова в очереди.
-          Попытки сброшены; отправка произойдёт в течение 30 секунд.
+          Письмо «{NOTIFICATION_TYPE_LABELS[notice.type]}» для{" "}
+          {notice.recipient ?? "получателя без адреса"} снова в очереди. Попытки сброшены; отправка
+          произойдёт при следующем проходе шедуллера.
         </Alert>
       ) : null}
 
@@ -144,7 +145,7 @@ export function AdminDeliveriesPage() {
             <tbody>
               {content.map((delivery) => (
                 <tr key={delivery.id}>
-                  <td>{delivery.recipientEmail}</td>
+                  <td>{delivery.recipientEmail ?? "нет адреса"}</td>
                   <td>
                     {NOTIFICATION_TYPE_LABELS[delivery.notificationType] ??
                       delivery.notificationType}
@@ -158,22 +159,26 @@ export function AdminDeliveriesPage() {
                     </Badge>
                   </td>
                   <td>{delivery.attempts}</td>
-                  <td className="delivery-error" title={delivery.lastError}>
-                    {delivery.lastError ?? "—"}
-                  </td>
+                  <td className="delivery-error">{delivery.lastError ?? "—"}</td>
                   <td className="text-nowrap">
                     {delivery.status === "SENT" ? "—" : formatDateTime(delivery.nextAttemptAt)}
                   </td>
                   <td className="text-end">
                     {RETRYABLE.has(delivery.status) ? (
-                      <Button
-                        size="sm"
-                        variant="outline-primary"
-                        disabled={busyId === delivery.id}
-                        onClick={() => void retry(delivery)}
-                      >
-                        {busyId === delivery.id ? "Повторяем…" : "Повторить"}
-                      </Button>
+                      delivery.recipientEmail ? (
+                        <Button
+                          size="sm"
+                          variant="outline-primary"
+                          disabled={busyId === delivery.id}
+                          onClick={() => void retry(delivery)}
+                        >
+                          {busyId === delivery.id ? "Повторяем…" : "Повторить"}
+                        </Button>
+                      ) : (
+                        <span className="text-muted small" title="Письмо некуда отправить">
+                          Нет адреса
+                        </span>
+                      )
                     ) : null}
                   </td>
                 </tr>

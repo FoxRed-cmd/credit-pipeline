@@ -38,9 +38,7 @@ class NotificationPersistenceAdapter implements NotificationRepository {
 
     @Override
     public List<Notification> findAllByIds(Collection<Long> ids) {
-        return ids.isEmpty()
-                ? List.of()
-                : notifications.findAllById(ids).stream().map(mapper::toDomain).toList();
+        return notifications.findAllById(ids).stream().map(mapper::toDomain).toList();
     }
 
     @Override
