@@ -740,7 +740,7 @@ paths:
   /api/v1/dashboard/summary:
     get:
       operationId: Dashboard_getDashboardSummary
-      description: 'KPI дашборда: статусы, суммы, конверсия и ряд за 30 дней.'
+      description: 'KPI дашборда: статусы, суммы, конверсия, STP и ряд за 30 дней.'
       parameters: []
       responses:
         '200':
@@ -1187,6 +1187,8 @@ components:
         - periodStart
         - submitted
         - issued
+        - autoDecisions
+        - manualDecisions
       properties:
         periodStart:
           type: string
@@ -1197,7 +1199,15 @@ components:
         issued:
           type: integer
           format: int32
-      description: Точка недельного ряда «подано / выдано».
+        autoDecisions:
+          type: integer
+          format: int32
+          description: Автоматические кредитные решения за неделю.
+        manualDecisions:
+          type: integer
+          format: int32
+          description: Решения, принятые специалистом за неделю.
+      description: Точка недельного ряда «подано / выдано / решения».
     DashboardSummaryDto:
       type: object
       required:
@@ -1205,6 +1215,8 @@ components:
         - approvedSum
         - avgScore
         - conversionRate
+        - stpShare
+        - avgAutoProcessingHours
         - series
       properties:
         byStatus:
@@ -1216,6 +1228,7 @@ components:
         approvedSum:
           type: number
           format: double
+          description: Сумма одобренных кредитов за всё время, включая отменённые и истёкшие предложения.
         avgScore:
           type: number
           format: double
@@ -1223,11 +1236,19 @@ components:
           type: number
           format: double
           description: Конверсия из поданных в выданные, проценты.
+        stpShare:
+          type: number
+          format: double
+          description: Доля автоматических решений среди всех кредитных решений, проценты.
+        avgAutoProcessingHours:
+          type: number
+          format: double
+          description: Среднее время автопрохождения от подачи до решения, часы.
         series:
           type: array
           items:
             $ref: '#/components/schemas/DashboardSeriesPoint'
-          description: Ряд за последние 30 дней.
+          description: Ряд за последние 30 дней в недельных точках.
       description: Сводка для дашборда.
     DecisionDto:
       type: object

@@ -14,12 +14,8 @@ import { NewApplicationPage } from "./pages/NewApplicationPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { OfficerApplicationPage } from "./pages/OfficerApplicationPage";
 import { OfficerApplicationsPage } from "./pages/OfficerApplicationsPage";
-import {
-  AdminAuditPage,
-  AdminDeliveriesPage,
-  AdminUsersPage,
-  DashboardPage,
-} from "./pages/PlaceholderPages";
+import { AdminAuditPage, AdminDeliveriesPage, AdminUsersPage } from "./pages/PlaceholderPages";
+import { DashboardPage } from "./pages/DashboardPage";
 import { ProfilePage } from "./pages/ProfilePage";
 
 const queryClient = new QueryClient({

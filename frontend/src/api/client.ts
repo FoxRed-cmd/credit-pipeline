@@ -3,6 +3,7 @@ import {
   ClientProfileApi,
   Configuration,
   ContractApi,
+  DashboardApi,
   DocumentsApi,
   MeApi,
   NotificationsApi,
@@ -13,6 +14,7 @@ import {
   type ClientProfileDto,
   type CreateApplicationRequest,
   type ContractDto,
+  type DashboardSummaryDto,
   type DecisionDto,
   type DecisionMode,
   type DecisionRequest,
@@ -41,6 +43,7 @@ const applicationsApi = new ApplicationsApi(configuration);
 const documentsApi = new DocumentsApi(configuration);
 const contractApi = new ContractApi(configuration);
 const notificationsApi = new NotificationsApi(configuration);
+const dashboardApi = new DashboardApi(configuration);
 
 export function fetchMe(): Promise<MeDto> {
   return meApi.meGetMe();
@@ -164,4 +167,8 @@ export function listNotifications(
 
 export function markNotificationRead(id: number): Promise<void> {
   return notificationsApi.notificationsMarkNotificationRead({ id });
+}
+
+export function fetchDashboardSummary(): Promise<DashboardSummaryDto> {
+  return dashboardApi.dashboardGetDashboardSummary();
 }

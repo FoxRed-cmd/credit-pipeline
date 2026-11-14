@@ -94,6 +94,7 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
     queryClient.invalidateQueries({ queryKey: ["application", id] });
     queryClient.invalidateQueries({ queryKey: ["officer-applications"] });
     queryClient.invalidateQueries({ queryKey: ["applications"] });
+    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
   };
 
   const canRequestDocuments = application.allowedOperations.includes("requestDocuments");

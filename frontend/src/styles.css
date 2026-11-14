@@ -550,6 +550,150 @@ code {
   background: var(--accent-soft);
 }
 
+/* --- Дашборд --- */
+
+.dashboard-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1.4rem;
+}
+
+.kpi-card,
+.chart-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 18px 40px rgba(30, 35, 40, 0.05);
+}
+
+.kpi-card > .card-body {
+  padding: 1.1rem 1.2rem;
+}
+
+.kpi-card__label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.kpi-card__value {
+  margin: 0.35rem 0 0.2rem;
+  color: var(--ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.45rem, 2.2vw, 1.9rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.kpi-card__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.dashboard-charts {
+  margin-bottom: 1rem;
+}
+
+.chart-card > .card-body {
+  padding: 1.3rem 1.4rem 1.4rem;
+}
+
+.chart-card h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.chart-card__hint {
+  margin: 0.25rem 0 0.9rem;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.chart-frame {
+  width: 100%;
+  height: 250px;
+}
+
+.chart-frame--wide {
+  height: 285px;
+}
+
+.chart-empty {
+  display: grid;
+  min-height: 12rem;
+  margin: 0;
+  place-items: center;
+  color: var(--muted);
+}
+
+.chart-card--note {
+  background: linear-gradient(160deg, rgba(220, 239, 233, 0.55), var(--surface) 62%);
+}
+
+.dashboard-notes {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0.6rem 0 0;
+}
+
+.dashboard-notes dt {
+  color: var(--accent-strong);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.dashboard-notes dd {
+  margin: 0.1rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.chart-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem 1rem;
+  max-height: 8.5rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  font-size: 0.84rem;
+}
+
+.chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.chart-legend li span:nth-child(2) {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chart-legend strong {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-legend__dot {
+  flex: 0 0 auto;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+}
+
 @media (max-width: 767px) {
   .app-user {
     align-items: flex-start;

@@ -1,6 +1,12 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { ApplicationStatus, DecisionMode } from "./generated";
-import { fetchApplication, fetchMe, listApplications, listNotifications } from "./client";
+import {
+  fetchApplication,
+  fetchDashboardSummary,
+  fetchMe,
+  listApplications,
+  listNotifications,
+} from "./client";
 
 export function useMe() {
   return useQuery({
@@ -61,6 +67,14 @@ export function useNotifications() {
   return useQuery({
     queryKey: ["notifications"],
     queryFn: () => listNotifications(0, 100),
+    staleTime: 30_000,
+  });
+}
+
+export function useDashboardSummary() {
+  return useQuery({
+    queryKey: ["dashboard", "summary"],
+    queryFn: fetchDashboardSummary,
     staleTime: 30_000,
   });
 }

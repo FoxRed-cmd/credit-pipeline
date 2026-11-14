@@ -100,12 +100,14 @@ export function ApplicationCardPage() {
     return subscribeToApplication(id, () => {
       queryClient.invalidateQueries({ queryKey: ["application", id] });
       queryClient.invalidateQueries({ queryKey: ["applications"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     });
   }, [id, queryClient, subscribeToApplication]);
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["application", id] });
     queryClient.invalidateQueries({ queryKey: ["applications"] });
+    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
   };
 
   const startVerification = async () => {

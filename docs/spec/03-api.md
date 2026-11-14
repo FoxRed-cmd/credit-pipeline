@@ -225,9 +225,11 @@
 
 ### 3.6. Дашборд
 
-`DashboardSummaryDto`: `byStatus { status: count }`, `approvedSum`, `avgScore`,
-`conversionRate` (подано → выдано), `series: { periodStart, submitted, issued }[]`
-за последние 30 дней.
+`DashboardSummaryDto`: `byStatus { status: count }`, `approvedSum` (за всё время),
+`avgScore`, `conversionRate` (подано → выдано), `stpShare` (доля автоматических решений),
+`avgAutoProcessingHours` (среднее время автопрохождения) и
+`series: { periodStart, submitted, issued, autoDecisions, manualDecisions }[]`
+за последние 30 дней в недельных точках.
 
 ### 3.7. Администрирование
 

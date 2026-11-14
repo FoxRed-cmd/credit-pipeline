@@ -56,6 +56,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
           queryClient.invalidateQueries({ queryKey: ["notifications"] });
           queryClient.invalidateQueries({ queryKey: ["application"] });
           queryClient.invalidateQueries({ queryKey: ["applications"] });
+          queryClient.invalidateQueries({ queryKey: ["dashboard"] });
         } else {
           // Закрываем гонку между первым REST-запросом списка и подключением сокета.
           queryClient.invalidateQueries({ queryKey: ["notifications"] });

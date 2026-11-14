@@ -18,16 +18,6 @@ export function PlaceholderPage({ eyebrow, title, description }: PlaceholderPage
   );
 }
 
-export function DashboardPage() {
-  return (
-    <PlaceholderPage
-      eyebrow="Аналитика"
-      title="Дашборд"
-      description="KPI, доля STP и графики по статусам и решениям."
-    />
-  );
-}
-
 export function AdminUsersPage() {
   return (
     <PlaceholderPage
