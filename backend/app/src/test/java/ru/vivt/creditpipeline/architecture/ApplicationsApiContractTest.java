@@ -34,6 +34,7 @@ class ApplicationsApiContractTest {
                         "ru.vivt.creditpipeline.applications.api.model.ApplicationFacts",
                         "ru.vivt.creditpipeline.applications.api.model.BorrowerProfileView",
                         "ru.vivt.creditpipeline.applications.api.model.AutomaticDecision",
+                        "ru.vivt.creditpipeline.applications.api.model.EscalationOutcome",
                         "ru.vivt.creditpipeline.applications.api.port.ApplicationDocumentsView",
                         "ru.vivt.creditpipeline.applications.api.port.ApplicationDocumentFlow",
                         "ru.vivt.creditpipeline.applications.api.port.ApplicationScoringView",

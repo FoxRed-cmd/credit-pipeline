@@ -5,6 +5,7 @@ import java.util.function.Supplier;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import ru.vivt.creditpipeline.applications.api.model.ApprovalState;
+import ru.vivt.creditpipeline.applications.api.model.EscalationOutcome;
 import ru.vivt.creditpipeline.applications.api.port.ApplicationEscalation;
 import ru.vivt.creditpipeline.applications.usecase.port.in.ResolveApproval;
 import ru.vivt.creditpipeline.decision.api.model.DecisionResult;
@@ -73,8 +74,8 @@ public class PipelineActivitiesAdapter implements PipelineActivities {
     }
 
     @Override
-    public void escalate(long applicationId, String step) {
-        retryOnOptimisticLock(() -> escalation.escalate(applicationId, step));
+    public EscalationOutcome escalate(long applicationId, String step) {
+        return retryOnOptimisticLock(() -> escalation.escalate(applicationId, step));
     }
 
     /**
@@ -88,14 +89,6 @@ public class PipelineActivitiesAdapter implements PipelineActivities {
             return step.get();
         } catch (OptimisticLockingFailureException conflict) {
             return step.get();
-        }
-    }
-
-    private static void retryOnOptimisticLock(Runnable step) {
-        try {
-            step.run();
-        } catch (OptimisticLockingFailureException conflict) {
-            step.run();
         }
     }
 }

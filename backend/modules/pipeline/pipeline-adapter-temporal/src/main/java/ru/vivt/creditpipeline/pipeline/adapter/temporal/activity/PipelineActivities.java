@@ -4,6 +4,7 @@ import io.temporal.activity.ActivityInterface;
 import io.temporal.activity.ActivityMethod;
 import java.time.OffsetDateTime;
 import ru.vivt.creditpipeline.applications.api.model.ApprovalState;
+import ru.vivt.creditpipeline.applications.api.model.EscalationOutcome;
 import ru.vivt.creditpipeline.decision.api.model.DecisionResult;
 import ru.vivt.creditpipeline.documents.api.model.DocumentCheckResult;
 import ru.vivt.creditpipeline.scoring.api.model.ScoringStepResult;
@@ -39,8 +40,9 @@ public interface PipelineActivities {
     /**
      * Системный переход {@code ESCALATE} после исчерпания попыток шага: заявка уходит в
      * {@code UNDER_REVIEW}, а причина (код шага) пишется в историю и аудит. Повтор после
-     * коммита идемпотентен.
+     * коммита идемпотентен и возвращает {@code ALREADY_ESCALATED}; статус вне шагов
+     * конвейера — {@code NOT_APPLICABLE}, а не ошибка.
      */
     @ActivityMethod(name = "escalate")
-    void escalate(long applicationId, String step);
+    EscalationOutcome escalate(long applicationId, String step);
 }

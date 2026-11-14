@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.OptimisticLockingFailureException;
 import ru.vivt.creditpipeline.applications.api.model.ApprovalState;
+import ru.vivt.creditpipeline.applications.api.model.EscalationOutcome;
 import ru.vivt.creditpipeline.applications.api.port.ApplicationEscalation;
 import ru.vivt.creditpipeline.applications.usecase.port.in.ResolveApproval;
 import ru.vivt.creditpipeline.decision.api.port.ApplyAutomaticDecision;
@@ -73,8 +74,10 @@ class PipelineActivitiesAdapterTest {
     }
 
     @Test
-    void escalationDelegatesToTheApplicationsPort() {
-        adapter.escalate(3L, "runScoring");
+    void escalationDelegatesToTheApplicationsPortAndReturnsTheOutcome() {
+        when(escalation.escalate(3L, "runScoring")).thenReturn(EscalationOutcome.ALREADY_ESCALATED);
+
+        assertThat(adapter.escalate(3L, "runScoring")).isEqualTo(EscalationOutcome.ALREADY_ESCALATED);
 
         verify(escalation).escalate(3L, "runScoring");
     }

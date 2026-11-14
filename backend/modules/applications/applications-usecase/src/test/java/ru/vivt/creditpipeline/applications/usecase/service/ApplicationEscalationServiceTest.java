@@ -13,8 +13,8 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException;
 import ru.vivt.creditpipeline.applications.api.event.ApplicationStatusChangedEvent;
+import ru.vivt.creditpipeline.applications.api.model.EscalationOutcome;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
 import ru.vivt.creditpipeline.applications.domain.model.StatusHistory;
@@ -55,8 +55,9 @@ class ApplicationEscalationServiceTest {
     void scoringFailureMovesApplicationToUnderReviewAndRecordsTheReason() {
         applications.put(application(ApplicationStatus.SCORING));
 
-        service.escalate(APPLICATION_ID, STEP);
+        EscalationOutcome outcome = service.escalate(APPLICATION_ID, STEP);
 
+        assertThat(outcome).isEqualTo(EscalationOutcome.ESCALATED);
         assertThat(applications.stored().status()).isEqualTo(ApplicationStatus.UNDER_REVIEW);
         assertThat(history.entries).singleElement().satisfies(entry -> {
             assertThat(entry.applicationId()).isEqualTo(APPLICATION_ID);
@@ -93,8 +94,9 @@ class ApplicationEscalationServiceTest {
     void documentCheckFailureMovesApplicationToUnderReview() {
         applications.put(application(ApplicationStatus.DOCUMENT_CHECK));
 
-        service.escalate(APPLICATION_ID, "checkDocumentPackage");
+        EscalationOutcome outcome = service.escalate(APPLICATION_ID, "checkDocumentPackage");
 
+        assertThat(outcome).isEqualTo(EscalationOutcome.ESCALATED);
         assertThat(applications.stored().status()).isEqualTo(ApplicationStatus.UNDER_REVIEW);
         assertThat(history.entries).singleElement().satisfies(entry -> {
             assertThat(entry.from()).isEqualTo(ApplicationStatus.DOCUMENT_CHECK);
@@ -108,8 +110,9 @@ class ApplicationEscalationServiceTest {
     void repeatedEscalationAfterCommitDoesNotRepeatTheTransition() {
         applications.put(application(ApplicationStatus.UNDER_REVIEW));
 
-        service.escalate(APPLICATION_ID, STEP);
+        EscalationOutcome outcome = service.escalate(APPLICATION_ID, STEP);
 
+        assertThat(outcome).isEqualTo(EscalationOutcome.ALREADY_ESCALATED);
         assertThat(applications.saved).isEmpty();
         assertThat(history.entries).isEmpty();
         assertThat(auditEntries).isEmpty();
@@ -117,15 +120,28 @@ class ApplicationEscalationServiceTest {
     }
 
     @Test
-    void escalationOutsidePipelineStepsIsRejected() {
+    void escalationOutsidePipelineStepsIsNotApplicable() {
         applications.put(application(ApplicationStatus.APPROVED));
 
-        assertThatThrownBy(() -> service.escalate(APPLICATION_ID, STEP))
-                .isInstanceOf(InvalidStatusTransitionException.class);
+        // Шаг мог закоммититься до сбоя ответа, а параллельное действие — увести статус
+        // дальше: повтор эскалации не ошибка, а сигнал «ждать нечего».
+        EscalationOutcome outcome = service.escalate(APPLICATION_ID, STEP);
 
+        assertThat(outcome).isEqualTo(EscalationOutcome.NOT_APPLICABLE);
         assertThat(applications.saved).isEmpty();
         assertThat(history.entries).isEmpty();
         assertThat(auditEntries).isEmpty();
+        assertThat(events).isEmpty();
+    }
+
+    @Test
+    void blankStepIsRejected() {
+        applications.put(application(ApplicationStatus.SCORING));
+
+        assertThatThrownBy(() -> service.escalate(APPLICATION_ID, " ")).isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(applications.saved).isEmpty();
+        assertThat(history.entries).isEmpty();
     }
 
     private static CreditApplication application(ApplicationStatus status) {
