@@ -28,6 +28,7 @@ class ApplicationsApiContractTest {
                         "ru.vivt.creditpipeline.applications.api.event.ApplicationSignedEvent",
                         "ru.vivt.creditpipeline.applications.api.event.ApplicationDeclinedEvent",
                         "ru.vivt.creditpipeline.applications.api.event.ApplicationIssuedManuallyEvent",
+                        "ru.vivt.creditpipeline.applications.api.event.ApplicationDecisionMadeEvent",
                         "ru.vivt.creditpipeline.applications.api.event.DocumentsRequestedEvent",
                         "ru.vivt.creditpipeline.applications.api.model.DocumentSummary",
                         "ru.vivt.creditpipeline.applications.api.model.ApplicationFacts",

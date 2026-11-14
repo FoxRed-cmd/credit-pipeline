@@ -1,8 +1,8 @@
 package ru.vivt.creditpipeline.applications.api.event;
 
 /**
- * Заявка одобрена — автоматически или специалистом. Событие синхронное: договор
- * формируется в той же транзакции, что и переход в {@code APPROVED}, поэтому статус и
- * договор коммитятся вместе (спека 02 §2.9).
+ * Заявка одобрена — автоматически или специалистом, а договор сформирован в той же
+ * транзакции (спека 02 §2.9). Слушатели после коммита пишут клиенту письмо «договор готов»;
+ * {@code clientId} — профиль клиента, а не учётная запись.
  */
-public record ApplicationApprovedEvent(long applicationId) {}
+public record ApplicationApprovedEvent(long applicationId, long clientId, String number) {}

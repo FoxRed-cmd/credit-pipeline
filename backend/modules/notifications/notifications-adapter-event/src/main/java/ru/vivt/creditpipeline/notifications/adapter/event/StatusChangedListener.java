@@ -56,8 +56,12 @@ public class StatusChangedListener {
         clients.findById(event.clientId()).map(ClientProfile::userId).ifPresent(clientRecipients::add);
 
         // «Нужны документы» клиенту приходит отдельным, более подробным
-        // DOCUMENTS_REQUESTED из DocumentsRequestedListener — второй строки не создаём.
-        if (!"NEEDS_DOCUMENTS".equals(event.status())) {
+        // DOCUMENTS_REQUESTED из DocumentsRequestedListener. Решение (DECISION_MADE) и готовый
+        // договор (CONTRACT_READY) тоже пишут отдельные слушатели, поэтому клиенту не дублируем
+        // их общим STATUS_CHANGED. Специалисты получают STATUS_CHANGED на каждый переход.
+        if (!"NEEDS_DOCUMENTS".equals(event.status())
+                && !"APPROVED".equals(event.status())
+                && !"REJECTED".equals(event.status())) {
             for (long userId : clientRecipients) {
                 createNotification.create(new CreateNotificationCommand(
                         userId,
@@ -96,9 +100,6 @@ public class StatusChangedListener {
             case "EXPIRED" ->
                 "Срок действия одобрения по заявке %s истёк. Для новой попытки подайте новую заявку."
                         .formatted(event.number());
-            case "REJECTED" ->
-                "Банк отказал по заявке %s. Причина указана в карточке заявки.".formatted(event.number());
-            case "APPROVED" -> "Заявка %s одобрена. Договор доступен в карточке заявки.".formatted(event.number());
             default -> "Заявка %s перешла в статус «%s».".formatted(event.number(), label);
         };
     }

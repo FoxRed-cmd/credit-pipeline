@@ -10,11 +10,16 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
+import ru.vivt.creditpipeline.notifications.domain.model.DeliveryChannel;
+import ru.vivt.creditpipeline.notifications.domain.model.DeliveryStatus;
 import ru.vivt.creditpipeline.notifications.domain.model.Notification;
+import ru.vivt.creditpipeline.notifications.domain.model.NotificationDelivery;
 import ru.vivt.creditpipeline.notifications.domain.model.NotificationType;
 import ru.vivt.creditpipeline.notifications.usecase.command.CreateNotificationCommand;
 import ru.vivt.creditpipeline.notifications.usecase.event.NotificationCreatedEvent;
+import ru.vivt.creditpipeline.notifications.usecase.port.out.NotificationDeliveryRepository;
 import ru.vivt.creditpipeline.notifications.usecase.port.out.NotificationRepository;
+import ru.vivt.creditpipeline.notifications.usecase.result.DeliveryPage;
 import ru.vivt.creditpipeline.notifications.usecase.result.NotificationPage;
 
 class CreateNotificationServiceTest {
@@ -23,9 +28,11 @@ class CreateNotificationServiceTest {
     private static final Clock CLOCK = Clock.fixed(NOW.toInstant(), ZoneOffset.UTC);
 
     private final InMemoryNotificationRepository notifications = new InMemoryNotificationRepository();
+    private final InMemoryDeliveryRepository deliveries = new InMemoryDeliveryRepository();
     private final List<Object> published = new ArrayList<>();
     private final ApplicationEventPublisher events = published::add;
-    private final CreateNotificationService service = new CreateNotificationService(notifications, events, CLOCK);
+    private final CreateNotificationService service =
+            new CreateNotificationService(notifications, deliveries, events, CLOCK);
 
     @Test
     void createsUnreadNotificationOfRequestedTypeAtCurrentTime() {
@@ -41,6 +48,23 @@ class CreateNotificationServiceTest {
         assertThat(created.readAt()).isNull();
         assertThat(created.createdAt()).isEqualTo(NOW);
         assertThat(notifications.saved).singleElement().isSameAs(created);
+    }
+
+    @Test
+    void queuesEmailDeliveryPendingTogetherWithNotification() {
+        Notification created = service.create(new CreateNotificationCommand(
+                7L, 42L, NotificationType.CONTRACT_READY, "Договор готов", "Откройте карточку заявки."));
+
+        assertThat(deliveries.saved).singleElement().satisfies(delivery -> {
+            assertThat(delivery.notificationId()).isEqualTo(created.id());
+            assertThat(delivery.channel()).isEqualTo(DeliveryChannel.EMAIL);
+            assertThat(delivery.status()).isEqualTo(DeliveryStatus.PENDING);
+            assertThat(delivery.attempts()).isZero();
+            assertThat(delivery.nextAttemptAt()).isEqualTo(NOW);
+            assertThat(delivery.lastError()).isNull();
+            assertThat(delivery.sentAt()).isNull();
+            assertThat(delivery.createdAt()).isEqualTo(NOW);
+        });
     }
 
     @Test
@@ -86,6 +110,67 @@ class CreateNotificationServiceTest {
             int to = Math.min(from + size, mine.size());
             return new NotificationPage(
                     mine.subList(from, to), page, size, mine.size(), (int) Math.ceil((double) mine.size() / size));
+        }
+    }
+
+    private static final class InMemoryDeliveryRepository implements NotificationDeliveryRepository {
+
+        private final List<NotificationDelivery> saved = new ArrayList<>();
+
+        @Override
+        public NotificationDelivery save(NotificationDelivery delivery) {
+            NotificationDelivery persisted = new NotificationDelivery(
+                    (long) saved.size() + 1,
+                    delivery.notificationId(),
+                    delivery.channel(),
+                    delivery.status(),
+                    delivery.attempts(),
+                    delivery.nextAttemptAt(),
+                    delivery.lastError(),
+                    delivery.sentAt(),
+                    delivery.createdAt());
+            saved.add(persisted);
+            return persisted;
+        }
+
+        @Override
+        public Optional<NotificationDelivery> findById(long id) {
+            return saved.stream().filter(delivery -> delivery.id() == id).findFirst();
+        }
+
+        @Override
+        public List<NotificationDelivery> lockDueBatch(OffsetDateTime now, int batchSize) {
+            return List.of();
+        }
+
+        @Override
+        public DeliveryPage findPage(int page, int size) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void markSending(long deliveryId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void markSent(long deliveryId, OffsetDateTime sentAt) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void markFailed(long deliveryId, int attempts, OffsetDateTime nextAttemptAt, String lastError) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void markDead(long deliveryId, int attempts, String lastError) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public NotificationDelivery resetToPending(long deliveryId, OffsetDateTime now) {
+            throw new UnsupportedOperationException();
         }
     }
 }

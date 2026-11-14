@@ -37,7 +37,11 @@ class NotificationsModuleContractTest {
     void listenerLivesInEventAdapterAndUsesOnlyApplicationsApi() {
         List<String> names = eventAdapter.stream().map(JavaClass::getName).toList();
 
-        assertThat(names).contains("ru.vivt.creditpipeline.notifications.adapter.event.DocumentsRequestedListener");
+        assertThat(names)
+                .contains(
+                        "ru.vivt.creditpipeline.notifications.adapter.event.DocumentsRequestedListener",
+                        "ru.vivt.creditpipeline.notifications.adapter.event.DecisionMadeListener",
+                        "ru.vivt.creditpipeline.notifications.adapter.event.ContractReadyListener");
         ArchitectureRules.NOTIFICATIONS_EVENT_ADAPTER_MUST_NOT_USE_APPLICATIONS_INTERNALS.check(eventAdapter);
     }
 

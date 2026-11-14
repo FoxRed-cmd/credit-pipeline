@@ -125,6 +125,11 @@ public abstract class ApiIntegrationTest {
         // клиент создаётся лениво и не стучится в localhost:7233.
         registry.add("spring.temporal.start-workers", () -> false);
         registry.add("app.pipeline.relay.enabled", () -> false);
+        // Шедуллер почты в тестах запускается вручную: без SMTP он не должен шуметь в фоне.
+        registry.add("app.notifications.relay.enabled", () -> false);
+        registry.add("app.frontend-base-url", () -> "http://frontend.test");
+        // Подменённый в тестах JavaMailSender не даёт health-индикатору SMTP-соединения.
+        registry.add("management.health.mail.enabled", () -> false);
     }
 
     private static String minioUrl() {

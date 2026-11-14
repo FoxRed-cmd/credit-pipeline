@@ -43,6 +43,16 @@ spring:
           - ru.vivt.creditpipeline.pipeline.adapter.temporal.workflow.ApplicationWorkflowImpl
         activity-beans:
           - pipelineActivities
+  mail:
+    # Mailpit на стенде; таймауты конечные, иначе шедуллер outbox зависнет на мёртвом SMTP.
+    host: ${SPRING_MAIL_HOST:localhost}
+    port: ${SPRING_MAIL_PORT:1025}
+    properties:
+      mail:
+        smtp:
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
 
 management:
   endpoints:
@@ -61,6 +71,15 @@ springdoc:
     url: /openapi.yaml
 
 app:
+  frontend-base-url: ${APP_FRONTEND_BASE_URL:http://localhost:5173}
+  notifications:
+    mail:
+      from: ${APP_MAIL_FROM:noreply@credit-pipeline.local}
+    relay:
+      # Почтовый outbox: пачка до 20 писем раз в 30 секунд (ADR 0011).
+      enabled: ${APP_NOTIFICATIONS_RELAY_ENABLED:true}
+      interval: 30s
+      batch-size: 20
   pipeline:
     relay:
       # Фоновый релей outbox команд воркфлоу (тикет 22): пачка раз в 2 секунды.

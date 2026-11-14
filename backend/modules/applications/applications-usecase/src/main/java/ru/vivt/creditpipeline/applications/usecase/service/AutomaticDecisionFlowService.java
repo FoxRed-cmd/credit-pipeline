@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException;
 import ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException;
 import ru.vivt.creditpipeline.applications.api.event.ApplicationApprovedEvent;
+import ru.vivt.creditpipeline.applications.api.event.ApplicationDecisionMadeEvent;
 import ru.vivt.creditpipeline.applications.api.model.AutomaticDecision;
 import ru.vivt.creditpipeline.applications.api.port.ApplicationDecisionFlow;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationEvent;
@@ -60,8 +61,18 @@ public class AutomaticDecisionFlowService implements ApplicationDecisionFlow {
         history.append(new StatusHistory(
                 null, saved.id(), application.status(), target, event.code(), reason, null, null, now));
         ApplicationStatusEvents.publish(events, saved, now);
-        if (target == ApplicationStatus.APPROVED) {
-            events.publishEvent(new ApplicationApprovedEvent(saved.id()));
+        switch (target) {
+            case APPROVED -> {
+                events.publishEvent(new ApplicationApprovedEvent(saved.id(), saved.clientId(), saved.number()));
+                events.publishEvent(
+                        new ApplicationDecisionMadeEvent(saved.id(), saved.clientId(), saved.number(), true, reason));
+            }
+            case REJECTED ->
+                events.publishEvent(
+                        new ApplicationDecisionMadeEvent(saved.id(), saved.clientId(), saved.number(), false, reason));
+            default -> {
+                // REFER_TO_OFFICER — не финальное решение: письмо о решении не отправляется.
+            }
         }
     }
 }

@@ -28,6 +28,8 @@ import ru.vivt.creditpipeline.documents.api.error.UnsupportedMediaTypeException;
 import ru.vivt.creditpipeline.identity.api.error.OtpInvalidException;
 import ru.vivt.creditpipeline.identity.api.error.OtpRateLimitedException;
 import ru.vivt.creditpipeline.identity.api.error.ReauthenticationRequiredException;
+import ru.vivt.creditpipeline.notifications.usecase.error.DeliveryNotFoundException;
+import ru.vivt.creditpipeline.notifications.usecase.error.DeliveryNotRetryableException;
 import ru.vivt.creditpipeline.notifications.usecase.error.NotificationNotFoundException;
 import ru.vivt.creditpipeline.sharedkernel.FieldValidationException;
 import ru.vivt.creditpipeline.sharedkernel.ForbiddenOperationException;
@@ -158,6 +160,21 @@ class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> notificationNotFound(NotificationNotFoundException exception) {
         return response(ApiProblems.problem(
                 HttpStatus.NOT_FOUND, "/errors/not-found", "Уведомление не найдено", exception.getMessage()));
+    }
+
+    @ExceptionHandler(DeliveryNotFoundException.class)
+    ResponseEntity<ProblemDetail> deliveryNotFound(DeliveryNotFoundException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.NOT_FOUND, "/errors/not-found", "Доставка не найдена", exception.getMessage()));
+    }
+
+    @ExceptionHandler(DeliveryNotRetryableException.class)
+    ResponseEntity<ProblemDetail> deliveryNotRetryable(DeliveryNotRetryableException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.CONFLICT,
+                "/errors/delivery-not-retryable",
+                "Повтор доставки невозможен",
+                exception.getMessage()));
     }
 
     @ExceptionHandler({MaxUploadSizeExceededException.class, DocumentTooLargeException.class})

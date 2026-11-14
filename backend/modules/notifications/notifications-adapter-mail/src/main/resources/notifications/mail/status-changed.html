@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="UTF-8" />
+    <title th:text="${subject}">Статус заявки изменён</title>
+  </head>
+  <body style="margin: 0; padding: 24px; background: #f4f5f7; font-family: Arial, sans-serif; color: #1f2328">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="560" cellpadding="0" cellspacing="0"
+                 style="background: #ffffff; border-radius: 12px; padding: 32px">
+            <tr>
+              <td>
+                <p style="margin: 0 0 8px; font-size: 13px; color: #6b7280">Кредитный конвейер</p>
+                <h1 th:text="${subject}" style="margin: 0 0 16px; font-size: 20px">Статус заявки изменён</h1>
+                <p th:text="${body}" style="margin: 0 0 24px; font-size: 15px; line-height: 1.5">
+                  Заявка перешла в новый статус.
+                </p>
+                <p style="margin: 0; font-size: 13px; color: #6b7280">
+                  Подробности — в личном кабинете.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

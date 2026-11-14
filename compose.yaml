@@ -128,6 +128,9 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
       APP_SMS_MOCK: ${APP_SMS_MOCK:-true}
       APP_IDENTITY_VERIFICATION_SECRET: ${APP_IDENTITY_VERIFICATION_SECRET:-local-demo-identity-secret}
+      APP_FRONTEND_BASE_URL: http://localhost:5173
+      SPRING_MAIL_HOST: mailpit
+      SPRING_MAIL_PORT: 1025
       TEMPORAL_ADDRESS: temporal:7233
     depends_on:
       keycloak:
@@ -135,6 +138,8 @@ services:
       postgres:
         condition: service_healthy
       minio:
+        condition: service_healthy
+      mailpit:
         condition: service_healthy
       temporal:
         condition: service_healthy
