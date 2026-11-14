@@ -3,6 +3,7 @@ package ru.vivt.creditpipeline.config.web;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -103,6 +104,22 @@ class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> offerExpired(OfferExpiredException exception) {
         return response(ApiProblems.problem(
                 HttpStatus.CONFLICT, "/errors/offer-expired", "Срок одобрения истёк", exception.getMessage()));
+    }
+
+    /**
+     * Конфликт версий — штатный исход гонки переходов, а не сбой сервера. Возвращаем
+     * {@code 409}, а не текущую карточку: намерение клиента (подписать, отказаться,
+     * отправить) после чужого перехода может быть уже недопустимым, и {@code 200} выдал бы
+     * невыполненное действие за успешное. Клиент перечитывает карточку и решает заново.
+     */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ResponseEntity<ProblemDetail> concurrentModification(OptimisticLockingFailureException exception) {
+        LOG.debug("Конфликт версий при сохранении", exception);
+        return response(ApiProblems.problem(
+                HttpStatus.CONFLICT,
+                "/errors/concurrent-modification",
+                "Заявка изменена параллельно",
+                "Заявку изменило другое действие; обновите карточку и повторите"));
     }
 
     @ExceptionHandler(IdentityVerificationRequiredException.class)

@@ -1,6 +1,7 @@
 package ru.vivt.creditpipeline.config.pipeline;
 
 import java.time.OffsetDateTime;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import ru.vivt.creditpipeline.applications.api.model.ApprovalState;
 import ru.vivt.creditpipeline.applications.usecase.port.in.ResolveApproval;
@@ -58,6 +59,14 @@ public class PipelineActivitiesAdapter implements PipelineActivities {
 
     @Override
     public ApprovalState advanceApproval(long applicationId) {
-        return resolveOffer.resolve(applicationId);
+        try {
+            return resolveOffer.resolve(applicationId);
+        } catch (OptimisticLockingFailureException conflict) {
+            // Гонку с подписью или отказом уже разрешила версия строки: переход применила
+            // другая транзакция. Это не технический сбой шага (иначе заявка ушла бы в
+            // эскалацию), поэтому перечитываем актуальное состояние и повторяем разрешение
+            // один раз — метод идемпотентен. Повторный конфликт отдаём политике ретраев.
+            return resolveOffer.resolve(applicationId);
+        }
     }
 }
