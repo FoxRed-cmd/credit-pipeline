@@ -4,7 +4,7 @@
 
 **Blocked by:** 08
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Строка `notification_deliveries` создаётся в той же транзакции, что и уведомление
 - [x] Четыре Thymeleaf-шаблона: смена статуса, запрос документов, решение, договор готов
@@ -23,3 +23,19 @@
   уходит, потому что он получает отдельное письмо о решении (при одобрении — ещё и о готовом
   договоре). Два письма об одном решении хуже, чем одно; специалисты по-прежнему получают
   `STATUS_CHANGED` на каждый переход. Зафиксировано в `docs/spec/03-api.md` §3.5.
+
+- 2026-11-14: реализовано в 013cc50, ea9de77, bad34bb.
+
+  Доставка пишется в `CreateNotificationService` в одной транзакции с уведомлением, поэтому
+  сбой SMTP не откатывает бизнес-операцию; весь outbox-цикл (шедуллер раз в 30 с с
+  `FOR UPDATE SKIP LOCKED`, диспетчер, SMTP и четыре Thymeleaf-шаблона) — новый модуль
+  `notifications-adapter-mail`, лестница повторов (1/5/15 мин, 1/6 ч, шесть попыток) —
+  доменная политика `DeliveryRetryPolicy`. Админка: `GET /api/v1/admin/deliveries` и
+  `POST /api/v1/admin/deliveries/{id}/retry` (для `SENT`/`SENDING` — 409), TypeSpec `Admin`
+  разделён на `AdminAccounts`/`AdminDeliveries`, контроллер реализует генерируемый
+  `AdminDeliveriesApi`. Доставка в Mailpit покрыта только конфигурацией и кодом
+  (`SmtpEmailSender`, `spring.mail.*`, `compose.yaml`) и проверяется вручную: автотеста на
+  реальный SMTP нет, интеграционные тесты подменяют `JavaMailSender`.
+  Проверено: `./scripts/check.sh` — зелёный (293 теста), плюс независимый прогон
+  `*ApiTest` в обратном алфавитном порядке (77 тестов). Ревью: standards — changes,
+  spec — approve; 1 блокирующее закрыто, 2 раунда фиксов.
