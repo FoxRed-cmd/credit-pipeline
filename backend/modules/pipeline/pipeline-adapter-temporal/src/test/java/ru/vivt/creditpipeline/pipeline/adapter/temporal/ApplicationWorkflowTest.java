@@ -3,6 +3,7 @@ package ru.vivt.creditpipeline.pipeline.adapter.temporal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
+import io.temporal.api.enums.v1.WorkflowExecutionStatus;
 import io.temporal.api.enums.v1.WorkflowIdReusePolicy;
 import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowExecutionAlreadyStarted;
@@ -19,11 +21,13 @@ import io.temporal.testing.TestWorkflowEnvironment;
 import io.temporal.worker.Worker;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import ru.vivt.creditpipeline.applications.api.model.ApprovalState;
+import ru.vivt.creditpipeline.applications.api.model.EscalationOutcome;
 import ru.vivt.creditpipeline.decision.api.model.DecisionResult;
 import ru.vivt.creditpipeline.documents.api.model.DocumentCheckResult;
 import ru.vivt.creditpipeline.pipeline.adapter.temporal.activity.PipelineActivities;
@@ -52,6 +56,7 @@ class ApplicationWorkflowTest {
         // аннотацию только на исходном интерфейсе — мок создаётся без аннотаций.
         activities = mock(PipelineActivities.class, withSettings().withoutAnnotations());
         when(activities.runScoring(anyLong())).thenReturn(ScoringStepResult.CALCULATED);
+        when(activities.escalate(anyLong(), anyString())).thenReturn(EscalationOutcome.ESCALATED);
 
         Worker worker = testEnv.newWorker(PipelineTaskQueues.APPLICATION);
         worker.registerWorkflowImplementationTypes(ApplicationWorkflowImpl.class);
@@ -177,6 +182,137 @@ class ApplicationWorkflowTest {
     }
 
     @Test
+    void failedStepIsEscalatedAfterAllAttemptsAndTheWorkflowKeepsWaiting() throws Exception {
+        when(activities.checkDocumentPackage(9)).thenReturn(DocumentCheckResult.COMPLETE);
+        when(activities.runScoring(9)).thenThrow(new IllegalStateException("БКИ недоступно"));
+
+        ApplicationWorkflow workflow = start(9);
+        testEnv.sleep(Duration.ofSeconds(30));
+
+        verify(activities, times(5)).runScoring(9);
+        verify(activities).escalate(9, "runScoring");
+        verify(activities, never()).applyDecision(9);
+        assertThat(WorkflowStub.fromTyped(workflow).describe().getStatus())
+                .isEqualTo(WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_RUNNING);
+    }
+
+    @Test
+    void officerDecisionAfterEscalationContinuesThePipeline() throws Exception {
+        when(activities.checkDocumentPackage(10)).thenReturn(DocumentCheckResult.COMPLETE);
+        when(activities.runScoring(10))
+                .thenThrow(new IllegalStateException("БКИ недоступно"))
+                .thenThrow(new IllegalStateException("БКИ недоступно"))
+                .thenThrow(new IllegalStateException("БКИ недоступно"))
+                .thenThrow(new IllegalStateException("БКИ недоступно"))
+                .thenThrow(new IllegalStateException("БКИ недоступно"))
+                .thenReturn(ScoringStepResult.CALCULATED);
+        when(activities.applyDecision(10)).thenReturn(DecisionResult.REJECTED);
+
+        ApplicationWorkflow workflow = start(10);
+        testEnv.sleep(Duration.ofSeconds(30));
+        verify(activities).escalate(10, "runScoring");
+
+        // Специалист пересчитал скоринг: активность шага повторяется по сигналу.
+        workflow.officerDecision();
+
+        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.REJECTED);
+        verify(activities, times(6)).runScoring(10);
+        verify(activities).applyDecision(10);
+    }
+
+    @Test
+    void nonRetryableFailureIsEscalatedAfterTheFirstAttempt() throws Exception {
+        when(activities.checkDocumentPackage(11)).thenReturn(DocumentCheckResult.COMPLETE);
+        when(activities.runScoring(11)).thenThrow(new IllegalArgumentException("некорректные условия"));
+
+        start(11);
+        testEnv.sleep(Duration.ofSeconds(1));
+
+        verify(activities, times(1)).runScoring(11);
+        verify(activities).escalate(11, "runScoring");
+    }
+
+    @Test
+    void failedDocumentCheckIsEscalatedAsItsOwnStep() throws Exception {
+        when(activities.checkDocumentPackage(12)).thenThrow(new IllegalStateException("хранилище недоступно"));
+
+        start(12);
+        testEnv.sleep(Duration.ofSeconds(30));
+
+        verify(activities, times(5)).checkDocumentPackage(12);
+        verify(activities).escalate(12, "checkDocumentPackage");
+        verify(activities, never()).runScoring(12);
+    }
+
+    @Test
+    void escalationOutsidePipelineStepsDoesNotWaitForOfficer() throws Exception {
+        when(activities.checkDocumentPackage(13)).thenReturn(DocumentCheckResult.COMPLETE);
+        when(activities.runScoring(13)).thenThrow(failures(5)).thenReturn(ScoringStepResult.CALCULATED);
+        // Параллельное действие уже увело заявку дальше: эскалация неприменима.
+        when(activities.escalate(13, "runScoring")).thenReturn(EscalationOutcome.NOT_APPLICABLE);
+        when(activities.applyDecision(13)).thenReturn(DecisionResult.REJECTED);
+
+        ApplicationWorkflow workflow = start(13);
+
+        // Сигнала офицера нет: воркфлоу перечитывает состояние и продолжает сам.
+        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.REJECTED);
+        verify(activities, times(6)).runScoring(13);
+        verify(activities).applyDecision(13);
+    }
+
+    @Test
+    void escalationActivityFailureKeepsTheWorkflowAliveAndRetries() throws Exception {
+        when(activities.checkDocumentPackage(14)).thenReturn(DocumentCheckResult.COMPLETE);
+        when(activities.runScoring(14)).thenThrow(failures(10)).thenReturn(ScoringStepResult.CALCULATED);
+        // Первая эскалация не прошла (БД недоступна), вторая — успешна.
+        when(activities.escalate(14, "runScoring")).thenThrow(failures(5)).thenReturn(EscalationOutcome.ESCALATED);
+        when(activities.applyDecision(14)).thenReturn(DecisionResult.REJECTED);
+
+        ApplicationWorkflow workflow = start(14);
+        testEnv.sleep(Duration.ofMinutes(5));
+
+        verify(activities, times(10)).runScoring(14);
+        verify(activities, times(6)).escalate(14, "runScoring");
+        assertThat(WorkflowStub.fromTyped(workflow).describe().getStatus())
+                .isEqualTo(WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_RUNNING);
+
+        workflow.officerDecision();
+
+        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.REJECTED);
+        verify(activities, times(11)).runScoring(14);
+    }
+
+    @Test
+    void issuanceFailureKeepsTheWorkflowAliveUntilManualIssuance() throws Exception {
+        when(activities.checkDocumentPackage(15)).thenReturn(DocumentCheckResult.COMPLETE);
+        when(activities.applyDecision(15)).thenReturn(DecisionResult.APPROVED);
+        when(activities.approvalDeadline(15)).thenReturn(OffsetDateTime.now().plusDays(14));
+        CountDownLatch retryStarted = new CountDownLatch(1);
+        CountDownLatch retryHeld = new CountDownLatch(1);
+        when(activities.advanceApproval(15)).thenThrow(failures(5)).thenAnswer(invocation -> {
+            // Удерживаем повторный вызов, чтобы проверить живой воркфлоу.
+            retryStarted.countDown();
+            retryHeld.await(10, TimeUnit.SECONDS);
+            return ApprovalState.ISSUED;
+        });
+
+        ApplicationWorkflow workflow = start(15);
+        testEnv.sleep(Duration.ofSeconds(1));
+        workflow.issuedManually();
+        // Пять попыток выдачи исчерпаны: воркфлоу ловит сбой и остаётся живым.
+        testEnv.sleep(Duration.ofMinutes(5));
+
+        assertThat(WorkflowStub.fromTyped(workflow).describe().getStatus())
+                .isEqualTo(WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_RUNNING);
+
+        workflow.issuedManually();
+        assertThat(retryStarted.await(10, TimeUnit.SECONDS)).isTrue();
+        retryHeld.countDown();
+
+        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.ISSUED);
+    }
+
+    @Test
     void repeatedStartDoesNotCreateSecondInstance() {
         when(activities.checkDocumentPackage(4)).thenReturn(DocumentCheckResult.COMPLETE);
         when(activities.applyDecision(4)).thenReturn(DecisionResult.UNDER_REVIEW);
@@ -203,6 +339,15 @@ class ApplicationWorkflowTest {
 
     private WorkflowClient client() {
         return testEnv.getWorkflowClient();
+    }
+
+    /** Последовательность одинаковых технических сбоев для политики ретраев активности. */
+    private static IllegalStateException[] failures(int count) {
+        IllegalStateException[] failures = new IllegalStateException[count];
+        for (int attempt = 0; attempt < count; attempt++) {
+            failures[attempt] = new IllegalStateException("Сервис временно недоступен");
+        }
+        return failures;
     }
 
     private static WorkflowOptions options(long applicationId) {

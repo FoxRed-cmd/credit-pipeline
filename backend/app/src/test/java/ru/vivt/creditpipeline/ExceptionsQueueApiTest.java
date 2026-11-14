@@ -108,6 +108,51 @@ class ExceptionsQueueApiTest extends ApiIntegrationTest {
     }
 
     @Test
+    void technicalFailureEscalatesToReviewAndRecordsTheReason() throws Exception {
+        Session client = newClient();
+        long applicationId = submitWithPackage(client);
+        forceStatus(applicationId, "SCORING");
+        String reason = "Технический сбой шага runScoring: заявка переведена в очередь исключений";
+
+        pipelineActivities.escalate(applicationId, "runScoring");
+        // Повтор активности после коммита идемпотентен и не добавляет вторую историю.
+        pipelineActivities.escalate(applicationId, "runScoring");
+
+        var card = get("/api/v1/applications/" + applicationId, token("OFFICER"));
+        assertThat((String) JsonPath.read(card.body(), "$.status")).isEqualTo("UNDER_REVIEW");
+        assertThat(JsonPath.<List<String>>read(card.body(), "$.history[*].event"))
+                .endsWith("escalate");
+        assertThat((String) JsonPath.read(card.body(), "$.history[-1].comment")).isEqualTo(reason);
+        assertThat((String) JsonPath.read(card.body(), "$.history[-1].changedBy"))
+                .isNull();
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from applications.application_status_history "
+                                + "where application_id = ? and event = 'escalate'",
+                        Integer.class,
+                        applicationId))
+                .isEqualTo(1);
+
+        var audit = jdbc.queryForMap(
+                "select actor_id, action, details->>'reason' as reason, details->>'actor' as actor "
+                        + "from audit.audit_log where entity_type = 'CreditApplication' and entity_id = ? "
+                        + "and action = 'STATUS_CHANGE' order by id desc limit 1",
+                applicationId);
+        assertThat(audit.get("actor_id")).isNull();
+        assertThat(audit.get("action")).isEqualTo("STATUS_CHANGE");
+        assertThat(audit.get("actor")).isEqualTo("система");
+        assertThat(audit.get("reason")).isEqualTo(reason);
+
+        // Офицер пересчитал скоринг: шаг повторился через реальный REST, а не сигнал.
+        var rerun = post("/api/v1/applications/" + applicationId + "/scoring", token("OFFICER"), "");
+        assertThat(rerun.statusCode()).isEqualTo(200);
+        assertThat((String) JsonPath.read(rerun.body(), "$.recommendation")).isEqualTo("MANUAL_REVIEW");
+        var reread = get("/api/v1/applications/" + applicationId, token("OFFICER"));
+        assertThat((String) JsonPath.read(reread.body(), "$.status")).isEqualTo("UNDER_REVIEW");
+        assertThat(JsonPath.<List<String>>read(reread.body(), "$.history[*].event"))
+                .endsWith("escalate", "rerunScoring", "referToOfficer");
+    }
+
+    @Test
     void requestDocumentsMovesExceptionToNeedsDocumentsAndNotifiesClient() throws Exception {
         Session client = newClient();
         long applicationId = submitWithPackage(client);
