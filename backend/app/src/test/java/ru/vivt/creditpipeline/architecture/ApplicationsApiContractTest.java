@@ -38,6 +38,7 @@ class ApplicationsApiContractTest {
                         "ru.vivt.creditpipeline.applications.api.port.ApplicationDocumentFlow",
                         "ru.vivt.creditpipeline.applications.api.port.ApplicationScoringView",
                         "ru.vivt.creditpipeline.applications.api.port.ApplicationDecisionFlow",
+                        "ru.vivt.creditpipeline.applications.api.port.ApplicationEscalation",
                         "ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException",
                         "ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException",
                         "ru.vivt.creditpipeline.applications.api.error.BorrowerProfileRequiredException");

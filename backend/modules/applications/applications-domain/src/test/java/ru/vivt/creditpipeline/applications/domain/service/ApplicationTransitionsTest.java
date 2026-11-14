@@ -71,6 +71,9 @@ class ApplicationTransitionsTest {
                         ApplicationStatus.SCORING, ApplicationEvent.REJECT_AUTOMATICALLY, ApplicationStatus.REJECTED),
                 Arguments.of(
                         ApplicationStatus.SCORING, ApplicationEvent.REFER_TO_OFFICER, ApplicationStatus.UNDER_REVIEW),
+                Arguments.of(
+                        ApplicationStatus.DOCUMENT_CHECK, ApplicationEvent.ESCALATE, ApplicationStatus.UNDER_REVIEW),
+                Arguments.of(ApplicationStatus.SCORING, ApplicationEvent.ESCALATE, ApplicationStatus.UNDER_REVIEW),
                 Arguments.of(ApplicationStatus.APPROVED, ApplicationEvent.EXPIRE_OFFER, ApplicationStatus.EXPIRED),
                 Arguments.of(ApplicationStatus.CONTRACT_SIGNED, ApplicationEvent.ISSUE, ApplicationStatus.ISSUED));
     }
@@ -137,6 +140,7 @@ class ApplicationTransitionsTest {
         assertThat(ApplicationEvent.APPROVE_AUTOMATICALLY.code()).isEqualTo("approveAutomatically");
         assertThat(ApplicationEvent.REJECT_AUTOMATICALLY.code()).isEqualTo("rejectAutomatically");
         assertThat(ApplicationEvent.REFER_TO_OFFICER.code()).isEqualTo("referToOfficer");
+        assertThat(ApplicationEvent.ESCALATE.code()).isEqualTo("escalate");
         assertThat(ApplicationEvent.RERUN_SCORING.code()).isEqualTo("rerunScoring");
         assertThat(ApplicationEvent.APPROVE.code()).isEqualTo("approve");
         assertThat(ApplicationEvent.REJECT.code()).isEqualTo("reject");
@@ -169,12 +173,15 @@ class ApplicationTransitionsTest {
         return switch (from) {
             case SUBMITTED -> event == ApplicationEvent.AUTO_CHECK;
             case DOCUMENT_CHECK ->
-                event == ApplicationEvent.REQUEST_DOCUMENTS || event == ApplicationEvent.START_SCORING;
+                event == ApplicationEvent.REQUEST_DOCUMENTS
+                        || event == ApplicationEvent.START_SCORING
+                        || event == ApplicationEvent.ESCALATE;
             case NEEDS_DOCUMENTS -> event == ApplicationEvent.RESUBMIT;
             case SCORING ->
                 event == ApplicationEvent.APPROVE_AUTOMATICALLY
                         || event == ApplicationEvent.REJECT_AUTOMATICALLY
-                        || event == ApplicationEvent.REFER_TO_OFFICER;
+                        || event == ApplicationEvent.REFER_TO_OFFICER
+                        || event == ApplicationEvent.ESCALATE;
             case APPROVED -> event == ApplicationEvent.EXPIRE_OFFER;
             case CONTRACT_SIGNED -> event == ApplicationEvent.ISSUE;
             default -> false;

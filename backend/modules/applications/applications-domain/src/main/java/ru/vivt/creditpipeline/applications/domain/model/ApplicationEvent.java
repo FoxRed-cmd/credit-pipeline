@@ -10,6 +10,7 @@ public enum ApplicationEvent {
     APPROVE_AUTOMATICALLY("approveAutomatically"),
     REJECT_AUTOMATICALLY("rejectAutomatically"),
     REFER_TO_OFFICER("referToOfficer"),
+    ESCALATE("escalate"),
     RERUN_SCORING("rerunScoring"),
     APPROVE("approve"),
     REJECT("reject"),

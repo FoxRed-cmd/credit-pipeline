@@ -60,6 +60,16 @@ public final class ApplicationTransitions {
                     ApplicationStatus.UNDER_REVIEW,
                     Initiator.SYSTEM),
             new Transition(
+                    ApplicationStatus.DOCUMENT_CHECK,
+                    ApplicationEvent.ESCALATE,
+                    ApplicationStatus.UNDER_REVIEW,
+                    Initiator.SYSTEM),
+            new Transition(
+                    ApplicationStatus.SCORING,
+                    ApplicationEvent.ESCALATE,
+                    ApplicationStatus.UNDER_REVIEW,
+                    Initiator.SYSTEM),
+            new Transition(
                     ApplicationStatus.UNDER_REVIEW,
                     ApplicationEvent.RERUN_SCORING,
                     ApplicationStatus.SCORING,
