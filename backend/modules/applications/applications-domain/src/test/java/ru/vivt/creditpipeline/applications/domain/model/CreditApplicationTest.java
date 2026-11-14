@@ -2,6 +2,7 @@ package ru.vivt.creditpipeline.applications.domain.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.lang.reflect.RecordComponent;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -28,6 +29,17 @@ class CreditApplicationTest {
 
         assertThat(approved.approvalExpired(NOW.plusDays(14))).isTrue();
         assertThat(draft.approvalExpired(NOW)).isTrue();
+    }
+
+    /**
+     * Версия строки — инфраструктурная деталь оптимистичной блокировки (ADR 0018 §4):
+     * в доменный агрегат она не протекает.
+     */
+    @Test
+    void aggregateHasNoInfrastructureVersion() {
+        assertThat(CreditApplication.class.getRecordComponents())
+                .extracting(RecordComponent::getName)
+                .doesNotContain("version");
     }
 
     private static CreditApplication application(ApplicationStatus status) {
