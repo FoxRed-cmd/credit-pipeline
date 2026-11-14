@@ -4,9 +4,8 @@
 отдельная инфраструктурная таблица outbox команд `pipeline.workflow_commands` (ADR
 [0018](../adr/0018-temporal-for-pipeline-orchestration.md)), PostgreSQL 16, миграции
 Flyway по схемам модулей (ADR
-[0017](../adr/0017-maven-modules-and-schema-per-module.md)). Сейчас созданы 14 таблиц;
-`credit_contracts` и `identity_verifications` появятся вместе с их первым сценарием,
-а не заранее.
+[0017](../adr/0017-maven-modules-and-schema-per-module.md)). Сейчас созданы 15 таблиц;
+`credit_contracts` появится вместе с договорами, а `identity_verifications` создана тикетом 20.
 В плане (п. 5.3) значилось 11 таблиц: добавлены `interest_rates` (ставки по скоринговому
 диапазону), `scoring_runs` (история расчётов, нужна из-за перезапуска скоринга),
 `notification_deliveries` (outbox почтовых отправлений с повторами) и
@@ -31,7 +30,7 @@ Flyway по схемам модулей (ADR
 | 12  | `audit_log`                  | `audit`                 | `audit`                 | журнал действий                          | создана |
 | 13  | `interest_rates`             | `decision`              | `decision`              | справочник ставок по диапазону балла     | создана |
 | 14  | `notification_deliveries`    | `notifications`         | `notifications`         | outbox почтовых отправлений и повторы    | создана |
-| 15  | `identity_verifications`     | `identity_verification` | `identity-verification` | подтверждения личности перед подписанием | позже   |
+| 15  | `identity_verifications`     | `identity_verification` | `identity-verification` | подтверждения личности перед подписанием | создана |
 | 16  | `workflow_commands`          | `pipeline`              | `pipeline`              | outbox команд воркфлоу и повторы         | создана |
 
 Связи логические: `users 1—1 clients`, `users 1—1 employees`,
@@ -339,9 +338,9 @@ JPA-связью с `accounts.users`: история должна читатьс
 подтверждения личности через outbox не идут: клиент ждёт код синхронно, а очередь с
 повторами для этого не подходит (см. таблицу 2.15).
 
-### 2.15. `identity_verification.identity_verifications` (позже)
+### 2.15. `identity_verification.identity_verifications`
 
-Таблица появится вместе с модулем `identity-verification`; сейчас не создаётся.
+Создана вместе с модулем `identity-verification` (миграция `V9000`).
 Подтверждение личности перед подписанием (спека 01, §3.3). Одна строка — одна попытка:
 отправка кода и её результат. Действующее подтверждение — последняя строка со
 `status = 'CONFIRMED'` и `valid_until > now()`.
@@ -416,6 +415,7 @@ SHA-256 здесь недостаточен: у шестизначного ко�
 | `V6000__scoring_schema.sql`       | `scoring`       | `scoring`       | `CREATE SCHEMA`; `scoring_runs` без cross-schema FK                                                                                    |
 | `V7000__decision_schema.sql`      | `decision`      | `decision`      | `CREATE SCHEMA`; `credit_decisions`, `interest_rates` и ставки по диапазонам                                                           |
 | `V8000__audit_schema.sql`         | `audit`         | `audit`         | `CREATE SCHEMA`; `audit_log`                                                                                                           |
+| `V9000__identity_verification_schema.sql` | `identity-verification` | `identity_verification` | `CREATE SCHEMA`; `identity_verifications` без cross-schema FK                                                                 |
 | `V10000__workflow_commands.sql`   | `pipeline`      | `pipeline`      | `CREATE SCHEMA`; `workflow_commands` — outbox команд Temporal; `application_id` без FK                                                 |
 
 Правила:
@@ -429,10 +429,9 @@ SHA-256 здесь недостаточен: у шестизначного ко�
 credit_applications`, `notification_deliveries → notifications`);
 - версии разведены диапазонами: `accounts` 1000–1999, `clients` 2000–2999,
   `applications` 3000–3999, `documents` 4000–4999, `notifications` 5000–5999,
-  `scoring` 6000–6999, `decision` 7000–7999, `audit` 8000–8999, `pipeline` 10000–10999;
-  9000–9999 оставлены будущему `identity-verification`;
-- таблицы оставшихся будущих модулей (`credit_contracts`, `identity_verifications`)
-  появятся вместе с их первым сценарием.
+  `scoring` 6000–6999, `decision` 7000–7999, `audit` 8000–8999,
+  `identity_verification` 9000–9999, `pipeline` 10000–10999;
+- таблица оставшегося будущего модуля (`credit_contracts`) появится вместе с договорами.
 
 Старая `V1__schema.sql` удалена вместе с 15 таблицами в `public`. Локальную и тестовую БД
 нужно пересоздать (`./run.sh down -v && ./run.sh up`): миграции несовместимы по checksum,

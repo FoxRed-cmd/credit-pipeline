@@ -112,6 +112,8 @@ public abstract class ApiIntegrationTest {
         registry.add("app.documents.access-key", () -> "minioadmin");
         registry.add("app.documents.secret-key", () -> "minioadmin");
         registry.add("app.documents.bucket", () -> "documents");
+        registry.add("app.sms.mock", () -> true);
+        registry.add("app.identity-verification.secret", () -> "test-identity-secret");
         // Интеграционные тесты не поднимают Temporal: воркеры и релей outbox выключены,
         // клиент создаётся лениво и не стучится в localhost:7233.
         registry.add("spring.temporal.start-workers", () -> false);
@@ -216,7 +218,17 @@ public abstract class ApiIntegrationTest {
         return token(ISSUER, subject, email, role, expiresAt);
     }
 
+    protected String token(UUID subject, String email, String role, Instant authTime, Instant expiresAt)
+            throws Exception {
+        return token(ISSUER, subject, email, role, authTime, expiresAt);
+    }
+
     protected String token(String issuer, UUID subject, String email, String role, Instant expiresAt) throws Exception {
+        return token(issuer, subject, email, role, Instant.now(), expiresAt);
+    }
+
+    protected String token(String issuer, UUID subject, String email, String role, Instant authTime, Instant expiresAt)
+            throws Exception {
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
                 .issuer(issuer)
                 .subject(subject.toString())
@@ -224,6 +236,7 @@ public abstract class ApiIntegrationTest {
                 .expirationTime(Date.from(expiresAt))
                 .claim("email", email)
                 .claim("realm_access", Map.of("roles", List.of(role)))
+                .claim("auth_time", authTime.getEpochSecond())
                 .build();
         SignedJWT jwt = new SignedJWT(
                 new JWSHeader.Builder(JWSAlgorithm.RS256)

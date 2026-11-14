@@ -1,5 +1,7 @@
 package ru.vivt.creditpipeline.applications.usecase.service;
 
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -19,6 +21,8 @@ import ru.vivt.creditpipeline.applications.usecase.port.out.StatusHistoryReposit
 import ru.vivt.creditpipeline.applications.usecase.result.ApplicationCard;
 import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
 import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
+import ru.vivt.creditpipeline.identity.api.model.IdentityVerificationSummary;
+import ru.vivt.creditpipeline.identity.api.port.IdentityVerificationQuery;
 
 @Service
 @Transactional
@@ -30,6 +34,8 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
     private final BorrowerProfileRepository borrowerProfiles;
     private final StatusHistoryRepository history;
     private final ApplicationDocumentsView documents;
+    private final IdentityVerificationQuery identityVerifications;
+    private final Clock clock;
 
     public GetApplicationCardService(
             CurrentUserQuery currentUserQuery,
@@ -37,13 +43,17 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
             ClientDirectory clients,
             BorrowerProfileRepository borrowerProfiles,
             StatusHistoryRepository history,
-            ApplicationDocumentsView documents) {
+            ApplicationDocumentsView documents,
+            IdentityVerificationQuery identityVerifications,
+            Clock clock) {
         this.currentUserQuery = currentUserQuery;
         this.access = access;
         this.clients = clients;
         this.borrowerProfiles = borrowerProfiles;
         this.history = history;
         this.documents = documents;
+        this.identityVerifications = identityVerifications;
+        this.clock = clock;
     }
 
     @Override
@@ -55,17 +65,26 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
                         "У заявки %d нет клиента %d".formatted(application.id(), application.clientId())));
         BorrowerProfile profile = borrowerProfiles.findByApplicationId(id).orElse(null);
         List<StatusHistory> changes = history.findByApplicationId(id);
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        IdentityVerificationSummary identityVerification =
+                identityVerifications.findLastConfirmed(id).orElse(null);
+        boolean identityValid = identityVerifications.hasValidVerification(id, now.toInstant());
         return new ApplicationCard(
                 application,
                 client,
                 profile,
                 documents.list(id),
                 changes,
-                allowedOperations(application, account.role(), profile != null));
+                identityVerification,
+                allowedOperations(application, account.role(), profile != null, identityValid, now));
     }
 
     private static List<String> allowedOperations(
-            CreditApplication application, Role role, boolean hasBorrowerProfile) {
+            CreditApplication application,
+            Role role,
+            boolean hasBorrowerProfile,
+            boolean identityValid,
+            OffsetDateTime now) {
         if (role != Role.CLIENT) {
             return List.of();
         }
@@ -76,6 +95,11 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
             if (hasBorrowerProfile) {
                 operations.add("submit");
             }
+        }
+        if (status == ApplicationStatus.APPROVED
+                && application.approvalExpiresAt() != null
+                && application.approvalExpiresAt().isAfter(now)) {
+            operations.add(identityValid ? "sign" : "verifyIdentity");
         }
         if (ApplicationDocumentPolicy.canUpload(status)) {
             operations.add("uploadDocuments");

@@ -28,6 +28,7 @@ spring:
       - classpath:db/migration/decision
       - classpath:db/migration/audit
       - classpath:db/migration/pipeline
+      - classpath:db/migration/identity_verification
   servlet:
     multipart:
       max-file-size: 10MB
@@ -80,3 +81,9 @@ app:
     bucket: ${APP_DOCUMENTS_BUCKET:documents}
     region: ${APP_DOCUMENTS_REGION:us-east-1}
     presigned-ttl: 5m
+  sms:
+    # Демо-профиль: APP_SMS_MOCK=true пишет код в лог и возвращает debugCode.
+    mock: ${APP_SMS_MOCK:false}
+  identity-verification:
+    # Серверный секрет HMAC для OTP; в демо задаётся в compose, в бою — из окружения.
+    secret: ${APP_IDENTITY_VERIFICATION_SECRET:}

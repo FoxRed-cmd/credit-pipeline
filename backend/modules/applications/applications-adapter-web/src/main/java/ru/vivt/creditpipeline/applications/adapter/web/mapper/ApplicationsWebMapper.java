@@ -10,9 +10,13 @@ import ru.vivt.creditpipeline.api.model.ApplicationDto;
 import ru.vivt.creditpipeline.api.model.ApplicationListItemDto;
 import ru.vivt.creditpipeline.api.model.BorrowerProfileDto;
 import ru.vivt.creditpipeline.api.model.ClientDto;
+import ru.vivt.creditpipeline.api.model.ContractDto;
 import ru.vivt.creditpipeline.api.model.CreateApplicationRequest;
 import ru.vivt.creditpipeline.api.model.DocumentDto;
 import ru.vivt.creditpipeline.api.model.DocumentType;
+import ru.vivt.creditpipeline.api.model.IdentityChallengeDto;
+import ru.vivt.creditpipeline.api.model.IdentityVerificationDto;
+import ru.vivt.creditpipeline.api.model.NotificationChannel;
 import ru.vivt.creditpipeline.api.model.StatusChangeDto;
 import ru.vivt.creditpipeline.api.model.UpdateApplicationRequest;
 import ru.vivt.creditpipeline.api.model.UpsertBorrowerProfileRequest;
@@ -24,7 +28,11 @@ import ru.vivt.creditpipeline.applications.usecase.command.CreateApplicationComm
 import ru.vivt.creditpipeline.applications.usecase.command.UpdateApplicationCommand;
 import ru.vivt.creditpipeline.applications.usecase.command.UpsertBorrowerProfileCommand;
 import ru.vivt.creditpipeline.applications.usecase.result.ApplicationListItem;
+import ru.vivt.creditpipeline.applications.usecase.result.ContractView;
 import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
+import ru.vivt.creditpipeline.identity.api.model.IdentityChallenge;
+import ru.vivt.creditpipeline.identity.api.model.IdentityVerificationResult;
+import ru.vivt.creditpipeline.identity.api.model.IdentityVerificationSummary;
 
 @Mapper(
         componentModel = "spring",
@@ -73,8 +81,23 @@ public interface ApplicationsWebMapper {
 
     UpsertBorrowerProfileCommand toCommand(UpsertBorrowerProfileRequest request);
 
+    IdentityChallengeDto toChallenge(IdentityChallenge challenge);
+
+    @Mapping(target = "channel", source = "channel", qualifiedByName = "notificationChannel")
+    IdentityVerificationDto toIdentityVerification(IdentityVerificationResult result);
+
+    @Mapping(target = "channel", source = "channel", qualifiedByName = "notificationChannel")
+    IdentityVerificationDto toIdentityVerification(IdentityVerificationSummary summary);
+
+    ContractDto toContract(ContractView contract);
+
     @Named("documentType")
     default DocumentType documentType(String code) {
         return DocumentType.valueOf(code);
+    }
+
+    @Named("notificationChannel")
+    default NotificationChannel notificationChannel(String code) {
+        return NotificationChannel.valueOf(code);
     }
 }

@@ -79,6 +79,10 @@ app  →  adapter/*  →  usecase  →  domain
 | `audit` (позже) | `audit` | `audit_log` |
 | `identity-verification` (позже) | `identity_verification` | `identity_verifications` |
 
+> **Обновление (тикет 20):** модуль `identity-verification` реализован как Maven-агрегатор
+> (`api`, `domain`, `usecase`, `adapter-persistence`, `adapter-sms`) со схемой
+> `identity_verification`; пометка «позже» в таблице выше историческая.
+
 `public` остаётся только под `flyway_schema_history`. Между схемами нет внешних ключей:
 модули ссылаются друг на друга идентификаторами, а существование ссылки проверяет сервис.
 Каскадов между модулями нет; удаление клиента или заявки не является сценарием системы.

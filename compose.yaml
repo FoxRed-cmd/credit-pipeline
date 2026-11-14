@@ -126,6 +126,8 @@ services:
       APP_DOCUMENTS_PUBLIC_ENDPOINT: http://localhost:9000
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      APP_SMS_MOCK: ${APP_SMS_MOCK:-true}
+      APP_IDENTITY_VERIFICATION_SECRET: ${APP_IDENTITY_VERIFICATION_SECRET:-local-demo-identity-secret}
       TEMPORAL_ADDRESS: temporal:7233
     depends_on:
       keycloak:

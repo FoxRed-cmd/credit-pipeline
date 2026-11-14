@@ -61,6 +61,9 @@ class ArchitectureTest {
     static final ArchRule pipelineApiMustBeLeaf = ArchitectureRules.PIPELINE_API_MUST_BE_LEAF;
 
     @ArchTest
+    static final ArchRule identityApiMustBeLeaf = ArchitectureRules.IDENTITY_API_MUST_BE_LEAF;
+
+    @ArchTest
     static final ArchRule pipelineMustSeeOnlyOtherModuleApis =
             ArchitectureRules.PIPELINE_MUST_SEE_ONLY_OTHER_MODULE_APIS;
 
@@ -113,6 +116,9 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule auditDomainMustBeFrameworkFree = ArchitectureRules.AUDIT_DOMAIN_MUST_BE_FRAMEWORK_FREE;
+
+    @ArchTest
+    static final ArchRule identityDomainMustBeFrameworkFree = ArchitectureRules.IDENTITY_DOMAIN_MUST_BE_FRAMEWORK_FREE;
 
     @ArchTest
     static final ArchRule notificationsEventAdapterMustNotUseApplicationsInternals =

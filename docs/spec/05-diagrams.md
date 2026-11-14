@@ -74,8 +74,8 @@
 > `notifications.domain.model` (`Notification`, `NotificationType`). Статусы, события
 > и переходы — `applications.domain.service` (`ApplicationStatus`, `ApplicationEvent`,
 > `ApplicationTransitions`); `ApplicationStatusHistory` в коде называется `StatusHistory`.
-> Классы будущего модуля `identity` остаются в целевой модели и появятся вместе с ним;
-> `scoring`, `decision` и `audit` уже реализованы как Maven-модули.
+> `identity` реализован как Maven-модуль `identity-verification`; `scoring`, `decision`
+> и `audit` тоже уже реализованы.
 
 **Пакеты и классы (26 из перечня + 2 служебных типа):**
 
@@ -86,7 +86,10 @@
 | `applications.domain.model`           | `CreditApplication`, `BorrowerProfile`, `StatusHistory`           |
 | `notifications.domain.model`          | `Notification`, `NotificationType`                                |
 | `audit.domain.model`                  | `AuditRecord`                                                     |
-| `identity.domain.model` (позже)       | `IdentityVerification`                                            |
+| `identity.domain.model`               | `IdentityVerification`, `IdentityVerificationStatus`              |
+| `identity.domain.service`             | `IdentityCodeHasher`, `PhoneMasker`                              |
+| `identity.usecase.service`            | `StartIdentityVerificationService`, `ConfirmIdentityVerificationService` |
+| `identity.usecase.port.out`           | `SmsGateway`                                                      |
 | `applications.domain.service`         | `ApplicationStatus`, `ApplicationEvent`, `ApplicationTransitions` |
 | `scoring.domain.model`                | `ScoringRun`, `ScoringProfile`, `BureauReport`                    |
 | `scoring.domain.service`              | `ScoringCalculator`                                               |
@@ -98,7 +101,6 @@
 | `documents.usecase.service`           | `UploadDocument`, `GetDocument`, `DeleteDocument`                 |
 | `notifications.usecase.service`       | `NotificationService`                                             |
 | `notifications.adapter.email` (позже) | `EmailSender`                                                     |
-| `identity` (позже)                    | `IdentityVerificationService`, `SmsGateway`                       |
 
 Служебные типы `UserProfile` и `AuditService` добавлены к перечню: без них не выполняются
 отношения наследования `Client`/`Employee → UserProfile` и зависимости

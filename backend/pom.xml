@@ -31,6 +31,7 @@
     <module>modules/decision</module>
     <module>modules/audit</module>
     <module>modules/pipeline</module>
+    <module>modules/identity-verification</module>
   </modules>
 
   <properties>
@@ -293,6 +294,31 @@
       <dependency>
         <groupId>ru.vivt.creditpipeline</groupId>
         <artifactId>pipeline-adapter-temporal</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>identity-verification-api</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>identity-verification-domain</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>identity-verification-usecase</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>identity-verification-adapter-persistence</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>identity-verification-adapter-sms</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

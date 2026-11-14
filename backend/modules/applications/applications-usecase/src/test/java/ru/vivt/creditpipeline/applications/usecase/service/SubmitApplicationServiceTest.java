@@ -45,7 +45,7 @@ class SubmitApplicationServiceTest {
     private static final long CLIENT_ID = 10L;
     private static final long APPLICATION_ID = 100L;
 
-    private final CurrentUserQuery currentUserQuery = () -> new CurrentUser(USER_ID, EMAIL, Role.CLIENT);
+    private final CurrentUserQuery currentUserQuery = () -> new CurrentUser(USER_ID, EMAIL, Role.CLIENT, null);
     private final ClientProfile client = new ClientProfile(
             CLIENT_ID,
             USER_ID,

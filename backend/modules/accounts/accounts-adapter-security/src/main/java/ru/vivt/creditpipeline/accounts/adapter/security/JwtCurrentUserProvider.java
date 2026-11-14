@@ -1,5 +1,6 @@
 package ru.vivt.creditpipeline.accounts.adapter.security;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Objects;
@@ -7,6 +8,7 @@ import java.util.UUID;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import ru.vivt.creditpipeline.accounts.api.model.Role;
@@ -43,7 +45,19 @@ public class JwtCurrentUserProvider implements CurrentUserProvider {
         if (email.isBlank()) {
             throw new AccessDeniedException("В токене нет email");
         }
-        return new AuthenticatedUser(keycloakId, email, resolveRole(jwt.getClaimAsMap("realm_access")));
+        return new AuthenticatedUser(keycloakId, email, resolveRole(jwt.getClaimAsMap("realm_access")), authTime(jwt));
+    }
+
+    /** Keycloak кладёт {@code auth_time} числом секунд; без него step-up всегда требуется. */
+    private static Instant authTime(Jwt jwt) {
+        Object claim = jwt.getClaim("auth_time");
+        if (claim instanceof Number seconds) {
+            return Instant.ofEpochSecond(seconds.longValue());
+        }
+        if (claim instanceof Instant instant) {
+            return instant;
+        }
+        return null;
     }
 
     private Role resolveRole(Map<String, Object> realmAccess) {

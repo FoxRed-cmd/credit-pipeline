@@ -6,6 +6,7 @@ import ru.vivt.creditpipeline.applications.domain.model.BorrowerProfile;
 import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
 import ru.vivt.creditpipeline.applications.domain.model.StatusHistory;
 import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
+import ru.vivt.creditpipeline.identity.api.model.IdentityVerificationSummary;
 
 /** Карточка заявки: агрегат, клиент, анкета, документы, история и доступные действия. */
 public record ApplicationCard(
@@ -14,4 +15,5 @@ public record ApplicationCard(
         BorrowerProfile profile,
         List<DocumentSummary> documents,
         List<StatusHistory> history,
+        IdentityVerificationSummary identityVerification,
         List<String> allowedOperations) {}

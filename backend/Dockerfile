@@ -67,6 +67,12 @@ COPY backend/modules/pipeline/pipeline-usecase/pom.xml backend/modules/pipeline/
 COPY backend/modules/pipeline/pipeline-adapter-event/pom.xml backend/modules/pipeline/pipeline-adapter-event/pom.xml
 COPY backend/modules/pipeline/pipeline-adapter-persistence/pom.xml backend/modules/pipeline/pipeline-adapter-persistence/pom.xml
 COPY backend/modules/pipeline/pipeline-adapter-temporal/pom.xml backend/modules/pipeline/pipeline-adapter-temporal/pom.xml
+COPY backend/modules/identity-verification/pom.xml backend/modules/identity-verification/pom.xml
+COPY backend/modules/identity-verification/identity-verification-api/pom.xml backend/modules/identity-verification/identity-verification-api/pom.xml
+COPY backend/modules/identity-verification/identity-verification-domain/pom.xml backend/modules/identity-verification/identity-verification-domain/pom.xml
+COPY backend/modules/identity-verification/identity-verification-usecase/pom.xml backend/modules/identity-verification/identity-verification-usecase/pom.xml
+COPY backend/modules/identity-verification/identity-verification-adapter-persistence/pom.xml backend/modules/identity-verification/identity-verification-adapter-persistence/pom.xml
+COPY backend/modules/identity-verification/identity-verification-adapter-sms/pom.xml backend/modules/identity-verification/identity-verification-adapter-sms/pom.xml
 
 RUN ./backend/mvnw -B -q -DskipTests -f backend/pom.xml dependency:go-offline
 

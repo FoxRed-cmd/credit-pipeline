@@ -116,6 +116,10 @@ public final class ArchitectureRules {
 
     public static final ArchRule PIPELINE_API_MUST_BE_LEAF = apiMustBeLeaf(PIPELINE_API_PACKAGE);
 
+    public static final String IDENTITY_API_PACKAGE = "ru.vivt.creditpipeline.identity.api..";
+
+    public static final ArchRule IDENTITY_API_MUST_BE_LEAF = apiMustBeLeaf(IDENTITY_API_PACKAGE);
+
     /**
      * У {@code pipeline} нет своего {@code domain}: модуль оркестрирует чужие сценарии.
      * Поэтому ему разрешены только {@code *.api} бизнес-модулей и собственные
@@ -164,6 +168,11 @@ public final class ArchitectureRules {
     public static final String AUDIT_DOMAIN_PACKAGE = "ru.vivt.creditpipeline.audit.domain..";
 
     public static final ArchRule AUDIT_DOMAIN_MUST_BE_FRAMEWORK_FREE = domainMustBeFrameworkFree(AUDIT_DOMAIN_PACKAGE);
+
+    public static final String IDENTITY_DOMAIN_PACKAGE = "ru.vivt.creditpipeline.identity.domain..";
+
+    public static final ArchRule IDENTITY_DOMAIN_MUST_BE_FRAMEWORK_FREE =
+            domainMustBeFrameworkFree(IDENTITY_DOMAIN_PACKAGE);
 
     /**
      * Слушатель уведомлений видит только опубликованный {@code applications-api}: события,
@@ -260,7 +269,8 @@ public final class ArchitectureRules {
             "ru.vivt.creditpipeline.scoring.api",
             "ru.vivt.creditpipeline.decision.api",
             "ru.vivt.creditpipeline.audit.api",
-            "ru.vivt.creditpipeline.pipeline.api");
+            "ru.vivt.creditpipeline.pipeline.api",
+            "ru.vivt.creditpipeline.identity.api");
 
     /**
      * Технические классы persistence-адаптера лежат в подпакетах: {@code *Entity} —

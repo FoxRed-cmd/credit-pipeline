@@ -1,5 +1,6 @@
 package ru.vivt.creditpipeline.applications.adapter.web;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -11,7 +12,11 @@ import ru.vivt.creditpipeline.api.model.ApplicationDto;
 import ru.vivt.creditpipeline.api.model.ApplicationListItemDto;
 import ru.vivt.creditpipeline.api.model.ApplicationsListApplications200Response;
 import ru.vivt.creditpipeline.api.model.BorrowerProfileDto;
+import ru.vivt.creditpipeline.api.model.ConfirmIdentityRequest;
+import ru.vivt.creditpipeline.api.model.ContractDto;
 import ru.vivt.creditpipeline.api.model.CreateApplicationRequest;
+import ru.vivt.creditpipeline.api.model.IdentityChallengeDto;
+import ru.vivt.creditpipeline.api.model.IdentityVerificationDto;
 import ru.vivt.creditpipeline.api.model.UpdateApplicationRequest;
 import ru.vivt.creditpipeline.api.model.UpsertBorrowerProfileRequest;
 import ru.vivt.creditpipeline.applications.adapter.web.mapper.ApplicationsWebMapper;
@@ -19,12 +24,15 @@ import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.applications.usecase.port.in.CreateApplicationUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.GetApplicationCardUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.ListApplicationsUseCase;
+import ru.vivt.creditpipeline.applications.usecase.port.in.SignContractUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.SubmitApplicationUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.UpdateApplicationUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.UpsertBorrowerProfileUseCase;
 import ru.vivt.creditpipeline.applications.usecase.query.ListApplicationsQuery;
 import ru.vivt.creditpipeline.applications.usecase.result.ApplicationCard;
 import ru.vivt.creditpipeline.applications.usecase.result.ApplicationPage;
+import ru.vivt.creditpipeline.identity.api.port.ConfirmIdentityVerification;
+import ru.vivt.creditpipeline.identity.api.port.StartIdentityVerification;
 
 @RestController
 public class ApplicationsController implements ApplicationsApi {
@@ -35,7 +43,11 @@ public class ApplicationsController implements ApplicationsApi {
     private final UpdateApplicationUseCase updateApplication;
     private final UpsertBorrowerProfileUseCase upsertBorrowerProfile;
     private final SubmitApplicationUseCase submitApplication;
+    private final StartIdentityVerification startIdentityVerification;
+    private final ConfirmIdentityVerification confirmIdentityVerification;
+    private final SignContractUseCase signContract;
     private final ApplicationsWebMapper mapper;
+    private final HttpServletRequest request;
 
     public ApplicationsController(
             CreateApplicationUseCase createApplication,
@@ -44,14 +56,22 @@ public class ApplicationsController implements ApplicationsApi {
             UpdateApplicationUseCase updateApplication,
             UpsertBorrowerProfileUseCase upsertBorrowerProfile,
             SubmitApplicationUseCase submitApplication,
-            ApplicationsWebMapper mapper) {
+            StartIdentityVerification startIdentityVerification,
+            ConfirmIdentityVerification confirmIdentityVerification,
+            SignContractUseCase signContract,
+            ApplicationsWebMapper mapper,
+            HttpServletRequest request) {
         this.createApplication = createApplication;
         this.listApplications = listApplications;
         this.getApplicationCard = getApplicationCard;
         this.updateApplication = updateApplication;
         this.upsertBorrowerProfile = upsertBorrowerProfile;
         this.submitApplication = submitApplication;
+        this.startIdentityVerification = startIdentityVerification;
+        this.confirmIdentityVerification = confirmIdentityVerification;
+        this.signContract = signContract;
         this.mapper = mapper;
+        this.request = request;
     }
 
     @Override
@@ -90,6 +110,9 @@ public class ApplicationsController implements ApplicationsApi {
         dto.setHistory(card.history().stream().map(mapper::toStatusChange).toList());
         dto.setAllowedOperations(card.allowedOperations());
         dto.setDocuments(card.documents().stream().map(mapper::toDocumentDto).toList());
+        if (card.identityVerification() != null) {
+            dto.setIdentityVerification(mapper.toIdentityVerification(card.identityVerification()));
+        }
         if (card.profile() != null) {
             dto.setProfile(mapper.toBorrowerProfileDto(card.profile()));
         }
@@ -114,5 +137,30 @@ public class ApplicationsController implements ApplicationsApi {
     @PreAuthorize("hasRole('CLIENT')")
     public ResponseEntity<ApplicationDto> applicationsSubmitApplication(Long id) {
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(mapper.toDto(submitApplication.submit(id)));
+    }
+
+    @Override
+    @PreAuthorize("hasRole('CLIENT')")
+    public ResponseEntity<IdentityChallengeDto> applicationsStartIdentityVerification(Long id) {
+        return ResponseEntity.ok(mapper.toChallenge(startIdentityVerification.start(id, clientIp())));
+    }
+
+    @Override
+    @PreAuthorize("hasRole('CLIENT')")
+    public ResponseEntity<IdentityVerificationDto> applicationsConfirmIdentityVerification(
+            Long id, ConfirmIdentityRequest confirmIdentityRequest) {
+        return ResponseEntity.ok(mapper.toIdentityVerification(
+                confirmIdentityVerification.confirm(id, confirmIdentityRequest.getCode(), clientIp())));
+    }
+
+    @Override
+    @PreAuthorize("hasRole('CLIENT')")
+    public ResponseEntity<ContractDto> applicationsSignContract(Long id) {
+        return ResponseEntity.ok(mapper.toContract(signContract.sign(id)));
+    }
+
+    private String clientIp() {
+        String remote = request.getRemoteAddr();
+        return remote.length() <= 45 ? remote : remote.substring(0, 45);
     }
 }

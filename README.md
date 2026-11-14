@@ -97,7 +97,7 @@ curl -s -d grant_type=password \
 
 ```
 api/          TypeSpec-источник контракта и сгенерированный openapi.yaml
-backend/      Maven-агрегатор и девять бизнес-модулей (Spring Boot 4.1)
+backend/      Maven-агрегатор и десять бизнес-модулей (Spring Boot 4.1)
 frontend/     React 19 + TypeScript + Vite, TypeScript-клиент из openapi.yaml
 infra/        Keycloak realm-export и другие файлы инфраструктуры
 scripts/      проверки качества
@@ -125,6 +125,7 @@ backend/
     │                               adapter-bureau, adapter-event
     ├── decision/                   api, domain, usecase, adapter-persistence, adapter-event
     ├── audit/                      api, domain, usecase, adapter-persistence
+    ├── identity-verification/      api, domain, usecase, adapter-persistence, adapter-sms
     └── pipeline/                   api, usecase, adapter-event, adapter-persistence,
                                     adapter-temporal   (оркестрация, ADR 0018)
 ```
@@ -155,17 +156,18 @@ app  →  adapter/*  →  usecase  →  domain
 `app/src/test/java/ru/vivt/creditpipeline/architecture`. У каждого бизнес-модуля своя
 PostgreSQL-схема:
 
-| Модуль          | Схема           | Версии миграций | Подмодули                                                                              |
-| --------------- | --------------- | --------------- | -------------------------------------------------------------------------------------- |
-| `accounts`      | `accounts`      | 1000–1999       | api, domain, usecase, adapter-web, adapter-security, adapter-persistence               |
-| `clients`       | `clients`       | 2000–2999       | api, domain, usecase, adapter-web, adapter-persistence                                 |
-| `applications`  | `applications`  | 3000–3999       | api, domain, usecase, adapter-web, adapter-persistence                                 |
-| `documents`     | `documents`     | 4000–4999       | api, domain, usecase, adapter-web, adapter-persistence, adapter-storage, adapter-event |
-| `notifications` | `notifications` | 5000–5999       | domain, usecase, adapter-persistence, adapter-event                                    |
-| `scoring`       | `scoring`       | 6000–6999       | api, domain, usecase, adapter-persistence, adapter-bureau, adapter-event               |
-| `decision`      | `decision`      | 7000–7999       | api, domain, usecase, adapter-persistence, adapter-event                               |
-| `audit`         | `audit`         | 8000–8999       | api, domain, usecase, adapter-persistence                                              |
-| `pipeline`      | `pipeline`      | 10000–10999     | api, usecase, adapter-event, adapter-persistence, adapter-temporal                     |
+| Модуль                  | Схема                   | Версии миграций | Подмодули                                                                              |
+| ----------------------- | ----------------------- | --------------- | -------------------------------------------------------------------------------------- |
+| `accounts`              | `accounts`              | 1000–1999       | api, domain, usecase, adapter-web, adapter-security, adapter-persistence               |
+| `clients`               | `clients`               | 2000–2999       | api, domain, usecase, adapter-web, adapter-persistence                                 |
+| `applications`          | `applications`          | 3000–3999       | api, domain, usecase, adapter-web, adapter-persistence                                 |
+| `documents`             | `documents`             | 4000–4999       | api, domain, usecase, adapter-web, adapter-persistence, adapter-storage, adapter-event |
+| `notifications`         | `notifications`         | 5000–5999       | domain, usecase, adapter-persistence, adapter-event                                    |
+| `scoring`               | `scoring`               | 6000–6999       | api, domain, usecase, adapter-persistence, adapter-bureau, adapter-event               |
+| `decision`              | `decision`              | 7000–7999       | api, domain, usecase, adapter-persistence, adapter-event                               |
+| `audit`                 | `audit`                 | 8000–8999       | api, domain, usecase, adapter-persistence                                              |
+| `identity-verification` | `identity_verification` | 9000–9999       | api, domain, usecase, adapter-persistence, adapter-sms                                 |
+| `pipeline`              | `pipeline`              | 10000–10999     | api, usecase, adapter-event, adapter-persistence, adapter-temporal                     |
 
 `public` остаётся только под `flyway_schema_history`; между схемами нет внешних ключей —
 модули ссылаются друг на друга идентификаторами, а существование ссылки проверяет сервис.
@@ -290,12 +292,16 @@ SPRING_DATASOURCE_USERNAME=credit_pipeline \
 SPRING_DATASOURCE_PASSWORD=credit_pipeline \
 APP_SECURITY_ISSUER=http://localhost:8081/realms/credit-pipeline \
 APP_SECURITY_JWK_SET_URI=http://localhost:8081/realms/credit-pipeline/protocol/openid-connect/certs \
+APP_SMS_MOCK=true \
+APP_IDENTITY_VERIFICATION_SECRET=local-demo-identity-secret \
 TEMPORAL_ADDRESS=localhost:7233 \
 ./backend/mvnw -B -f backend/pom.xml -pl app spring-boot:run
 ```
 
 Flyway применяет модульные миграции при старте: `accounts` (V1000), `clients` (V2000),
-`applications` (V3000), `documents` (V4000) и `notifications` (V5000). `GET /api/v1/me` без токена
+`applications` (V3000), `documents` (V4000), `notifications` (V5000), `scoring` (V6000),
+`decision` (V7000), `audit` (V8000), `identity_verification` (V9000) и `pipeline` (V10000).
+`GET /api/v1/me` без токена
 возвращает `401`; с токеном — `id`, `email`, роль и профиль, а строку `accounts.users` создаёт при
 первом обращении. `PUT /api/v1/me/profile` доступен только роли `CLIENT`, проверяет паспорт
 и телефон и возвращает сохранённый профиль. Тесты `ApiSurfaceTest`, `MeApiTest` и
@@ -331,7 +337,7 @@ Access-токен обновляется тихо через `keycloak.updateTok
 
 - **Spotless** (Palantir Java Format) — форматирование Java, проверка на фазе `verify`;
 - **Maven Enforcer** — Java 25 и Maven 3.9+;
-- **Maven-модули** — агрегатор, `app`, `contract`, `shared-kernel` и девять бизнес-модулей:
+- **Maven-модули** — агрегатор, `app`, `contract`, `shared-kernel` и десять бизнес-модулей:
   граница модуля и слоя видна на компиляции;
 - **Testcontainers** — тесты идут на PostgreSQL 16, а не на H2, чтобы схема и SQL совпадали со стендом;
 - **ArchUnit** — Clean-кольца (`app → adapter → usecase → domain`), листовой `api` и

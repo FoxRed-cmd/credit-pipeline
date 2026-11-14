@@ -16,12 +16,17 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import ru.vivt.creditpipeline.api.model.FieldError;
 import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException;
 import ru.vivt.creditpipeline.applications.api.error.BorrowerProfileRequiredException;
+import ru.vivt.creditpipeline.applications.api.error.IdentityVerificationRequiredException;
 import ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException;
+import ru.vivt.creditpipeline.applications.api.error.OfferExpiredException;
 import ru.vivt.creditpipeline.clients.api.error.ProfileRequiredException;
 import ru.vivt.creditpipeline.documents.api.error.DocumentNotFoundException;
 import ru.vivt.creditpipeline.documents.api.error.DocumentStorageException;
 import ru.vivt.creditpipeline.documents.api.error.DocumentTooLargeException;
 import ru.vivt.creditpipeline.documents.api.error.UnsupportedMediaTypeException;
+import ru.vivt.creditpipeline.identity.api.error.OtpInvalidException;
+import ru.vivt.creditpipeline.identity.api.error.OtpRateLimitedException;
+import ru.vivt.creditpipeline.identity.api.error.ReauthenticationRequiredException;
 import ru.vivt.creditpipeline.sharedkernel.FieldValidationException;
 import ru.vivt.creditpipeline.sharedkernel.ForbiddenOperationException;
 
@@ -85,6 +90,47 @@ class ApiExceptionHandler {
                 HttpStatus.CONFLICT,
                 "/errors/invalid-status-transition",
                 "Недопустимый переход статуса",
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(OfferExpiredException.class)
+    ResponseEntity<ProblemDetail> offerExpired(OfferExpiredException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.CONFLICT, "/errors/offer-expired", "Срок одобрения истёк", exception.getMessage()));
+    }
+
+    @ExceptionHandler(IdentityVerificationRequiredException.class)
+    ResponseEntity<ProblemDetail> identityVerificationRequired(IdentityVerificationRequiredException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.CONFLICT,
+                "/errors/identity-verification-required",
+                "Требуется подтверждение личности",
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(ReauthenticationRequiredException.class)
+    ResponseEntity<ProblemDetail> reauthenticationRequired(ReauthenticationRequiredException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.CONFLICT,
+                "/errors/reauthentication-required",
+                "Требуется повторный вход",
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(OtpInvalidException.class)
+    ResponseEntity<ProblemDetail> otpInvalid(OtpInvalidException exception) {
+        ProblemDetail problem = ApiProblems.problem(
+                HttpStatus.BAD_REQUEST, "/errors/otp-invalid", "Неверный код", exception.getMessage());
+        problem.setProperty("attemptsLeft", exception.attemptsLeft());
+        return response(problem);
+    }
+
+    @ExceptionHandler(OtpRateLimitedException.class)
+    ResponseEntity<ProblemDetail> otpRateLimited(OtpRateLimitedException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.TOO_MANY_REQUESTS,
+                "/errors/otp-rate-limited",
+                "Слишком много запросов",
                 exception.getMessage()));
     }
 
