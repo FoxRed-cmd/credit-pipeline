@@ -183,13 +183,16 @@ public abstract class ApiIntegrationTest {
                 termMonths,
                 rate,
                 now);
+        // Номер из той же последовательности, что и у продакшн-генератора: номер по id
+        // заявки мог совпасть с уже выданным и ронять следующий реальный договор.
+        Long contractNumber = jdbc.queryForObject("select nextval('decision.credit_contract_number_seq')", Long.class);
         jdbc.update(
                 "insert into decision.credit_contracts (application_id, decision_id, contract_number, amount, "
                         + "monthly_payment, term_months, interest_rate, first_payment_date, created_at) "
                         + "values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 applicationId,
                 decisionId,
-                "ДК-%d-%06d".formatted(now.getYear(), applicationId),
+                "ДК-%d-%06d".formatted(now.getYear(), contractNumber),
                 amount,
                 payment,
                 termMonths,

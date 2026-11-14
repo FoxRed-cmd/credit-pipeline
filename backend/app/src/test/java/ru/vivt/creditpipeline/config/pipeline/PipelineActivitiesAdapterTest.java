@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.OptimisticLockingFailureException;
+import ru.vivt.creditpipeline.applications.api.model.ApprovalState;
 import ru.vivt.creditpipeline.applications.api.port.ApplicationEscalation;
 import ru.vivt.creditpipeline.applications.usecase.port.in.ResolveApproval;
 import ru.vivt.creditpipeline.decision.api.port.ApplyAutomaticDecision;
@@ -25,10 +26,31 @@ class PipelineActivitiesAdapterTest {
     private final CheckDocumentPackage checkDocumentPackage = mock(CheckDocumentPackage.class);
     private final RunScoring runScoring = mock(RunScoring.class);
     private final ApplyAutomaticDecision applyDecision = mock(ApplyAutomaticDecision.class);
-    private final ResolveApproval resolveApproval = mock(ResolveApproval.class);
+    private final ResolveApproval resolve = mock(ResolveApproval.class);
     private final ApplicationEscalation escalation = mock(ApplicationEscalation.class);
     private final PipelineActivitiesAdapter adapter =
-            new PipelineActivitiesAdapter(checkDocumentPackage, runScoring, applyDecision, resolveApproval, escalation);
+            new PipelineActivitiesAdapter(checkDocumentPackage, runScoring, applyDecision, resolve, escalation);
+
+    @Test
+    void advanceApprovalRereadsStateAfterConcurrentTransition() {
+        when(resolve.resolve(7L))
+                .thenThrow(new OptimisticLockingFailureException("Строка изменена параллельно"))
+                .thenReturn(ApprovalState.CANCELLED);
+
+        assertThat(adapter.advanceApproval(7L)).isEqualTo(ApprovalState.CANCELLED);
+
+        verify(resolve, times(2)).resolve(7L);
+    }
+
+    @Test
+    void advanceApprovalDoesNotHideRepeatedConflict() {
+        when(resolve.resolve(7L)).thenThrow(new OptimisticLockingFailureException("Строка изменена параллельно"));
+
+        assertThatThrownBy(() -> adapter.advanceApproval(7L)).isInstanceOf(OptimisticLockingFailureException.class);
+
+        // Повтор разрешён политикой ретраев активности, а не бесконечным циклом здесь.
+        verify(resolve, times(2)).resolve(7L);
+    }
 
     @Test
     void optimisticLockConflictIsRetriedOnceAndReturnsTheSecondResult() {

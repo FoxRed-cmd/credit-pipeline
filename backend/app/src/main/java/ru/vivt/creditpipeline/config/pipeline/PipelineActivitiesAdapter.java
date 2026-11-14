@@ -77,6 +77,12 @@ public class PipelineActivitiesAdapter implements PipelineActivities {
         retryOnOptimisticLock(() -> escalation.escalate(applicationId, step));
     }
 
+    /**
+     * Гонку уже разрешила версия строки: переход применила другая транзакция. Это не
+     * технический сбой шага (иначе заявка ушла бы в эскалацию), поэтому перечитываем
+     * актуальное состояние и повторяем вызов один раз — use case идемпотентен. Повторный
+     * конфликт отдаём политике ретраев Temporal.
+     */
     private static <T> T retryOnOptimisticLock(Supplier<T> step) {
         try {
             return step.get();
