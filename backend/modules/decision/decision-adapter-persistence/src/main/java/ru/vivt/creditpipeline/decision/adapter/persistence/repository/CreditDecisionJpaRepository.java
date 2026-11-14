@@ -9,4 +9,6 @@ public interface CreditDecisionJpaRepository extends JpaRepository<CreditDecisio
 
     Optional<CreditDecisionEntity> findFirstByApplicationIdAndDecisionOrderByIdDesc(
             Long applicationId, DecisionType decision);
+
+    Optional<CreditDecisionEntity> findFirstByApplicationIdOrderByCreatedAtDescIdDesc(Long applicationId);
 }

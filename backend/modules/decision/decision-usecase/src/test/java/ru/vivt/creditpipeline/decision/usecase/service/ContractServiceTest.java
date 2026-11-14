@@ -133,5 +133,10 @@ class ContractServiceTest {
         public Optional<CreditDecision> findLatestApproved(long applicationId) {
             return decision.applicationId() == applicationId ? Optional.of(decision) : Optional.empty();
         }
+
+        @Override
+        public Optional<CreditDecision> findLatest(long applicationId) {
+            return findLatestApproved(applicationId);
+        }
     }
 }

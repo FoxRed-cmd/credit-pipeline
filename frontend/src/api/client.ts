@@ -13,6 +13,8 @@ import {
   type ClientProfileDto,
   type CreateApplicationRequest,
   type ContractDto,
+  type DecisionDto,
+  type DecisionRequest,
   type DeclineApplicationRequest,
   type DocumentDto,
   type DocumentType,
@@ -20,6 +22,8 @@ import {
   type IdentityVerificationDto,
   type MeDto,
   type NotificationsListNotifications200Response,
+  type RequestDocumentsRequest,
+  type ScoringResultDto,
   type UpdateApplicationRequest,
   type UpsertBorrowerProfileRequest,
 } from "./generated";
@@ -80,6 +84,28 @@ export function saveBorrowerProfile(id: number, request: UpsertBorrowerProfileRe
 
 export function submitApplication(id: number) {
   return applicationsApi.applicationsSubmitApplication({ id });
+}
+
+/** Запрос документов специалистом: только в UNDER_REVIEW. */
+export function requestDocuments(
+  id: number,
+  request: RequestDocumentsRequest,
+): Promise<ApplicationDto> {
+  return applicationsApi.applicationsRequestDocuments({ id, requestDocumentsRequest: request });
+}
+
+/** Пересчёт скоринга специалистом: только в UNDER_REVIEW. */
+export function rerunScoring(id: number): Promise<ScoringResultDto> {
+  return applicationsApi.applicationsRerunScoring({ id });
+}
+
+/** Ручное кредитное решение специалиста: только в UNDER_REVIEW. */
+export function makeDecision(id: number, request: DecisionRequest): Promise<DecisionDto> {
+  return applicationsApi.applicationsMakeDecision({ id, decisionRequest: request });
+}
+
+export function issueApplication(id: number): Promise<ApplicationDto> {
+  return applicationsApi.applicationsIssueApplication({ id });
 }
 
 export function startIdentityVerification(id: number): Promise<IdentityChallengeDto> {

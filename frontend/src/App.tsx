@@ -12,12 +12,13 @@ import { LoginPage } from "./pages/LoginPage";
 import { MyApplicationsPage } from "./pages/MyApplicationsPage";
 import { NewApplicationPage } from "./pages/NewApplicationPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
+import { OfficerApplicationPage } from "./pages/OfficerApplicationPage";
+import { OfficerApplicationsPage } from "./pages/OfficerApplicationsPage";
 import {
   AdminAuditPage,
   AdminDeliveriesPage,
   AdminUsersPage,
   DashboardPage,
-  OfficerApplicationsPage,
 } from "./pages/PlaceholderPages";
 import { ProfilePage } from "./pages/ProfilePage";
 
@@ -61,6 +62,7 @@ export default function App() {
               }
             >
               <Route path="/officer/applications" element={<OfficerApplicationsPage />} />
+              <Route path="/officer/applications/:id" element={<OfficerApplicationPage />} />
             </Route>
 
             <Route

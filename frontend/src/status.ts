@@ -1,4 +1,10 @@
-import type { ApplicationStatus, DocumentType } from "./api/generated";
+import type {
+  ApplicationStatus,
+  DecisionMode,
+  DecisionOutcome,
+  DocumentType,
+  Recommendation,
+} from "./api/generated";
 
 export const STATUS_LABELS: Record<ApplicationStatus, string> = {
   DRAFT: "Черновик",
@@ -55,4 +61,26 @@ export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
   INCOME_PROOF: "Подтверждение дохода",
   EMPLOYMENT_PROOF: "Подтверждение занятости",
   OTHER: "Другой документ",
+};
+
+export const RECOMMENDATION_LABELS: Record<Recommendation, string> = {
+  AUTO_APPROVE: "Правила рекомендуют одобрить",
+  AUTO_REJECT: "Правила рекомендуют отказать",
+  MANUAL_REVIEW: "Нужно решение специалиста",
+};
+
+export const RECOMMENDATION_VARIANTS: Record<Recommendation, string> = {
+  AUTO_APPROVE: "success",
+  AUTO_REJECT: "danger",
+  MANUAL_REVIEW: "warning",
+};
+
+export const DECISION_LABELS: Record<DecisionOutcome, string> = {
+  APPROVED: "Одобрено",
+  REJECTED: "Отказано",
+};
+
+export const DECISION_MODE_LABELS: Record<DecisionMode, string> = {
+  AUTO: "автоматическое",
+  MANUAL: "решение специалиста",
 };

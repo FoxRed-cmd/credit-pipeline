@@ -10,4 +10,7 @@ public interface CreditDecisionRepository {
 
     /** Последнее одобренное решение заявки: из него формируется договор. */
     Optional<CreditDecision> findLatestApproved(long applicationId);
+
+    /** Последнее решение любого исхода: его показывает карточка заявки. */
+    Optional<CreditDecision> findLatest(long applicationId);
 }

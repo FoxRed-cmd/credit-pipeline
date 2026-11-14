@@ -43,6 +43,14 @@ class ScoringRunPersistenceAdapter implements ScoringRunRepository {
                 .map(ScoringRunPersistenceAdapter::toDomain);
     }
 
+    @Override
+    public void recordRecommendation(long scoringRunId, String recommendation, String reason) {
+        repository.findById(scoringRunId).ifPresent(entity -> {
+            entity.recordRecommendation(recommendation, reason);
+            repository.saveAndFlush(entity);
+        });
+    }
+
     private static ScoringRun toDomain(ScoringRunEntity entity) {
         return new ScoringRun(
                 entity.getId(),
@@ -56,6 +64,8 @@ class ScoringRunPersistenceAdapter implements ScoringRunRepository {
                         entity.getFactorEmployment(),
                         entity.getFactorOther()),
                 entity.getBureauSummary(),
+                entity.getRecommendation(),
+                entity.getRecommendationReason(),
                 entity.getModelVersion(),
                 entity.getCreatedBy(),
                 entity.getCreatedAt());

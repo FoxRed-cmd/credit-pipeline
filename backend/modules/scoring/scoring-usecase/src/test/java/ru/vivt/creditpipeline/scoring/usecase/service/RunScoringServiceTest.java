@@ -65,6 +65,6 @@ class RunScoringServiceTest {
 
     private static ScoringRun scoringRun() {
         return new ScoringRun(
-                1L, 1, 700, BigDecimal.valueOf(30), BigDecimal.valueOf(10000), null, null, "v1", null, AT);
+                1L, 1, 700, BigDecimal.valueOf(30), BigDecimal.valueOf(10000), null, null, null, null, "v1", null, AT);
     }
 }

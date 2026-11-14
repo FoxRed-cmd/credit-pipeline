@@ -22,9 +22,13 @@ import ru.vivt.creditpipeline.applications.usecase.result.ApplicationCard;
 import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
 import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
 import ru.vivt.creditpipeline.decision.api.model.ContractSummary;
+import ru.vivt.creditpipeline.decision.api.model.DecisionSummary;
 import ru.vivt.creditpipeline.decision.api.port.ContractQuery;
+import ru.vivt.creditpipeline.decision.api.port.DecisionQuery;
 import ru.vivt.creditpipeline.identity.api.model.IdentityVerificationSummary;
 import ru.vivt.creditpipeline.identity.api.port.IdentityVerificationQuery;
+import ru.vivt.creditpipeline.scoring.api.model.ScoringRunView;
+import ru.vivt.creditpipeline.scoring.api.port.ScoringRunsView;
 
 @Service
 @Transactional
@@ -38,6 +42,8 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
     private final ApplicationDocumentsView documents;
     private final IdentityVerificationQuery identityVerifications;
     private final ContractQuery contracts;
+    private final ScoringRunsView scoringRuns;
+    private final DecisionQuery decisions;
     private final Clock clock;
 
     public GetApplicationCardService(
@@ -49,6 +55,8 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
             ApplicationDocumentsView documents,
             IdentityVerificationQuery identityVerifications,
             ContractQuery contracts,
+            ScoringRunsView scoringRuns,
+            DecisionQuery decisions,
             Clock clock) {
         this.currentUserQuery = currentUserQuery;
         this.access = access;
@@ -58,6 +66,8 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
         this.documents = documents;
         this.identityVerifications = identityVerifications;
         this.contracts = contracts;
+        this.scoringRuns = scoringRuns;
+        this.decisions = decisions;
         this.clock = clock;
     }
 
@@ -75,11 +85,16 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
                 identityVerifications.findLastConfirmed(id).orElse(null);
         boolean identityValid = identityVerifications.hasValidVerification(id, now.toInstant());
         ContractSummary contract = contracts.findByApplicationId(id).orElse(null);
+        boolean staff = account.role() != Role.CLIENT;
+        ScoringRunView latestScoring = staff ? scoringRuns.findLatest(id).orElse(null) : null;
+        DecisionSummary decision = decisions.findLatest(id).orElse(null);
         return new ApplicationCard(
                 application,
                 client,
                 profile,
                 contract,
+                latestScoring,
+                decision,
                 documents.list(id),
                 changes,
                 identityVerification,
@@ -96,9 +111,18 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
         List<String> operations = new ArrayList<>();
         ApplicationStatus status = application.status();
         if (role != Role.CLIENT) {
-            // Аварийная выдача — единственное ручное действие после подписи.
+            // Очередь исключений: специалист разбирает заявку только в UNDER_REVIEW,
+            // аварийная выдача — единственное действие после подписи.
+            if (role == Role.OFFICER && status == ApplicationStatus.UNDER_REVIEW) {
+                operations.add("requestDocuments");
+                operations.add("scoring");
+                operations.add("decision");
+            }
             if (status == ApplicationStatus.CONTRACT_SIGNED) {
                 operations.add("issue");
+            }
+            if (hasContract) {
+                operations.add("downloadContract");
             }
             return List.copyOf(operations);
         }

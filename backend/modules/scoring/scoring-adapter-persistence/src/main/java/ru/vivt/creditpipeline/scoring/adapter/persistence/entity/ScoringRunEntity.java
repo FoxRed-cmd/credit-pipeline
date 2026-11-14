@@ -49,6 +49,12 @@ public class ScoringRunEntity {
     @Column(name = "bureau_summary", columnDefinition = "jsonb")
     private Map<String, Object> bureauSummary;
 
+    @Column(name = "recommendation", length = 16)
+    private String recommendation;
+
+    @Column(name = "recommendation_reason", columnDefinition = "text")
+    private String recommendationReason;
+
     @Column(name = "model_version", nullable = false, length = 16)
     private String modelVersion;
 
@@ -127,6 +133,14 @@ public class ScoringRunEntity {
         return bureauSummary;
     }
 
+    public String getRecommendation() {
+        return recommendation;
+    }
+
+    public String getRecommendationReason() {
+        return recommendationReason;
+    }
+
     public String getModelVersion() {
         return modelVersion;
     }
@@ -137,5 +151,11 @@ public class ScoringRunEntity {
 
     public OffsetDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    /** Рекомендацию выносит модуль решений после расчёта, поэтому она пишется отдельно. */
+    public void recordRecommendation(String recommendation, String reason) {
+        this.recommendation = recommendation;
+        this.recommendationReason = reason;
     }
 }

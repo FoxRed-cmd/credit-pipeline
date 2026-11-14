@@ -26,9 +26,10 @@ import ru.vivt.creditpipeline.decision.domain.model.DecisionType;
 import ru.vivt.creditpipeline.decision.domain.model.PolicyDecision;
 import ru.vivt.creditpipeline.decision.domain.model.Recommendation;
 import ru.vivt.creditpipeline.decision.domain.service.AutoDecisionPolicy;
-import ru.vivt.creditpipeline.decision.usecase.port.in.ApplyAutomaticDecision;
+import ru.vivt.creditpipeline.decision.api.port.ApplyAutomaticDecision;
 import ru.vivt.creditpipeline.decision.usecase.port.out.CreditDecisionRepository;
 import ru.vivt.creditpipeline.scoring.api.model.ScoringRunView;
+import ru.vivt.creditpipeline.scoring.api.port.ScoringOutcomeRecorder;
 import ru.vivt.creditpipeline.scoring.api.port.ScoringRunsView;
 
 /**
@@ -48,6 +49,7 @@ public class AutomaticDecisionService implements ApplyAutomaticDecision {
     private final ClientDirectory clients;
     private final CreditDecisionRepository decisions;
     private final ApplicationDecisionFlow applicationFlow;
+    private final ScoringOutcomeRecorder scoringOutcomes;
     private final AuditRecorder audit;
     private final Clock clock;
     private final AutoDecisionPolicy policy = new AutoDecisionPolicy();
@@ -58,6 +60,7 @@ public class AutomaticDecisionService implements ApplyAutomaticDecision {
             ClientDirectory clients,
             CreditDecisionRepository decisions,
             ApplicationDecisionFlow applicationFlow,
+            ScoringOutcomeRecorder scoringOutcomes,
             AuditRecorder audit,
             Clock clock) {
         this.applications = applications;
@@ -65,6 +68,7 @@ public class AutomaticDecisionService implements ApplyAutomaticDecision {
         this.clients = clients;
         this.decisions = decisions;
         this.applicationFlow = applicationFlow;
+        this.scoringOutcomes = scoringOutcomes;
         this.audit = audit;
         this.clock = clock;
     }
@@ -108,6 +112,7 @@ public class AutomaticDecisionService implements ApplyAutomaticDecision {
                 application.termMonths()));
 
         CreditDecision savedDecision = saveDecisionIfFinal(application, scoring, result, now);
+        scoringOutcomes.record(scoring.id(), result.recommendation().name(), result.reason());
         applicationFlow.applyAutomaticDecision(
                 applicationId, toApplicationDecision(result.recommendation()), result.reason());
         audit.record(new AuditEntry(

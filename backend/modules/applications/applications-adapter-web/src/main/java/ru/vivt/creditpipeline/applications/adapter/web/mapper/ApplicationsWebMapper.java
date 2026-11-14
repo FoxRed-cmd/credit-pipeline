@@ -12,11 +12,14 @@ import ru.vivt.creditpipeline.api.model.BorrowerProfileDto;
 import ru.vivt.creditpipeline.api.model.ClientDto;
 import ru.vivt.creditpipeline.api.model.ContractDto;
 import ru.vivt.creditpipeline.api.model.CreateApplicationRequest;
+import ru.vivt.creditpipeline.api.model.DecisionDto;
+import ru.vivt.creditpipeline.api.model.DecisionRequest;
 import ru.vivt.creditpipeline.api.model.DocumentDto;
 import ru.vivt.creditpipeline.api.model.DocumentType;
 import ru.vivt.creditpipeline.api.model.IdentityChallengeDto;
 import ru.vivt.creditpipeline.api.model.IdentityVerificationDto;
 import ru.vivt.creditpipeline.api.model.NotificationChannel;
+import ru.vivt.creditpipeline.api.model.ScoringResultDto;
 import ru.vivt.creditpipeline.api.model.StatusChangeDto;
 import ru.vivt.creditpipeline.api.model.UpdateApplicationRequest;
 import ru.vivt.creditpipeline.api.model.UpsertBorrowerProfileRequest;
@@ -30,9 +33,12 @@ import ru.vivt.creditpipeline.applications.usecase.command.UpsertBorrowerProfile
 import ru.vivt.creditpipeline.applications.usecase.result.ApplicationListItem;
 import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
 import ru.vivt.creditpipeline.decision.api.model.ContractSummary;
+import ru.vivt.creditpipeline.decision.api.model.DecisionSummary;
+import ru.vivt.creditpipeline.decision.api.model.ManualDecisionRequest;
 import ru.vivt.creditpipeline.identity.api.model.IdentityChallenge;
 import ru.vivt.creditpipeline.identity.api.model.IdentityVerificationResult;
 import ru.vivt.creditpipeline.identity.api.model.IdentityVerificationSummary;
+import ru.vivt.creditpipeline.scoring.api.model.ScoringRunView;
 
 @Mapper(
         componentModel = "spring",
@@ -90,6 +96,19 @@ public interface ApplicationsWebMapper {
     IdentityVerificationDto toIdentityVerification(IdentityVerificationSummary summary);
 
     ContractDto toContract(ContractSummary contract);
+
+    ScoringResultDto toScoringResult(ScoringRunView scoring);
+
+    DecisionDto toDecision(DecisionSummary decision);
+
+    @Mapping(
+            target = "approved",
+            expression = "java(request.getDecision() == ru.vivt.creditpipeline.api.model.DecisionOutcome.APPROVED)")
+    @Mapping(
+            target = "approvedAmount",
+            expression =
+                    "java(request.getApprovedAmount() == null ? null : ru.vivt.creditpipeline.sharedkernel.Money.of(request.getApprovedAmount()))")
+    ManualDecisionRequest toManualDecisionRequest(DecisionRequest request);
 
     @Named("documentType")
     default DocumentType documentType(String code) {

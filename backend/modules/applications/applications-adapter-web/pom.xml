@@ -30,6 +30,14 @@
     </dependency>
     <dependency>
       <groupId>ru.vivt.creditpipeline</groupId>
+      <artifactId>decision-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>ru.vivt.creditpipeline</groupId>
+      <artifactId>scoring-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>ru.vivt.creditpipeline</groupId>
       <artifactId>identity-verification-api</artifactId>
     </dependency>
     <dependency>

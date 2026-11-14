@@ -20,6 +20,10 @@ model ScoringResultDto {
   interestRate: float64;
   factors: ScoringFactors;
   recommendation: Recommendation;
+
+  @doc("Обоснование рекомендации: почему правила передали заявку человеку.")
+  recommendationReason?: string;
+
   createdAt: utcDateTime;
 
   @doc("Пусто у автоматического расчёта.")

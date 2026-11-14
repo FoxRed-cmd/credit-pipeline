@@ -18,16 +18,6 @@ export function PlaceholderPage({ eyebrow, title, description }: PlaceholderPage
   );
 }
 
-export function OfficerApplicationsPage() {
-  return (
-    <PlaceholderPage
-      eyebrow="Рабочее место специалиста"
-      title="Реестр заявок"
-      description="Очередь исключений и полный реестр заявок."
-    />
-  );
-}
-
 export function DashboardPage() {
   return (
     <PlaceholderPage

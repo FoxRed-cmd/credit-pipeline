@@ -5,12 +5,12 @@ import org.springframework.stereotype.Component;
 import ru.vivt.creditpipeline.applications.api.model.ApprovalState;
 import ru.vivt.creditpipeline.applications.usecase.port.in.ResolveApproval;
 import ru.vivt.creditpipeline.decision.api.model.DecisionResult;
-import ru.vivt.creditpipeline.decision.usecase.port.in.ApplyAutomaticDecision;
+import ru.vivt.creditpipeline.decision.api.port.ApplyAutomaticDecision;
 import ru.vivt.creditpipeline.documents.api.model.DocumentCheckResult;
 import ru.vivt.creditpipeline.documents.usecase.port.in.CheckDocumentPackage;
 import ru.vivt.creditpipeline.pipeline.adapter.temporal.activity.PipelineActivities;
 import ru.vivt.creditpipeline.scoring.api.model.ScoringStepResult;
-import ru.vivt.creditpipeline.scoring.usecase.port.in.RunScoring;
+import ru.vivt.creditpipeline.scoring.api.port.RunScoring;
 
 /**
  * Адаптер Temporal-активностей к use case'ам бизнес-модулей. Живёт в composition root

@@ -15,9 +15,13 @@ import ru.vivt.creditpipeline.api.model.BorrowerProfileDto;
 import ru.vivt.creditpipeline.api.model.ConfirmIdentityRequest;
 import ru.vivt.creditpipeline.api.model.ContractDto;
 import ru.vivt.creditpipeline.api.model.CreateApplicationRequest;
+import ru.vivt.creditpipeline.api.model.DecisionDto;
+import ru.vivt.creditpipeline.api.model.DecisionRequest;
 import ru.vivt.creditpipeline.api.model.DeclineApplicationRequest;
 import ru.vivt.creditpipeline.api.model.IdentityChallengeDto;
 import ru.vivt.creditpipeline.api.model.IdentityVerificationDto;
+import ru.vivt.creditpipeline.api.model.RequestDocumentsRequest;
+import ru.vivt.creditpipeline.api.model.ScoringResultDto;
 import ru.vivt.creditpipeline.api.model.UpdateApplicationRequest;
 import ru.vivt.creditpipeline.api.model.UpsertBorrowerProfileRequest;
 import ru.vivt.creditpipeline.applications.adapter.web.mapper.ApplicationsWebMapper;
@@ -27,6 +31,8 @@ import ru.vivt.creditpipeline.applications.usecase.port.in.DeclineContractUseCas
 import ru.vivt.creditpipeline.applications.usecase.port.in.GetApplicationCardUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.IssueApplicationUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.ListApplicationsUseCase;
+import ru.vivt.creditpipeline.applications.usecase.port.in.RequestDocumentsUseCase;
+import ru.vivt.creditpipeline.applications.usecase.port.in.RerunScoringUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.SignContractUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.SubmitApplicationUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.UpdateApplicationUseCase;
@@ -34,6 +40,7 @@ import ru.vivt.creditpipeline.applications.usecase.port.in.UpsertBorrowerProfile
 import ru.vivt.creditpipeline.applications.usecase.query.ListApplicationsQuery;
 import ru.vivt.creditpipeline.applications.usecase.result.ApplicationCard;
 import ru.vivt.creditpipeline.applications.usecase.result.ApplicationPage;
+import ru.vivt.creditpipeline.decision.api.port.MakeManualDecision;
 import ru.vivt.creditpipeline.identity.api.port.ConfirmIdentityVerification;
 import ru.vivt.creditpipeline.identity.api.port.StartIdentityVerification;
 
@@ -51,6 +58,9 @@ public class ApplicationsController implements ApplicationsApi {
     private final SignContractUseCase signContract;
     private final DeclineContractUseCase declineContract;
     private final IssueApplicationUseCase issueApplication;
+    private final RequestDocumentsUseCase requestDocuments;
+    private final RerunScoringUseCase rerunScoring;
+    private final MakeManualDecision makeManualDecision;
     private final ApplicationsWebMapper mapper;
     private final HttpServletRequest request;
 
@@ -66,6 +76,9 @@ public class ApplicationsController implements ApplicationsApi {
             SignContractUseCase signContract,
             DeclineContractUseCase declineContract,
             IssueApplicationUseCase issueApplication,
+            RequestDocumentsUseCase requestDocuments,
+            RerunScoringUseCase rerunScoring,
+            MakeManualDecision makeManualDecision,
             ApplicationsWebMapper mapper,
             HttpServletRequest request) {
         this.createApplication = createApplication;
@@ -79,6 +92,9 @@ public class ApplicationsController implements ApplicationsApi {
         this.signContract = signContract;
         this.declineContract = declineContract;
         this.issueApplication = issueApplication;
+        this.requestDocuments = requestDocuments;
+        this.rerunScoring = rerunScoring;
+        this.makeManualDecision = makeManualDecision;
         this.mapper = mapper;
         this.request = request;
     }
@@ -128,7 +144,35 @@ public class ApplicationsController implements ApplicationsApi {
         if (card.profile() != null) {
             dto.setProfile(mapper.toBorrowerProfileDto(card.profile()));
         }
+        if (card.latestScoring() != null) {
+            dto.setLatestScoring(mapper.toScoringResult(card.latestScoring()));
+        }
+        if (card.decision() != null) {
+            dto.setDecision(mapper.toDecision(card.decision()));
+        }
         return ResponseEntity.ok(dto);
+    }
+
+    @Override
+    @PreAuthorize("hasRole('OFFICER')")
+    public ResponseEntity<ApplicationDto> applicationsRequestDocuments(Long id, RequestDocumentsRequest request) {
+        return ResponseEntity.ok(mapper.toDto(requestDocuments.requestDocuments(
+                id,
+                request.getComment(),
+                request.getDocumentTypes().stream().map(Enum::name).toList())));
+    }
+
+    @Override
+    @PreAuthorize("hasRole('OFFICER')")
+    public ResponseEntity<ScoringResultDto> applicationsRerunScoring(Long id) {
+        return ResponseEntity.ok(mapper.toScoringResult(rerunScoring.rerun(id)));
+    }
+
+    @Override
+    @PreAuthorize("hasRole('OFFICER')")
+    public ResponseEntity<DecisionDto> applicationsMakeDecision(Long id, DecisionRequest decisionRequest) {
+        return ResponseEntity.ok(mapper.toDecision(
+                makeManualDecision.decide(id, mapper.toManualDecisionRequest(decisionRequest))));
     }
 
     @Override

@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import type { ApplicationStatus } from "./generated";
 import { fetchApplication, fetchMe, listApplications, listNotifications } from "./client";
 
 export function useMe() {
@@ -14,6 +15,28 @@ export function useApplications() {
     queryKey: ["applications"],
     // В курсовом демо заявок единицы; берём максимум страницы, чтобы старые не терялись.
     queryFn: () => listApplications({ size: 100 }),
+  });
+}
+
+export interface OfficerApplicationsFilter {
+  page: number;
+  scope: "exceptions" | "all";
+  status?: ApplicationStatus;
+}
+
+/** Очередь исключений и полный реестр специалиста: фильтры и пагинация на сервере. */
+export function useOfficerApplications(filter: OfficerApplicationsFilter) {
+  return useQuery({
+    queryKey: ["officer-applications", filter],
+    queryFn: () =>
+      listApplications({
+        page: filter.page,
+        size: 20,
+        scope: filter.scope,
+        status: filter.status,
+        sort: "createdAt,desc",
+      }),
+    placeholderData: keepPreviousData,
   });
 }
 

@@ -1,4 +1,4 @@
-package ru.vivt.creditpipeline.scoring.usecase.port.in;
+package ru.vivt.creditpipeline.scoring.api.port;
 
 import ru.vivt.creditpipeline.scoring.api.model.ScoringStepResult;
 

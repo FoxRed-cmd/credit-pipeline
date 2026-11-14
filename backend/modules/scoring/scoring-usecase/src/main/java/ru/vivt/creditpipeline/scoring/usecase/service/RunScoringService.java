@@ -21,7 +21,7 @@ import ru.vivt.creditpipeline.scoring.domain.model.ScoringProfile;
 import ru.vivt.creditpipeline.scoring.domain.model.ScoringResult;
 import ru.vivt.creditpipeline.scoring.domain.model.ScoringRun;
 import ru.vivt.creditpipeline.scoring.domain.service.ScoringCalculator;
-import ru.vivt.creditpipeline.scoring.usecase.port.in.RunScoring;
+import ru.vivt.creditpipeline.scoring.api.port.RunScoring;
 import ru.vivt.creditpipeline.scoring.usecase.port.out.CreditBureauClient;
 import ru.vivt.creditpipeline.scoring.usecase.port.out.ScoringRunRepository;
 
@@ -90,6 +90,8 @@ public class RunScoringService implements RunScoring {
                 result.monthlyPayment(),
                 result.factors(),
                 bureauSummary(bureau),
+                null,
+                null,
                 MODEL_VERSION,
                 null,
                 now));

@@ -1603,6 +1603,9 @@ components:
           $ref: '#/components/schemas/ScoringFactors'
         recommendation:
           $ref: '#/components/schemas/Recommendation'
+        recommendationReason:
+          type: string
+          description: 'Обоснование рекомендации: почему правила передали заявку человеку.'
         createdAt:
           type: string
           format: date-time

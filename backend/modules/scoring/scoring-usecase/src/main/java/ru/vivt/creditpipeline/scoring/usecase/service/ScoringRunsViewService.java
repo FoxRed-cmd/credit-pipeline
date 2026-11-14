@@ -40,6 +40,8 @@ public class ScoringRunsViewService implements ScoringRunsView {
                                 run.factors().other()),
                         run.bureauSummary() != null
                                 && Boolean.TRUE.equals(run.bureauSummary().get("currentDelinquency")),
+                        run.recommendation(),
+                        run.recommendationReason(),
                         run.createdAt(),
                         run.createdBy()));
     }

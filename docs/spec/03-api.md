@@ -156,8 +156,9 @@
 
 `ScoringResultDto`: `score`, `pdn`, `monthlyPayment`, `interestRate`,
 `factors { creditHistory, income, employment, other }`, `recommendation`
-(`` `AUTO_APPROVE` \| `AUTO_REJECT` \| `MANUAL_REVIEW` ``), `createdAt`, `createdBy?`.
-Клиент `latestScoring` не получает: балл и факторы видны только `OFFICER`/`ADMIN`.
+(`` `AUTO_APPROVE` \| `AUTO_REJECT` \| `MANUAL_REVIEW` ``), `recommendationReason?`
+(обоснование правил, почему заявка ушла человеку), `createdAt`, `createdBy?`.
+Клиент `latestScoring` не получает: балл, факторы и причина передачи видны только `OFFICER`/`ADMIN`.
 
 `DecisionRequest`: `decision` (`APPROVED`/`REJECTED`), `reason` (обязателен), для одобрения —
 `approvedAmount`, `approvedTermMonths`. Ставки в запросе нет: она определяется баллом по

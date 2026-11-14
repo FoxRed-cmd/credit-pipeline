@@ -20,6 +20,7 @@ import ru.vivt.creditpipeline.audit.api.port.AuditRecorder;
 import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
 import ru.vivt.creditpipeline.decision.api.model.DecisionResult;
 import ru.vivt.creditpipeline.decision.usecase.port.out.CreditDecisionRepository;
+import ru.vivt.creditpipeline.scoring.api.port.ScoringOutcomeRecorder;
 import ru.vivt.creditpipeline.scoring.api.port.ScoringRunsView;
 
 class AutomaticDecisionServiceTest {
@@ -29,6 +30,7 @@ class AutomaticDecisionServiceTest {
     private final ClientDirectory clients = mock(ClientDirectory.class);
     private final CreditDecisionRepository decisions = mock(CreditDecisionRepository.class);
     private final ApplicationDecisionFlow applicationFlow = mock(ApplicationDecisionFlow.class);
+    private final ScoringOutcomeRecorder scoringOutcomes = mock(ScoringOutcomeRecorder.class);
     private final AuditRecorder audit = mock(AuditRecorder.class);
     private final AutomaticDecisionService service = new AutomaticDecisionService(
             applications,
@@ -36,6 +38,7 @@ class AutomaticDecisionServiceTest {
             clients,
             decisions,
             applicationFlow,
+            scoringOutcomes,
             audit,
             Clock.fixed(Instant.parse("2026-11-14T00:00:00Z"), ZoneOffset.UTC));
 

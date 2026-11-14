@@ -39,6 +39,13 @@ class CreditDecisionPersistenceAdapter implements CreditDecisionRepository {
                 .map(CreditDecisionPersistenceAdapter::toDomain);
     }
 
+    @Override
+    public java.util.Optional<CreditDecision> findLatest(long applicationId) {
+        return repository
+                .findFirstByApplicationIdOrderByCreatedAtDescIdDesc(applicationId)
+                .map(CreditDecisionPersistenceAdapter::toDomain);
+    }
+
     private static CreditDecision toDomain(CreditDecisionEntity entity) {
         return new CreditDecision(
                 entity.getId(),

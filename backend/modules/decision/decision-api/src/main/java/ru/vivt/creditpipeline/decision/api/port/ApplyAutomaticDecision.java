@@ -1,4 +1,4 @@
-package ru.vivt.creditpipeline.decision.usecase.port.in;
+package ru.vivt.creditpipeline.decision.api.port;
 
 import ru.vivt.creditpipeline.decision.api.model.DecisionResult;
 
