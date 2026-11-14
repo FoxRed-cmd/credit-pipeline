@@ -10,11 +10,12 @@ tags:
   - name: Contract
   - name: Dashboard
   - name: Notifications
-  - name: Admin
+  - name: AdminAccounts
+  - name: AdminDeliveries
 paths:
   /api/v1/admin/audit:
     get:
-      operationId: Admin_listAudit
+      operationId: AdminAccounts_listAudit
       description: Журнал аудита.
       parameters:
         - name: page
@@ -66,10 +67,10 @@ paths:
                     format: int32
                 description: Страница результатов с серверной пагинацией.
       tags:
-        - Admin
+        - AdminAccounts
   /api/v1/admin/deliveries:
     get:
-      operationId: Admin_listDeliveries
+      operationId: AdminDeliveries_listDeliveries
       description: Очередь доставки писем.
       parameters:
         - name: page
@@ -121,11 +122,11 @@ paths:
                     format: int32
                 description: Страница результатов с серверной пагинацией.
       tags:
-        - Admin
+        - AdminDeliveries
   /api/v1/admin/deliveries/{id}/retry:
     post:
-      operationId: Admin_retryDelivery
-      description: Повторить доставку. Сбрасывает счётчик попыток.
+      operationId: AdminDeliveries_retryDelivery
+      description: 'Повторить доставку. Сбрасывает счётчик попыток. Отправленную доставку повторить нельзя: 409 /errors/delivery-not-retryable, неизвестная — 404 /errors/not-found.'
       parameters:
         - name: id
           in: path
@@ -140,11 +141,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeliveryDto'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
       tags:
-        - Admin
+        - AdminDeliveries
   /api/v1/admin/users:
     get:
-      operationId: Admin_listUsers
+      operationId: AdminAccounts_listUsers
       description: Справочник учётных записей.
       parameters:
         - name: page
@@ -196,10 +209,10 @@ paths:
                     format: int32
                 description: Страница результатов с серверной пагинацией.
       tags:
-        - Admin
+        - AdminAccounts
   /api/v1/admin/users/{userId}:
     patch:
-      operationId: Admin_updateUser
+      operationId: AdminAccounts_updateUser
       description: Включить или выключить учётную запись, сменить роль через Keycloak Admin API.
       parameters:
         - name: userId
@@ -216,7 +229,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserListItemDto'
       tags:
-        - Admin
+        - AdminAccounts
       requestBody:
         required: true
         content:

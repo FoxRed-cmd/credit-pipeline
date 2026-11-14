@@ -30,6 +30,7 @@
 | 403 | `/errors/forbidden` | роль не позволяет операцию |
 | 404 | `/errors/not-found` | объекта нет или он чужой (не раскрываем существование) |
 | 409 | `/errors/invalid-status-transition` | переход не разрешён из текущего статуса |
+| 409 | `/errors/delivery-not-retryable` | повтор отправленной доставки (`SENT`/`SENDING`) из админки |
 | 409 | `/errors/offer-expired` | срок действия одобрения истёк, подписание и отказ невозможны |
 | 409 | `/errors/identity-verification-required` | подписание без действующего подтверждения личности |
 | 409 | `/errors/reauthentication-required` | вход был больше 5 минут назад, нужен step-up в Keycloak |
@@ -211,6 +212,12 @@
 
 `DeliveryDto`: `id`, `notificationId`, `channel`, `status`, `attempts`, `nextAttemptAt`,
 `lastError?`, `sentAt?`.
+
+Клиентские письма не дублируют друг друга: `STATUS_CHANGED` приходит на смену статуса,
+кроме `NEEDS_DOCUMENTS`, `APPROVED` и `REJECTED`. Для `NEEDS_DOCUMENTS` есть подробное
+`DOCUMENTS_REQUESTED`, для `APPROVED`/`REJECTED` — `DECISION_MADE`, а одобрение вдобавок
+даёт `CONTRACT_READY` о готовом договоре. Специалисты получают `STATUS_CHANGED` на каждый
+переход.
 
 ### 3.6. Дашборд
 

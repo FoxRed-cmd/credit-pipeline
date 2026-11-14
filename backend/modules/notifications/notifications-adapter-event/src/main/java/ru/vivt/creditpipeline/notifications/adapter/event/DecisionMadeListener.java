@@ -6,11 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 import ru.vivt.creditpipeline.applications.api.event.ApplicationDecisionMadeEvent;
-import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
-import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
 import ru.vivt.creditpipeline.notifications.domain.model.NotificationType;
-import ru.vivt.creditpipeline.notifications.usecase.command.CreateNotificationCommand;
-import ru.vivt.creditpipeline.notifications.usecase.port.in.CreateNotification;
 
 /**
  * Финальное решение по заявке — отдельное клиентское письмо {@code DECISION_MADE}. Смена
@@ -20,21 +16,17 @@ import ru.vivt.creditpipeline.notifications.usecase.port.in.CreateNotification;
 @Component
 public class DecisionMadeListener {
 
-    private final CreateNotification createNotification;
-    private final ClientDirectory clients;
+    private final ClientNotifier notifications;
 
-    public DecisionMadeListener(CreateNotification createNotification, ClientDirectory clients) {
-        this.createNotification = createNotification;
-        this.clients = clients;
+    public DecisionMadeListener(ClientNotifier notifications) {
+        this.notifications = notifications;
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onDecisionMade(ApplicationDecisionMadeEvent event) {
-        clients.findById(event.clientId())
-                .map(ClientProfile::userId)
-                .ifPresent(userId -> createNotification.create(new CreateNotificationCommand(
-                        userId, event.applicationId(), NotificationType.DECISION_MADE, subject(event), body(event))));
+        notifications.notify(
+                event.clientId(), event.applicationId(), NotificationType.DECISION_MADE, subject(event), body(event));
     }
 
     private static String subject(ApplicationDecisionMadeEvent event) {

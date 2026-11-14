@@ -1,5 +1,6 @@
 package ru.vivt.creditpipeline.notifications.adapter.mail;
 
+import jakarta.mail.MessagingException;
 import org.springframework.mail.MailPreparationException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -33,7 +34,7 @@ class SmtpEmailSender implements EmailSender {
             message.setTo(letter.to());
             message.setSubject(letter.subject());
             message.setText(renderer.render(letter), true);
-        } catch (jakarta.mail.MessagingException failure) {
+        } catch (MessagingException failure) {
             throw new MailPreparationException("Не удалось собрать письмо для " + letter.to(), failure);
         }
         mailSender.send(message.getMimeMessage());

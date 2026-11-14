@@ -55,6 +55,11 @@ spring:
           writetimeout: 5000
 
 management:
+  health:
+    mail:
+      # Недоступность SMTP не делает backend нездоровым: очередь писем видна в админке
+      # (FAILED/DEAD), а бизнес-API продолжает работать (тикет 09, ADR 0011).
+      enabled: false
   endpoints:
     web:
       exposure:

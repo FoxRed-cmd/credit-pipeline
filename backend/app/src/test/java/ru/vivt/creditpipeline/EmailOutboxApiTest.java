@@ -31,6 +31,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import ru.vivt.creditpipeline.applications.api.event.DocumentsRequestedEvent;
+import ru.vivt.creditpipeline.notifications.domain.model.NotificationType;
+import ru.vivt.creditpipeline.notifications.usecase.command.CreateNotificationCommand;
+import ru.vivt.creditpipeline.notifications.usecase.port.in.CreateNotification;
 import ru.vivt.creditpipeline.notifications.usecase.port.in.DispatchDeliveries;
 import ru.vivt.creditpipeline.notifications.usecase.port.out.NotificationDeliveryRepository;
 import ru.vivt.creditpipeline.support.ApiIntegrationTest;
@@ -57,6 +60,9 @@ class EmailOutboxApiTest extends ApiIntegrationTest {
     @Autowired
     private NotificationDeliveryRepository deliveryRepository;
 
+    @Autowired
+    private CreateNotification createNotification;
+
     @MockitoBean
     private JavaMailSender mailSender;
 
@@ -70,10 +76,13 @@ class EmailOutboxApiTest extends ApiIntegrationTest {
         long userId = userId(token("CLIENT"));
         long applicationId = ThreadLocalRandom.current().nextLong(1_000_000, 2_000_000);
 
-        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
-        transaction.executeWithoutResult(status -> {
-            events.publishEvent(
-                    new DocumentsRequestedEvent(applicationId, userId, "КЗ-2026-000001", List.of("PASSPORT")));
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            createNotification.create(new CreateNotificationCommand(
+                    userId,
+                    applicationId,
+                    NotificationType.DOCUMENTS_REQUESTED,
+                    "Нужны документы",
+                    "Загрузите паспорт."));
             status.setRollbackOnly();
         });
 
@@ -251,8 +260,8 @@ class EmailOutboxApiTest extends ApiIntegrationTest {
         }
     }
 
-    private long queueNotification(long userId, int from, int to) {
-        long applicationId = ThreadLocalRandom.current().nextLong(from, to);
+    private long queueNotification(long userId, int applicationIdFrom, int applicationIdTo) {
+        long applicationId = ThreadLocalRandom.current().nextLong(applicationIdFrom, applicationIdTo);
         new TransactionTemplate(transactionManager)
                 .executeWithoutResult(status -> events.publishEvent(new DocumentsRequestedEvent(
                         applicationId, userId, "КЗ-2026-%06d".formatted(applicationId), List.of("PASSPORT"))));

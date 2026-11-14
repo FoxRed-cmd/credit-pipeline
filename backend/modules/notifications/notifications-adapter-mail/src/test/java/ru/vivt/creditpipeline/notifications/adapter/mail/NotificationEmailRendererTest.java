@@ -3,6 +3,7 @@ package ru.vivt.creditpipeline.notifications.adapter.mail;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import ru.vivt.creditpipeline.notifications.adapter.mail.config.FrontendProperties;
 import ru.vivt.creditpipeline.notifications.domain.model.NotificationType;
 import ru.vivt.creditpipeline.notifications.usecase.port.out.EmailSender;
 
@@ -14,7 +15,7 @@ class NotificationEmailRendererTest {
 
     private static final String FRONTEND = "http://frontend.test";
 
-    private final NotificationEmailRenderer renderer = new NotificationEmailRenderer(FRONTEND);
+    private final NotificationEmailRenderer renderer = new NotificationEmailRenderer(new FrontendProperties(FRONTEND));
 
     @Test
     void contractReadyTemplateLinksToApplicationCardWithSignAction() {

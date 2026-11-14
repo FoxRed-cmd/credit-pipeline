@@ -3,9 +3,9 @@ using TypeSpec.OpenAPI;
 
 namespace CreditPipeline;
 
-@tag("Admin")
-@doc("Администрирование: пользователи, аудит и доставки писем.")
-interface Admin {
+@tag("AdminAccounts")
+@doc("Администрирование: справочник учётных записей и журнал аудита.")
+interface AdminAccounts {
   @doc("Справочник учётных записей.")
   @get
   @route("/api/v1/admin/users")
@@ -20,17 +20,30 @@ interface Admin {
   @get
   @route("/api/v1/admin/audit")
   listAudit(@query page?: int32 = 0, @query size?: int32 = 20): Page<AuditEntryDto>;
+}
 
+@tag("AdminDeliveries")
+@doc("Администрирование: очередь доставки писем.")
+interface AdminDeliveries {
   @doc("Очередь доставки писем.")
   @get
   @route("/api/v1/admin/deliveries")
   listDeliveries(@query page?: int32 = 0, @query size?: int32 = 20): Page<DeliveryDto>;
 
-  @doc("Повторить доставку. Сбрасывает счётчик попыток.")
+  @doc("Повторить доставку. Сбрасывает счётчик попыток. Отправленную доставку повторить нельзя: 409 /errors/delivery-not-retryable, неизвестная — 404 /errors/not-found.")
   @post
   @route("/api/v1/admin/deliveries/{id}/retry")
-  retryDelivery(@path id: int64): {
-    @statusCode statusCode: 202;
-    @body body: DeliveryDto;
-  };
+  retryDelivery(@path id: int64):
+    | {
+        @statusCode statusCode: 202;
+        @body body: DeliveryDto;
+      }
+    | {
+        @statusCode statusCode: 404;
+        @body body: ProblemDetail;
+      }
+    | {
+        @statusCode statusCode: 409;
+        @body body: ProblemDetail;
+      };
 }

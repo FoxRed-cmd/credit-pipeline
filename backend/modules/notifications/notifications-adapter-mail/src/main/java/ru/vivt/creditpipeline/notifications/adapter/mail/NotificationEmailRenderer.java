@@ -1,12 +1,12 @@
 package ru.vivt.creditpipeline.notifications.adapter.mail;
 
 import java.util.Locale;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.templatemode.TemplateMode;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
+import ru.vivt.creditpipeline.notifications.adapter.mail.config.FrontendProperties;
 import ru.vivt.creditpipeline.notifications.domain.model.NotificationType;
 import ru.vivt.creditpipeline.notifications.usecase.port.out.EmailSender;
 
@@ -23,7 +23,7 @@ class NotificationEmailRenderer {
     private final TemplateEngine engine;
     private final String frontendBaseUrl;
 
-    NotificationEmailRenderer(@Value("${app.frontend-base-url:http://localhost:5173}") String frontendBaseUrl) {
+    NotificationEmailRenderer(FrontendProperties properties) {
         ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
         resolver.setPrefix(TEMPLATE_PREFIX);
         resolver.setSuffix(".html");
@@ -32,7 +32,7 @@ class NotificationEmailRenderer {
         resolver.setCacheable(true);
         this.engine = new TemplateEngine();
         this.engine.setTemplateResolver(resolver);
-        this.frontendBaseUrl = frontendBaseUrl;
+        this.frontendBaseUrl = properties.frontendBaseUrl();
     }
 
     String render(EmailSender.EmailLetter letter) {
