@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
@@ -71,6 +72,14 @@ public class CreditApplicationEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "decision_mode", length = 8)
     private DecisionMode decisionMode;
+
+    /**
+     * Оптимистичная блокировка переходов: гонку таймера и подписи/отказа разрешает
+     * версия строки. Инфраструктурная деталь, в доменный {@code CreditApplication} не входит.
+     */
+    @Version
+    @Column(nullable = false)
+    private Long version;
 
     protected CreditApplicationEntity() {}
 
