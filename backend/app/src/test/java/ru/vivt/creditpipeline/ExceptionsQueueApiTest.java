@@ -141,6 +141,15 @@ class ExceptionsQueueApiTest extends ApiIntegrationTest {
         assertThat(audit.get("action")).isEqualTo("STATUS_CHANGE");
         assertThat(audit.get("actor")).isEqualTo("система");
         assertThat(audit.get("reason")).isEqualTo(reason);
+
+        // Офицер пересчитал скоринг: шаг повторился через реальный REST, а не сигнал.
+        var rerun = post("/api/v1/applications/" + applicationId + "/scoring", token("OFFICER"), "");
+        assertThat(rerun.statusCode()).isEqualTo(200);
+        assertThat((String) JsonPath.read(rerun.body(), "$.recommendation")).isEqualTo("MANUAL_REVIEW");
+        var reread = get("/api/v1/applications/" + applicationId, token("OFFICER"));
+        assertThat((String) JsonPath.read(reread.body(), "$.status")).isEqualTo("UNDER_REVIEW");
+        assertThat(JsonPath.<List<String>>read(reread.body(), "$.history[*].event"))
+                .endsWith("escalate", "rerunScoring", "referToOfficer");
     }
 
     @Test
