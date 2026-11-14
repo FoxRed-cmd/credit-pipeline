@@ -57,7 +57,7 @@ class ApplicationEscalationServiceTest {
 
         service.escalate(APPLICATION_ID, STEP);
 
-        assertThat(applications.stored(APPLICATION_ID).status()).isEqualTo(ApplicationStatus.UNDER_REVIEW);
+        assertThat(applications.stored().status()).isEqualTo(ApplicationStatus.UNDER_REVIEW);
         assertThat(history.entries).singleElement().satisfies(entry -> {
             assertThat(entry.applicationId()).isEqualTo(APPLICATION_ID);
             assertThat(entry.from()).isEqualTo(ApplicationStatus.SCORING);
@@ -95,7 +95,7 @@ class ApplicationEscalationServiceTest {
 
         service.escalate(APPLICATION_ID, "checkDocumentPackage");
 
-        assertThat(applications.stored(APPLICATION_ID).status()).isEqualTo(ApplicationStatus.UNDER_REVIEW);
+        assertThat(applications.stored().status()).isEqualTo(ApplicationStatus.UNDER_REVIEW);
         assertThat(history.entries).singleElement().satisfies(entry -> {
             assertThat(entry.from()).isEqualTo(ApplicationStatus.DOCUMENT_CHECK);
             assertThat(entry.to()).isEqualTo(ApplicationStatus.UNDER_REVIEW);
@@ -158,7 +158,7 @@ class ApplicationEscalationServiceTest {
             stored = application;
         }
 
-        private CreditApplication stored(long applicationId) {
+        private CreditApplication stored() {
             return stored;
         }
 
