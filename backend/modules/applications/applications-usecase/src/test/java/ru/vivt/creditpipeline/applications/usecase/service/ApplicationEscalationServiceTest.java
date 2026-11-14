@@ -99,8 +99,8 @@ class ApplicationEscalationServiceTest {
         assertThat(history.entries).singleElement().satisfies(entry -> {
             assertThat(entry.from()).isEqualTo(ApplicationStatus.DOCUMENT_CHECK);
             assertThat(entry.to()).isEqualTo(ApplicationStatus.UNDER_REVIEW);
-            assertThat(entry.comment()).isEqualTo(
-                    "Технический сбой шага checkDocumentPackage: заявка переведена в очередь исключений");
+            assertThat(entry.comment())
+                    .isEqualTo("Технический сбой шага checkDocumentPackage: заявка переведена в очередь исключений");
         });
     }
 

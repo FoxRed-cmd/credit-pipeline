@@ -27,8 +27,8 @@ class PipelineActivitiesAdapterTest {
     private final ApplyAutomaticDecision applyDecision = mock(ApplyAutomaticDecision.class);
     private final ResolveApproval resolveApproval = mock(ResolveApproval.class);
     private final ApplicationEscalation escalation = mock(ApplicationEscalation.class);
-    private final PipelineActivitiesAdapter adapter = new PipelineActivitiesAdapter(
-            checkDocumentPackage, runScoring, applyDecision, resolveApproval, escalation);
+    private final PipelineActivitiesAdapter adapter =
+            new PipelineActivitiesAdapter(checkDocumentPackage, runScoring, applyDecision, resolveApproval, escalation);
 
     @Test
     void optimisticLockConflictIsRetriedOnceAndReturnsTheSecondResult() {

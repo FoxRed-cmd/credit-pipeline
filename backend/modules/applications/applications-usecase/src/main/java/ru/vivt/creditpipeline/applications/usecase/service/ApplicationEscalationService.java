@@ -27,8 +27,7 @@ import ru.vivt.creditpipeline.audit.api.port.AuditRecorder;
 @Transactional
 public class ApplicationEscalationService implements ApplicationEscalation {
 
-    private static final String REASON_TEMPLATE =
-            "Технический сбой шага %s: заявка переведена в очередь исключений";
+    private static final String REASON_TEMPLATE = "Технический сбой шага %s: заявка переведена в очередь исключений";
 
     private final CreditApplicationRepository applications;
     private final StatusHistoryRepository history;
