@@ -22,6 +22,7 @@ import ru.vivt.creditpipeline.accounts.api.model.Role;
 import ru.vivt.creditpipeline.accounts.api.port.CurrentUserQuery;
 import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException;
 import ru.vivt.creditpipeline.applications.api.error.BorrowerProfileRequiredException;
+import ru.vivt.creditpipeline.applications.api.event.ApplicationStatusChangedEvent;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.applications.domain.model.BorrowerProfile;
 import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
@@ -63,6 +64,7 @@ class SubmitApplicationServiceTest {
     private final InMemoryApplications applications = new InMemoryApplications();
     private final InMemoryBorrowerProfiles borrowerProfiles = new InMemoryBorrowerProfiles();
     private final RecordingHistory history = new RecordingHistory();
+    private final List<Object> events = new ArrayList<>();
 
     private SubmitApplicationService service;
 
@@ -70,7 +72,7 @@ class SubmitApplicationServiceTest {
     void setUp() {
         ApplicationAccessService access = new ApplicationAccessService(applications, clients);
         service = new SubmitApplicationService(
-                currentUserQuery, access, clients, applications, borrowerProfiles, history, event -> {}, CLOCK);
+                currentUserQuery, access, clients, applications, borrowerProfiles, history, events::add, CLOCK);
     }
 
     @Test
@@ -92,6 +94,13 @@ class SubmitApplicationServiceTest {
 
         assertThat(result.status()).isEqualTo(ApplicationStatus.SUBMITTED);
         assertThat(result.submittedAt()).isEqualTo(OffsetDateTime.now(CLOCK));
+        assertThat(events)
+                .contains(new ApplicationStatusChangedEvent(
+                        APPLICATION_ID,
+                        CLIENT_ID,
+                        result.number(),
+                        ApplicationStatus.SUBMITTED.name(),
+                        OffsetDateTime.now(CLOCK)));
         assertThat(history.entries).singleElement().satisfies(entry -> {
             assertThat(entry.applicationId()).isEqualTo(APPLICATION_ID);
             assertThat(entry.from()).isEqualTo(ApplicationStatus.DRAFT);

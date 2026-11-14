@@ -2,6 +2,7 @@ package ru.vivt.creditpipeline.applications.usecase.service;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException;
@@ -34,16 +35,19 @@ public class ApprovalResolutionService implements ResolveApproval {
     private final CreditApplicationRepository applications;
     private final StatusHistoryRepository history;
     private final AuditRecorder audit;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public ApprovalResolutionService(
             CreditApplicationRepository applications,
             StatusHistoryRepository history,
             AuditRecorder audit,
+            ApplicationEventPublisher events,
             Clock clock) {
         this.applications = applications;
         this.history = history;
         this.audit = audit;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -110,6 +114,7 @@ public class ApprovalResolutionService implements ResolveApproval {
         CreditApplication saved = applications.save(application.withStatus(target, now));
         history.append(new StatusHistory(
                 null, saved.id(), application.status(), target, event.code(), reason, null, null, now));
+        ApplicationStatusEvents.publish(events, saved, now);
         return saved;
     }
 }

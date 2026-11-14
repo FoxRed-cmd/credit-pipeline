@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Badge, Button, Container, Nav, Navbar } from "react-bootstrap";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useNotifications } from "../api/hooks";
 import {
   currentRole,
   keycloak,
@@ -9,6 +10,7 @@ import {
   ROLE_LABEL,
   type AppRole,
 } from "../auth/keycloak";
+import { useNotificationsRealtime } from "../notifications/notificationsContext";
 
 export interface NavItem {
   to: string;
@@ -25,6 +27,9 @@ export function AppShell({ nav }: AppShellProps) {
   const role = currentRole();
   const email = (keycloak.tokenParsed as { email?: string } | undefined)?.email ?? "";
   const home = role ? ROLE_HOME[role] : "/";
+  const { data: notifications } = useNotifications();
+  const { connectionState } = useNotificationsRealtime();
+  const unread = notifications?.content.filter((item) => item.readAt == null).length ?? 0;
 
   const handleLogout = async () => {
     queryClient.clear();
@@ -50,10 +55,26 @@ export function AppShell({ nav }: AppShellProps) {
               {nav.map((item) => (
                 <Nav.Link key={item.to} as={NavLink} to={item.to}>
                   {item.label}
+                  {item.to === "/notifications" && unread > 0 ? (
+                    <Badge pill bg="danger" className="app-nav__badge">
+                      {unread}
+                    </Badge>
+                  ) : null}
                 </Nav.Link>
               ))}
             </Nav>
             <div className="app-user">
+              <span
+                className={`app-connection app-connection--${connectionState}`}
+                title={
+                  connectionState === "online"
+                    ? "Уведомления приходят в реальном времени"
+                    : "Соединение потеряно; данные догружаются через REST"
+                }
+              >
+                <span className="app-connection__dot" aria-hidden="true" />
+                {connectionState === "online" ? "онлайн" : "переподключение"}
+              </span>
               <div className="app-user__text">
                 <span className="app-user__email">{email}</span>
                 {role ? <Badge bg="secondary">{ROLE_LABEL[role]}</Badge> : null}

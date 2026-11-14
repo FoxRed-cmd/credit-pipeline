@@ -21,5 +21,6 @@
     <module>notifications-usecase</module>
     <module>notifications-adapter-persistence</module>
     <module>notifications-adapter-event</module>
+    <module>notifications-adapter-web</module>
   </modules>
 </project>

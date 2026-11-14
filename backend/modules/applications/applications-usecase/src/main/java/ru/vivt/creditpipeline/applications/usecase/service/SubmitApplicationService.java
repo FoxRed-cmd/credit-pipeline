@@ -85,6 +85,7 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
                 account.email(),
                 now));
         events.publishEvent(new ApplicationSubmittedEvent(saved.id()));
+        ApplicationStatusEvents.publish(events, saved, now);
         // Конвейер запускает outbox-команда; ответ не ждёт проверки документов (ADR 0018).
         return saved;
     }

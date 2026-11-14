@@ -102,6 +102,10 @@
     </dependency>
     <dependency>
       <groupId>ru.vivt.creditpipeline</groupId>
+      <artifactId>notifications-adapter-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>ru.vivt.creditpipeline</groupId>
       <artifactId>scoring-api</artifactId>
     </dependency>
     <dependency>

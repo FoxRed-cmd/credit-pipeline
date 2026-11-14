@@ -263,7 +263,8 @@ class DocumentApiTest extends ApiIntegrationTest {
                 .doesNotContain("editProfile", "submit");
 
         Map<String, Object> notification = jdbc.queryForMap(
-                "select user_id, type, subject, body from notifications.notifications where application_id = ?",
+                "select user_id, type, subject, body from notifications.notifications "
+                        + "where application_id = ? and type = 'DOCUMENTS_REQUESTED'",
                 applicationId);
         assertThat(notification.get("type")).isEqualTo("DOCUMENTS_REQUESTED");
         assertThat((String) notification.get("subject")).contains((String) JsonPath.read(card.body(), "$.number"));

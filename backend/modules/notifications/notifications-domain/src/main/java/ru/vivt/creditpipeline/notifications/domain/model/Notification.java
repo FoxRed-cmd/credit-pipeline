@@ -30,4 +30,9 @@ public record Notification(
     public boolean isUnread() {
         return readAt == null;
     }
+
+    /** Отметка прочтения идемпотентна: повторный вызов не сдвигает время. */
+    public Notification markRead(OffsetDateTime at) {
+        return isUnread() ? new Notification(id, userId, applicationId, type, subject, body, at, createdAt) : this;
+    }
 }

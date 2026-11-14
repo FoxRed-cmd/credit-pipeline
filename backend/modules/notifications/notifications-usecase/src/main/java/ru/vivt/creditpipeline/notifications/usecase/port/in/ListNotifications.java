@@ -1,10 +1,10 @@
 package ru.vivt.creditpipeline.notifications.usecase.port.in;
 
-import java.util.List;
-import ru.vivt.creditpipeline.notifications.domain.model.Notification;
+import ru.vivt.creditpipeline.notifications.usecase.result.NotificationPage;
 
 /** Входной порт сценария «список уведомлений пользователя». */
 public interface ListNotifications {
 
-    List<Notification> list(long userId);
+    /** Уведомления пользователя, новые первыми; страница нумеруется с нуля. */
+    NotificationPage list(long userId, int page, int size);
 }

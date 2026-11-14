@@ -28,6 +28,7 @@ import ru.vivt.creditpipeline.documents.api.error.UnsupportedMediaTypeException;
 import ru.vivt.creditpipeline.identity.api.error.OtpInvalidException;
 import ru.vivt.creditpipeline.identity.api.error.OtpRateLimitedException;
 import ru.vivt.creditpipeline.identity.api.error.ReauthenticationRequiredException;
+import ru.vivt.creditpipeline.notifications.usecase.error.NotificationNotFoundException;
 import ru.vivt.creditpipeline.sharedkernel.FieldValidationException;
 import ru.vivt.creditpipeline.sharedkernel.ForbiddenOperationException;
 
@@ -151,6 +152,12 @@ class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> contractNotFound(ContractNotFoundException exception) {
         return response(ApiProblems.problem(
                 HttpStatus.NOT_FOUND, "/errors/not-found", "Договор не найден", exception.getMessage()));
+    }
+
+    @ExceptionHandler(NotificationNotFoundException.class)
+    ResponseEntity<ProblemDetail> notificationNotFound(NotificationNotFoundException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.NOT_FOUND, "/errors/not-found", "Уведомление не найдено", exception.getMessage()));
     }
 
     @ExceptionHandler({MaxUploadSizeExceededException.class, DocumentTooLargeException.class})

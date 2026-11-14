@@ -1,5 +1,6 @@
 package ru.vivt.creditpipeline.accounts.adapter.persistence;
 
+import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 import ru.vivt.creditpipeline.accounts.adapter.persistence.mapper.EmployeePersistenceMapper;
@@ -21,5 +22,10 @@ class EmployeePersistenceAdapter implements EmployeeRepository {
     @Override
     public Optional<Employee> findByUserId(Long userId) {
         return repository.findByUserId(userId).map(mapper::toDomain);
+    }
+
+    @Override
+    public List<Long> findUserIds() {
+        return repository.findAllUserIds();
     }
 }

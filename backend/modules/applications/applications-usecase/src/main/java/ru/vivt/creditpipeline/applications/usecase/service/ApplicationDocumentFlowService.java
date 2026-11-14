@@ -143,6 +143,7 @@ public class ApplicationDocumentFlowService implements ApplicationDocumentFlow {
         CreditApplication saved = applications.save(application.withStatus(target, now));
         history.append(new StatusHistory(
                 null, saved.id(), application.status(), target, event.code(), comment, null, null, now));
+        ApplicationStatusEvents.publish(events, saved, now);
         return saved;
     }
 }

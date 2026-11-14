@@ -48,6 +48,7 @@ package "backend/pom.xml — агрегатор" {
   package "modules/notifications" {
     [notifications-domain] as notificationsDomain
     [notifications-usecase] as notificationsUsecase
+    [notifications-adapter-web] as notificationsWeb
     [notifications-adapter-persistence] as notificationsPersistence
     [notifications-adapter-event] as notificationsEvent
   }
@@ -66,6 +67,7 @@ app --> documentsStorage
 app --> documentsEvent
 app --> notificationsPersistence
 app --> notificationsEvent
+app --> notificationsWeb
 app --> contract
 
 accountsWeb --> accountsUsecase
@@ -100,8 +102,13 @@ documentsUsecase --> applicationsApi
 
 notificationsPersistence --> notificationsUsecase
 notificationsEvent --> notificationsUsecase
+notificationsWeb --> notificationsUsecase
 notificationsUsecase --> notificationsDomain
 notificationsEvent --> applicationsApi
+notificationsEvent --> clientsApi
+notificationsEvent --> accountsApi
+notificationsWeb --> applicationsApi
+notificationsWeb --> accountsApi
 
 accountsDomain --> shared
 clientsDomain --> shared

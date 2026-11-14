@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.5",
+    "@stomp/stompjs": "^7.5.0",
     "@tanstack/react-query": "^5.107.1",
     "bootstrap": "^5.3.8",
     "keycloak-js": "^26.2.5",

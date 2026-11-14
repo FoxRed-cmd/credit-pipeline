@@ -112,6 +112,7 @@ public class SignContractService implements SignContractUseCase {
                 account.email(),
                 now));
         events.publishEvent(new ApplicationSignedEvent(saved.id()));
+        ApplicationStatusEvents.publish(events, saved, now);
         audit.record(new AuditEntry(
                 account.id(), AuditAction.SIGN, "CreditApplication", saved.id(), Map.of("status", target.name())));
         return contract;

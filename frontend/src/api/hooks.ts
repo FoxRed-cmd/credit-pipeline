@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchApplication, fetchMe, listApplications } from "./client";
+import { fetchApplication, fetchMe, listApplications, listNotifications } from "./client";
 
 export function useMe() {
   return useQuery({
@@ -22,5 +22,13 @@ export function useApplication(id: number) {
     queryKey: ["application", id],
     queryFn: () => fetchApplication(id),
     enabled: Number.isFinite(id),
+  });
+}
+
+export function useNotifications() {
+  return useQuery({
+    queryKey: ["notifications"],
+    queryFn: () => listNotifications(0, 100),
+    staleTime: 30_000,
   });
 }

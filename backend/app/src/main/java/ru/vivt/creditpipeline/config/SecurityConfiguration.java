@@ -37,6 +37,10 @@ public class SecurityConfiguration {
                         .requestMatchers(
                                 "/openapi.yaml", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/error")
                         .permitAll()
+                        // Рукопожатие WebSocket не несёт JWT: браузер не умеет ставить заголовки.
+                        // Кадр CONNECT проверяет тот же JWT в StompAuthChannelInterceptor.
+                        .requestMatchers("/ws", "/ws/**")
+                        .permitAll()
                         .anyRequest()
                         .authenticated())
                 .exceptionHandling(handling ->

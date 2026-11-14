@@ -132,6 +132,74 @@ code {
   font-weight: 600;
 }
 
+.app-nav__badge {
+  margin-left: 0.35rem;
+  vertical-align: 0.15em;
+  font-size: 0.68rem;
+}
+
+.app-connection {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.app-connection__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #c9a227;
+  box-shadow: 0 0 0 3px rgba(201, 162, 39, 0.18);
+}
+
+.app-connection--online .app-connection__dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(15, 107, 92, 0.18);
+}
+
+.notification-list {
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.notification-item {
+  border-color: var(--line);
+  background: var(--surface);
+  padding: 1rem 1.2rem;
+}
+
+.notification-item--unread {
+  border-left: 4px solid var(--accent);
+  background: rgba(220, 239, 233, 0.35);
+}
+
+.notification-item__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.notification-item__time {
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.notification-item__body {
+  margin: 0.5rem 0 0.75rem;
+  color: var(--muted);
+}
+
+.notification-item__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
 .app-main {
   flex: 1;
   padding: 2.4rem 0 3rem;

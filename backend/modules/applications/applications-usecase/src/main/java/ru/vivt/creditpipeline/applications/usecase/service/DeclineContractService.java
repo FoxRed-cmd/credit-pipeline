@@ -101,6 +101,7 @@ public class DeclineContractService implements DeclineContractUseCase {
                 account.email(),
                 now));
         events.publishEvent(new ApplicationDeclinedEvent(saved.id()));
+        ApplicationStatusEvents.publish(events, saved, now);
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("status", target.name());
         if (reason != null && !reason.isBlank()) {

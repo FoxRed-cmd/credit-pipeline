@@ -78,6 +78,7 @@ public class IssueApplicationService implements IssueApplicationUseCase {
                 account.email(),
                 now));
         events.publishEvent(new ApplicationIssuedManuallyEvent(saved.id()));
+        ApplicationStatusEvents.publish(events, saved, now);
         audit.record(new AuditEntry(
                 account.id(),
                 AuditAction.ISSUE,

@@ -31,6 +31,7 @@ import { ErrorPanel, LoadingBlock } from "../components/Feedback";
 import { PageHeader } from "../components/PageChrome";
 import { StatusBadge } from "../components/StatusBadge";
 import { formatDate, formatDateTime, formatBytes, formatMoney } from "../format";
+import { useNotificationsRealtime } from "../notifications/notificationsContext";
 import { DOCUMENT_TYPE_LABELS, EVENT_LABELS, STATUS_LABELS } from "../status";
 
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
@@ -48,6 +49,7 @@ export function ApplicationCardPage() {
   const { data: application, isPending, error, refetch } = useApplication(id);
   const problem = useProblem(error);
   const queryClient = useQueryClient();
+  const { subscribeToApplication } = useNotificationsRealtime();
   const borrowerForm = useBorrowerProfileForm(application?.profile);
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -89,6 +91,17 @@ export function ApplicationCardPage() {
     const timer = window.setInterval(() => setOtpNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [challenge]);
+
+  // Открытая карточка получает смену статуса по топику и перечитывает себя через REST.
+  useEffect(() => {
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    return subscribeToApplication(id, () => {
+      queryClient.invalidateQueries({ queryKey: ["application", id] });
+      queryClient.invalidateQueries({ queryKey: ["applications"] });
+    });
+  }, [id, queryClient, subscribeToApplication]);
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["application", id] });

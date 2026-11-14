@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { ALL_ROLES } from "./auth/keycloak";
 import { RequireRole } from "./components/RequireRole";
 import { AdminLayout, ClientLayout, OfficerLayout, RoleLayout } from "./layouts/AppShell";
+import { NotificationsProvider } from "./notifications/NotificationsProvider";
 import { ForbiddenPage, NotFoundPage } from "./pages/AccessPages";
 import { ApplicationCardPage } from "./pages/ApplicationCardPage";
 import { CallbackPage } from "./pages/CallbackPage";
@@ -10,12 +11,12 @@ import { HomeRedirect } from "./pages/HomeRedirect";
 import { LoginPage } from "./pages/LoginPage";
 import { MyApplicationsPage } from "./pages/MyApplicationsPage";
 import { NewApplicationPage } from "./pages/NewApplicationPage";
+import { NotificationsPage } from "./pages/NotificationsPage";
 import {
   AdminAuditPage,
   AdminDeliveriesPage,
   AdminUsersPage,
   DashboardPage,
-  NotificationsPage,
   OfficerApplicationsPage,
 } from "./pages/PlaceholderPages";
 import { ProfilePage } from "./pages/ProfilePage";
@@ -32,69 +33,71 @@ const queryClient = new QueryClient({
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<HomeRedirect />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/auth/callback" element={<CallbackPage />} />
+      <NotificationsProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<HomeRedirect />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/auth/callback" element={<CallbackPage />} />
 
-          <Route
-            element={
-              <RequireRole roles={["CLIENT"]}>
-                <ClientLayout />
-              </RequireRole>
-            }
-          >
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/my/applications" element={<MyApplicationsPage />} />
-            <Route path="/my/applications/new" element={<NewApplicationPage />} />
-            <Route path="/my/applications/:id" element={<ApplicationCardPage />} />
-          </Route>
-
-          <Route
-            element={
-              <RequireRole roles={["OFFICER"]}>
-                <OfficerLayout />
-              </RequireRole>
-            }
-          >
-            <Route path="/officer/applications" element={<OfficerApplicationsPage />} />
-          </Route>
-
-          <Route
-            element={
-              <RequireRole roles={["ADMIN"]}>
-                <AdminLayout />
-              </RequireRole>
-            }
-          >
-            <Route path="/admin/users" element={<AdminUsersPage />} />
-            <Route path="/admin/audit" element={<AdminAuditPage />} />
-            <Route path="/admin/deliveries" element={<AdminDeliveriesPage />} />
-          </Route>
-
-          <Route
-            element={
-              <RequireRole roles={ALL_ROLES}>
-                <RoleLayout />
-              </RequireRole>
-            }
-          >
-            <Route path="/notifications" element={<NotificationsPage />} />
             <Route
-              path="/dashboard"
               element={
-                <RequireRole roles={["OFFICER", "ADMIN"]}>
-                  <DashboardPage />
+                <RequireRole roles={["CLIENT"]}>
+                  <ClientLayout />
                 </RequireRole>
               }
-            />
-          </Route>
+            >
+              <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/my/applications" element={<MyApplicationsPage />} />
+              <Route path="/my/applications/new" element={<NewApplicationPage />} />
+              <Route path="/my/applications/:id" element={<ApplicationCardPage />} />
+            </Route>
 
-          <Route path="/403" element={<ForbiddenPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </BrowserRouter>
+            <Route
+              element={
+                <RequireRole roles={["OFFICER"]}>
+                  <OfficerLayout />
+                </RequireRole>
+              }
+            >
+              <Route path="/officer/applications" element={<OfficerApplicationsPage />} />
+            </Route>
+
+            <Route
+              element={
+                <RequireRole roles={["ADMIN"]}>
+                  <AdminLayout />
+                </RequireRole>
+              }
+            >
+              <Route path="/admin/users" element={<AdminUsersPage />} />
+              <Route path="/admin/audit" element={<AdminAuditPage />} />
+              <Route path="/admin/deliveries" element={<AdminDeliveriesPage />} />
+            </Route>
+
+            <Route
+              element={
+                <RequireRole roles={ALL_ROLES}>
+                  <RoleLayout />
+                </RequireRole>
+              }
+            >
+              <Route path="/notifications" element={<NotificationsPage />} />
+              <Route
+                path="/dashboard"
+                element={
+                  <RequireRole roles={["OFFICER", "ADMIN"]}>
+                    <DashboardPage />
+                  </RequireRole>
+                }
+              />
+            </Route>
+
+            <Route path="/403" element={<ForbiddenPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </BrowserRouter>
+      </NotificationsProvider>
     </QueryClientProvider>
   );
 }

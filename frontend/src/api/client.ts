@@ -5,6 +5,7 @@ import {
   ContractApi,
   DocumentsApi,
   MeApi,
+  NotificationsApi,
   type ApplicationCardDto,
   type ApplicationDto,
   type ApplicationStatus,
@@ -18,6 +19,7 @@ import {
   type IdentityChallengeDto,
   type IdentityVerificationDto,
   type MeDto,
+  type NotificationsListNotifications200Response,
   type UpdateApplicationRequest,
   type UpsertBorrowerProfileRequest,
 } from "./generated";
@@ -33,6 +35,7 @@ const clientProfileApi = new ClientProfileApi(configuration);
 const applicationsApi = new ApplicationsApi(configuration);
 const documentsApi = new DocumentsApi(configuration);
 const contractApi = new ContractApi(configuration);
+const notificationsApi = new NotificationsApi(configuration);
 
 export function fetchMe(): Promise<MeDto> {
   return meApi.meGetMe();
@@ -119,4 +122,15 @@ export function uploadDocument(
 
 export function deleteDocument(id: number, docId: number): Promise<void> {
   return documentsApi.documentsDeleteDocument({ id, docId });
+}
+
+export function listNotifications(
+  page = 0,
+  size = 100,
+): Promise<NotificationsListNotifications200Response> {
+  return notificationsApi.notificationsListNotifications({ page, size });
+}
+
+export function markNotificationRead(id: number): Promise<void> {
+  return notificationsApi.notificationsMarkNotificationRead({ id });
 }

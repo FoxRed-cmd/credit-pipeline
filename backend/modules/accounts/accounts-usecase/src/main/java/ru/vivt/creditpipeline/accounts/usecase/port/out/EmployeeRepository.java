@@ -1,5 +1,6 @@
 package ru.vivt.creditpipeline.accounts.usecase.port.out;
 
+import java.util.List;
 import java.util.Optional;
 import ru.vivt.creditpipeline.accounts.domain.model.Employee;
 
@@ -7,4 +8,7 @@ import ru.vivt.creditpipeline.accounts.domain.model.Employee;
 public interface EmployeeRepository {
 
     Optional<Employee> findByUserId(Long userId);
+
+    /** Идентификаторы учётных записей всех специалистов. */
+    List<Long> findUserIds();
 }

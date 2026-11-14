@@ -38,16 +38,6 @@ export function DashboardPage() {
   );
 }
 
-export function NotificationsPage() {
-  return (
-    <PlaceholderPage
-      eyebrow="Уведомления"
-      title="Уведомления"
-      description="Статусы заявок, запросы документов и готовые договоры."
-    />
-  );
-}
-
 export function AdminUsersPage() {
   return (
     <PlaceholderPage

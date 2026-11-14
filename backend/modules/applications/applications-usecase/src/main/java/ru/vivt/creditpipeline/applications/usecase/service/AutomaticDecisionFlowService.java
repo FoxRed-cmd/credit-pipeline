@@ -59,6 +59,7 @@ public class AutomaticDecisionFlowService implements ApplicationDecisionFlow {
         CreditApplication saved = applications.save(application.withStatus(target, now));
         history.append(new StatusHistory(
                 null, saved.id(), application.status(), target, event.code(), reason, null, null, now));
+        ApplicationStatusEvents.publish(events, saved, now);
         if (target == ApplicationStatus.APPROVED) {
             events.publishEvent(new ApplicationApprovedEvent(saved.id()));
         }
