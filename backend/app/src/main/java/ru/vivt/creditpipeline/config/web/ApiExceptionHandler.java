@@ -118,8 +118,8 @@ class ApiExceptionHandler {
         return response(ApiProblems.problem(
                 HttpStatus.CONFLICT,
                 "/errors/concurrent-modification",
-                "Заявка изменена параллельно",
-                "Заявку изменило другое действие; обновите карточку и повторите"));
+                "Данные изменены параллельно",
+                "Данные изменены другим действием; обновите и повторите"));
     }
 
     @ExceptionHandler(IdentityVerificationRequiredException.class)

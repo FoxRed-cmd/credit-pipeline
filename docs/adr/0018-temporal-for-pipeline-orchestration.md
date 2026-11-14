@@ -177,7 +177,7 @@ Mockito и time-skipping (14 дней за миллисекунды), актив
 - Появляются события `ApplicationSignedEvent`, `ApplicationDeclinedEvent`,
   `OfficerDecisionAppliedEvent`, `ApplicationIssuedManuallyEvent`; синхронные слушатели
   `DocumentPackageListener` и `ScoringCompletedListener` удаляются.
-- Появляются таблица `pipeline.workflow_commands`, релей, миграция `version` (V3002),
+- Появляются таблица `pipeline.workflow_commands`, релей, миграция `version` (V3003),
   правило ArchUnit и два перехода `ESCALATE`.
 - Спека 01 §3.1, диаграмма состояний и определение «Исключение» в словаре уточняются.
 - `compose.yaml` получает Temporal Server и UI; `run.sh` ждёт healthcheck; README —

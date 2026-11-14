@@ -420,6 +420,7 @@ SHA-256 здесь недостаточен: у шестизначного ко�
 | `V3000__applications_schema.sql`  | `applications`  | `applications`  | `CREATE SCHEMA`; последовательность номеров, `credit_applications`, `borrower_profiles`, `application_status_history`; FK внутри схемы |
 | `V3001__application_scoring_snapshot.sql` | `applications` | `applications` | `current_pdn`, `current_rate`, `monthly_payment` в `credit_applications` |
 | `V3002__application_decision_mode.sql` | `applications` | `applications` | `decision_mode` в `credit_applications` |
+| `V3003__application_version.sql` | `applications` | `applications` | `version` в `credit_applications` (оптимистичная блокировка) |
 | `V4000__documents_schema.sql`     | `documents`     | `documents`     | `CREATE SCHEMA`; `application_documents` без cross-schema FK                                                                           |
 | `V5000__notifications_schema.sql` | `notifications` | `notifications` | `CREATE SCHEMA`; `notifications`, `notification_deliveries`; FK внутри схемы                                                           |
 | `V6000__scoring_schema.sql`       | `scoring`       | `scoring`       | `CREATE SCHEMA`; `scoring_runs` без cross-schema FK                                                                                    |
