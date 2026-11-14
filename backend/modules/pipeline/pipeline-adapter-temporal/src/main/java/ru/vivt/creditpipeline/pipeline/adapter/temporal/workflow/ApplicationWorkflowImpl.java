@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException;
 import ru.vivt.creditpipeline.applications.api.model.ApprovalState;
+import ru.vivt.creditpipeline.applications.api.model.EscalationOutcome;
 import ru.vivt.creditpipeline.decision.api.model.DecisionResult;
 import ru.vivt.creditpipeline.documents.api.model.DocumentCheckResult;
 import ru.vivt.creditpipeline.pipeline.adapter.temporal.activity.PipelineActivities;
@@ -35,6 +36,9 @@ public class ApplicationWorkflowImpl implements ApplicationWorkflow {
 
     private static final Duration ACTIVITY_TIMEOUT = Duration.ofSeconds(30);
     private static final Duration EXPIRY_RETRY = Duration.ofMinutes(1);
+    /** Пауза перед повтором шага или выдачи после технического сбоя активности. */
+    private static final Duration FAILURE_RETRY = Duration.ofMinutes(1);
+
     private static final int ACTIVITY_ATTEMPTS = 5;
     private static final Duration RETRY_INITIAL_INTERVAL = Duration.ofSeconds(1);
     private static final double RETRY_BACKOFF = 2.0;
@@ -55,16 +59,10 @@ public class ApplicationWorkflowImpl implements ApplicationWorkflow {
                         .build());
 
         while (true) {
+            DecisionResult decision;
             try {
                 waitForDocuments(activities, input.applicationId());
                 activities.runScoring(input.applicationId());
-            } catch (ActivityFailure failure) {
-                awaitOfficerAfterEscalation(activities, input.applicationId(), failure);
-                continue;
-            }
-
-            DecisionResult decision;
-            try {
                 decision = activities.applyDecision(input.applicationId());
             } catch (ActivityFailure failure) {
                 awaitOfficerAfterEscalation(activities, input.applicationId(), failure);
@@ -111,10 +109,24 @@ public class ApplicationWorkflowImpl implements ApplicationWorkflow {
      * Технический сбой шага: заявка системно уходит в {@code UNDER_REVIEW}, а воркфлоу
      * остаётся живым и ждёт специалиста. После сигнала цикл перечитывает состояние
      * заявки активностями — ручное решение, пересчёт скоринга или запрос документов.
+     *
+     * <p>Исход активности решает, чего ждать. {@code NOT_APPLICABLE} значит, что заявка уже
+     * вышла из шага (шаг закоммитился до сбоя ответа или параллельное действие увело
+     * статус дальше): ждать офицера нечего, цикл сразу перечитывает состояние. Если сама
+     * эскалация не прошла (БД недоступна), воркфлоу не падает: пауза и повтор шага.
      */
     private void awaitOfficerAfterEscalation(
             PipelineActivities activities, long applicationId, ActivityFailure failure) {
-        activities.escalate(applicationId, failure.getActivityType());
+        EscalationOutcome outcome;
+        try {
+            outcome = activities.escalate(applicationId, failure.getActivityType());
+        } catch (ActivityFailure escalationFailure) {
+            Workflow.sleep(FAILURE_RETRY);
+            return;
+        }
+        if (outcome == EscalationOutcome.NOT_APPLICABLE) {
+            return;
+        }
         Workflow.await(() -> officerDecision || documentsUploaded);
         officerDecision = false;
         documentsUploaded = false;
@@ -124,25 +136,36 @@ public class ApplicationWorkflowImpl implements ApplicationWorkflow {
      * Ждёт подпись, отказ или истечение срока. После каждого пробуждения активность
      * применяет переход по текущему статусу заявки, поэтому гонка таймера и подписи
      * разрешается в пользу одного перехода.
+     *
+     * <p>Сбой выдачи после подписи не завершает воркфлоу (ADR 0018 §5): пауза в минуту,
+     * затем повтор. Экземпляр остаётся живым и по-прежнему реагирует на {@code signed},
+     * {@code declined} и аварийный {@code issuedManually}.
      */
     private ApplicationWorkflowOutcome completeOffer(PipelineActivities activities, long applicationId) {
         while (true) {
-            OffsetDateTime deadline = activities.approvalDeadline(applicationId);
-            boolean signalled = Workflow.await(until(deadline), () -> approvalChanged);
-            approvalChanged = false;
+            try {
+                OffsetDateTime deadline = activities.approvalDeadline(applicationId);
+                boolean signalled = Workflow.await(until(deadline), () -> approvalChanged);
+                approvalChanged = false;
 
-            ApprovalState state = activities.advanceApproval(applicationId);
-            if (state != ApprovalState.AWAITING_DECISION) {
-                return switch (state) {
-                    case ISSUED -> ApplicationWorkflowOutcome.ISSUED;
-                    case CANCELLED -> ApplicationWorkflowOutcome.CANCELLED;
-                    case EXPIRED -> ApplicationWorkflowOutcome.EXPIRED;
-                    case AWAITING_DECISION -> throw new IllegalStateException("Недостижимо");
-                };
-            }
-            if (!signalled) {
-                // Таймер сработал, а часы приложения ещё не перешли дедлайн: повторяем без спешки.
-                Workflow.sleep(EXPIRY_RETRY);
+                ApprovalState state = activities.advanceApproval(applicationId);
+                if (state != ApprovalState.AWAITING_DECISION) {
+                    return switch (state) {
+                        case ISSUED -> ApplicationWorkflowOutcome.ISSUED;
+                        case CANCELLED -> ApplicationWorkflowOutcome.CANCELLED;
+                        case EXPIRED -> ApplicationWorkflowOutcome.EXPIRED;
+                        case AWAITING_DECISION -> throw new IllegalStateException("Недостижимо");
+                    };
+                }
+                if (!signalled) {
+                    // Таймер сработал, а часы приложения ещё не перешли дедлайн: повторяем без спешки.
+                    Workflow.sleep(EXPIRY_RETRY);
+                }
+            } catch (ActivityFailure failure) {
+                // Сигнал, разбудивший ожидание, не теряется: если он уже пришёл, повтор
+                // произойдёт сразу; иначе ждём минуту и пробуем снова.
+                Workflow.await(FAILURE_RETRY, () -> approvalChanged);
+                approvalChanged = false;
             }
         }
     }
