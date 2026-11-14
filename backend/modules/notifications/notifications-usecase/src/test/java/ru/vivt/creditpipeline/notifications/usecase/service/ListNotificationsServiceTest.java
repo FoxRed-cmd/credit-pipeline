@@ -44,6 +44,11 @@ class ListNotificationsServiceTest {
         }
 
         @Override
+        public List<Notification> findAllByIds(java.util.Collection<Long> ids) {
+            return List.of();
+        }
+
+        @Override
         public NotificationPage findByUserId(long userId, int page, int size) {
             this.page = page;
             this.size = size;

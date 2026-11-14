@@ -9,6 +9,7 @@ import ru.vivt.creditpipeline.notifications.usecase.error.DeliveryNotFoundExcept
 import ru.vivt.creditpipeline.notifications.usecase.error.DeliveryNotRetryableException;
 import ru.vivt.creditpipeline.notifications.usecase.port.in.RetryDelivery;
 import ru.vivt.creditpipeline.notifications.usecase.port.out.NotificationDeliveryRepository;
+import ru.vivt.creditpipeline.notifications.usecase.result.DeliveryView;
 
 /** Ручной повтор из админки: счётчик и ошибка сбрасываются, задание снова готово. */
 @Service
@@ -16,19 +17,23 @@ import ru.vivt.creditpipeline.notifications.usecase.port.out.NotificationDeliver
 public class RetryDeliveryService implements RetryDelivery {
 
     private final NotificationDeliveryRepository deliveries;
+    private final DeliveryViewAssembler assembler;
     private final Clock clock;
 
-    public RetryDeliveryService(NotificationDeliveryRepository deliveries, Clock clock) {
+    public RetryDeliveryService(
+            NotificationDeliveryRepository deliveries, DeliveryViewAssembler assembler, Clock clock) {
         this.deliveries = deliveries;
+        this.assembler = assembler;
         this.clock = clock;
     }
 
     @Override
-    public NotificationDelivery retry(long deliveryId) {
+    public DeliveryView retry(long deliveryId) {
         NotificationDelivery delivery = deliveries.findById(deliveryId).orElseThrow(DeliveryNotFoundException::new);
         if (!delivery.isRetryable()) {
             throw new DeliveryNotRetryableException();
         }
-        return deliveries.resetToPending(deliveryId, OffsetDateTime.now(clock));
+        NotificationDelivery reset = deliveries.resetToPending(deliveryId, OffsetDateTime.now(clock));
+        return assembler.assemble(reset);
     }
 }

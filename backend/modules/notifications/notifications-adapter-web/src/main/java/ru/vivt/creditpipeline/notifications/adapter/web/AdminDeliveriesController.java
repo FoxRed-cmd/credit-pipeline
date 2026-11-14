@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RestController;
 import ru.vivt.creditpipeline.api.AdminDeliveriesApi;
 import ru.vivt.creditpipeline.api.model.AdminDeliveriesListDeliveries200Response;
 import ru.vivt.creditpipeline.api.model.DeliveryDto;
+import ru.vivt.creditpipeline.api.model.DeliveryStatus;
 import ru.vivt.creditpipeline.notifications.adapter.web.mapper.DeliveryWebMapper;
 import ru.vivt.creditpipeline.notifications.usecase.port.in.ListDeliveries;
 import ru.vivt.creditpipeline.notifications.usecase.port.in.RetryDelivery;
@@ -30,8 +31,9 @@ public class AdminDeliveriesController implements AdminDeliveriesApi {
     @Override
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<AdminDeliveriesListDeliveries200Response> adminDeliveriesListDeliveries(
-            Integer page, Integer size) {
-        DeliveryPage result = listDeliveries.list(page == null ? 0 : page, size == null ? 20 : size);
+            Integer page, Integer size, DeliveryStatus status) {
+        DeliveryPage result =
+                listDeliveries.list(mapper.toDomain(status), page == null ? 0 : page, size == null ? 20 : size);
         return ResponseEntity.ok(new AdminDeliveriesListDeliveries200Response(
                 result.content().stream().map(mapper::toDto).toList(),
                 result.page(),

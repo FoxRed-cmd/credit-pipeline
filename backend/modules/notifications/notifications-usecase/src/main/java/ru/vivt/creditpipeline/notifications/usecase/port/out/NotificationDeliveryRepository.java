@@ -3,8 +3,9 @@ package ru.vivt.creditpipeline.notifications.usecase.port.out;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import ru.vivt.creditpipeline.notifications.domain.model.DeliveryStatus;
 import ru.vivt.creditpipeline.notifications.domain.model.NotificationDelivery;
-import ru.vivt.creditpipeline.notifications.usecase.result.DeliveryPage;
+import ru.vivt.creditpipeline.notifications.usecase.result.DeliveryRows;
 
 /** Хранилище outbox доставок; реализуется persistence-адаптером. */
 public interface NotificationDeliveryRepository {
@@ -14,8 +15,8 @@ public interface NotificationDeliveryRepository {
 
     Optional<NotificationDelivery> findById(long id);
 
-    /** Доставки для админки, новые сверху. */
-    DeliveryPage findPage(int page, int size);
+    /** Доставки для админки, новые сверху; {@code status == null} — без фильтра. */
+    DeliveryRows findPage(DeliveryStatus status, int page, int size);
 
     /**
      * Забирает готовые задания, блокируя строки до конца транзакции

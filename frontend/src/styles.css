@@ -460,6 +460,13 @@ code {
   overflow-wrap: anywhere;
 }
 
+.delivery-error {
+  max-width: 24rem;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
 .summary-list {
   display: grid;
   grid-template-columns: minmax(9rem, 14rem) 1fr;

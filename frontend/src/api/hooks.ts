@@ -1,9 +1,10 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { ApplicationStatus, DecisionMode } from "./generated";
+import type { ApplicationStatus, DecisionMode, DeliveryStatus } from "./generated";
 import {
   fetchApplication,
   fetchDashboardSummary,
   fetchMe,
+  listAdminDeliveries,
   listAdminUsers,
   listApplications,
   listAuditLog,
@@ -102,6 +103,20 @@ export function useAuditLog(filter: AuditLogQuery) {
   return useQuery({
     queryKey: ["admin-audit", filter],
     queryFn: () => listAuditLog({ ...filter, size: 20 }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export interface AdminDeliveriesFilter {
+  page: number;
+  status?: DeliveryStatus;
+}
+
+/** Очередь писем админки: статус и страница считаются на сервере. */
+export function useAdminDeliveries(filter: AdminDeliveriesFilter) {
+  return useQuery({
+    queryKey: ["admin-deliveries", filter],
+    queryFn: () => listAdminDeliveries({ page: filter.page, size: 20, status: filter.status }),
     placeholderData: keepPreviousData,
   });
 }

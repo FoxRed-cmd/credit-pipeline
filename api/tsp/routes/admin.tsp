@@ -40,10 +40,14 @@ interface AdminAudit {
 @tag("AdminDeliveries")
 @doc("Администрирование: очередь доставки писем.")
 interface AdminDeliveries {
-  @doc("Очередь доставки писем.")
+  @doc("Очередь доставки писем. Фильтр по статусу, новые сверху.")
   @get
   @route("/api/v1/admin/deliveries")
-  listDeliveries(@query page?: int32 = 0, @query size?: int32 = 20): Page<DeliveryDto>;
+  listDeliveries(
+    @query page?: int32 = 0,
+    @query size?: int32 = 20,
+    @query status?: DeliveryStatus,
+  ): Page<DeliveryDto>;
 
   @doc("Повторить доставку. Сбрасывает счётчик попыток. Отправленную доставку повторить нельзя: 409 /errors/delivery-not-retryable, неизвестная — 404 /errors/not-found.")
   @post

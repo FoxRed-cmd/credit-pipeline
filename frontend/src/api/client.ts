@@ -1,5 +1,6 @@
 import {
   AdminAuditApi,
+  AdminDeliveriesApi,
   AdminUsersApi,
   ApplicationsApi,
   ClientProfileApi,
@@ -14,8 +15,11 @@ import {
   type ApplicationStatus,
   type ApplicationsListApplications200Response,
   type AdminAuditListAudit200Response,
+  type AdminDeliveriesListDeliveries200Response,
   type AdminUsersListUsers200Response,
   type AuditEntryDto,
+  type DeliveryDto,
+  type DeliveryStatus,
   type Role,
   type UpdateUserRequest,
   type ClientProfileDto,
@@ -54,6 +58,7 @@ const notificationsApi = new NotificationsApi(configuration);
 const dashboardApi = new DashboardApi(configuration);
 const adminUsersApi = new AdminUsersApi(configuration);
 const adminAuditApi = new AdminAuditApi(configuration);
+const adminDeliveriesApi = new AdminDeliveriesApi(configuration);
 
 export function fetchMe(): Promise<MeDto> {
   return meApi.meGetMe();
@@ -215,4 +220,22 @@ export function listAuditLog(query: AuditLogQuery = {}): Promise<AdminAuditListA
   return adminAuditApi.adminAuditListAudit(query);
 }
 
-export type { AuditEntryDto, Role, UserListItemDto };
+export interface DeliveryListQuery {
+  page?: number;
+  size?: number;
+  status?: DeliveryStatus;
+}
+
+/** Очередь писем: фильтр по статусу и пагинация считаются на сервере. */
+export function listAdminDeliveries(
+  query: DeliveryListQuery = {},
+): Promise<AdminDeliveriesListDeliveries200Response> {
+  return adminDeliveriesApi.adminDeliveriesListDeliveries(query);
+}
+
+/** Ручной повтор: сбрасывает счётчик попыток, письмо снова ждёт отправки. */
+export function retryAdminDelivery(id: number): Promise<DeliveryDto> {
+  return adminDeliveriesApi.adminDeliveriesRetryDelivery({ id });
+}
+
+export type { AuditEntryDto, DeliveryDto, DeliveryStatus, Role, UserListItemDto };

@@ -214,8 +214,14 @@
 и кнопку «Подписать». Прямая ссылка на PDF не используется, потому что presigned-ссылка
 живёт 5 минут.
 
-`DeliveryDto`: `id`, `notificationId`, `channel`, `status`, `attempts`, `nextAttemptAt`,
-`lastError?`, `sentAt?`.
+`DeliveryDto`: `id`, `notificationId`, `notificationType`, `recipientEmail`, `channel`,
+`status`, `attempts`, `nextAttemptAt`, `lastError?`, `sentAt?`. Тип письма и адрес получателя
+берутся из уведомления и справочника учётных записей пакетно на страницу.
+
+`GET /admin/deliveries` отдаёт очередь новыми сверху и принимает `page`, `size` и
+`status` (`PENDING`/`SENDING`/`SENT`/`FAILED`/`DEAD`). `POST /admin/deliveries/{id}/retry`
+сбрасывает попытки, ошибку и время следующей попытки, возвращая доставку в `PENDING`
+(202); для `SENT`/`SENDING` — 409.
 
 Клиентские письма не дублируют друг друга: `STATUS_CHANGED` приходит на смену статуса,
 кроме `NEEDS_DOCUMENTS`, `APPROVED` и `REJECTED`. Для `NEEDS_DOCUMENTS` есть подробное

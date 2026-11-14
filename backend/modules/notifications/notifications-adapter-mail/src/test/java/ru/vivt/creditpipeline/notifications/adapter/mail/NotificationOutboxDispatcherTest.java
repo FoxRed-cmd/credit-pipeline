@@ -24,7 +24,7 @@ import ru.vivt.creditpipeline.notifications.domain.model.NotificationType;
 import ru.vivt.creditpipeline.notifications.usecase.port.out.EmailSender;
 import ru.vivt.creditpipeline.notifications.usecase.port.out.NotificationDeliveryRepository;
 import ru.vivt.creditpipeline.notifications.usecase.port.out.NotificationRepository;
-import ru.vivt.creditpipeline.notifications.usecase.result.DeliveryPage;
+import ru.vivt.creditpipeline.notifications.usecase.result.DeliveryRows;
 import ru.vivt.creditpipeline.notifications.usecase.result.NotificationPage;
 
 /**
@@ -167,6 +167,13 @@ class NotificationOutboxDispatcherTest {
         }
 
         @Override
+        public List<Notification> findAllByIds(Collection<Long> ids) {
+            return saved.values().stream()
+                    .filter(notification -> ids.contains(notification.id()))
+                    .toList();
+        }
+
+        @Override
         public NotificationPage findByUserId(long userId, int page, int size) {
             throw new UnsupportedOperationException();
         }
@@ -299,7 +306,7 @@ class NotificationOutboxDispatcherTest {
         }
 
         @Override
-        public DeliveryPage findPage(int page, int size) {
+        public DeliveryRows findPage(DeliveryStatus status, int page, int size) {
             throw new UnsupportedOperationException();
         }
 

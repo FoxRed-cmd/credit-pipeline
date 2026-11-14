@@ -2,12 +2,18 @@ package ru.vivt.creditpipeline.notifications.adapter.persistence.repository;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import ru.vivt.creditpipeline.notifications.adapter.persistence.entity.NotificationDeliveryEntity;
+import ru.vivt.creditpipeline.notifications.domain.model.DeliveryStatus;
 
 public interface NotificationDeliveryJpaRepository extends JpaRepository<NotificationDeliveryEntity, Long> {
+
+    /** Фильтр админского экрана: только выбранный статус. */
+    Page<NotificationDeliveryEntity> findAllByStatus(DeliveryStatus status, Pageable pageable);
 
     /**
      * Забирает просроченные задания, блокируя строки до конца транзакции: второй экземпляр

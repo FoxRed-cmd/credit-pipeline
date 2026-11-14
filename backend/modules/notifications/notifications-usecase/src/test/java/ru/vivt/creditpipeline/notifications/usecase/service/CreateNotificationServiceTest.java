@@ -19,7 +19,7 @@ import ru.vivt.creditpipeline.notifications.usecase.command.CreateNotificationCo
 import ru.vivt.creditpipeline.notifications.usecase.event.NotificationCreatedEvent;
 import ru.vivt.creditpipeline.notifications.usecase.port.out.NotificationDeliveryRepository;
 import ru.vivt.creditpipeline.notifications.usecase.port.out.NotificationRepository;
-import ru.vivt.creditpipeline.notifications.usecase.result.DeliveryPage;
+import ru.vivt.creditpipeline.notifications.usecase.result.DeliveryRows;
 import ru.vivt.creditpipeline.notifications.usecase.result.NotificationPage;
 
 class CreateNotificationServiceTest {
@@ -102,6 +102,13 @@ class CreateNotificationServiceTest {
         }
 
         @Override
+        public List<Notification> findAllByIds(java.util.Collection<Long> ids) {
+            return saved.stream()
+                    .filter(notification -> ids.contains(notification.id()))
+                    .toList();
+        }
+
+        @Override
         public NotificationPage findByUserId(long userId, int page, int size) {
             List<Notification> mine = saved.stream()
                     .filter(notification -> notification.userId() == userId)
@@ -144,7 +151,7 @@ class CreateNotificationServiceTest {
         }
 
         @Override
-        public DeliveryPage findPage(int page, int size) {
+        public DeliveryRows findPage(DeliveryStatus status, int page, int size) {
             throw new UnsupportedOperationException();
         }
 

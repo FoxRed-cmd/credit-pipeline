@@ -10,9 +10,10 @@ import org.springframework.stereotype.Component;
 import ru.vivt.creditpipeline.notifications.adapter.persistence.entity.NotificationDeliveryEntity;
 import ru.vivt.creditpipeline.notifications.adapter.persistence.mapper.NotificationDeliveryPersistenceMapper;
 import ru.vivt.creditpipeline.notifications.adapter.persistence.repository.NotificationDeliveryJpaRepository;
+import ru.vivt.creditpipeline.notifications.domain.model.DeliveryStatus;
 import ru.vivt.creditpipeline.notifications.domain.model.NotificationDelivery;
 import ru.vivt.creditpipeline.notifications.usecase.port.out.NotificationDeliveryRepository;
-import ru.vivt.creditpipeline.notifications.usecase.result.DeliveryPage;
+import ru.vivt.creditpipeline.notifications.usecase.result.DeliveryRows;
 
 /**
  * JPA-реализация outbox доставок. Методы отметок вызываются внутри транзакции шедуллера:
@@ -45,9 +46,11 @@ class NotificationDeliveryPersistenceAdapter implements NotificationDeliveryRepo
     }
 
     @Override
-    public DeliveryPage findPage(int page, int size) {
-        Page<NotificationDeliveryEntity> found = deliveries.findAll(PageRequest.of(page, size, NEWEST_FIRST));
-        return new DeliveryPage(
+    public DeliveryRows findPage(DeliveryStatus status, int page, int size) {
+        PageRequest request = PageRequest.of(page, size, NEWEST_FIRST);
+        Page<NotificationDeliveryEntity> found =
+                status == null ? deliveries.findAll(request) : deliveries.findAllByStatus(status, request);
+        return new DeliveryRows(
                 found.getContent().stream().map(mapper::toDomain).toList(),
                 found.getNumber(),
                 found.getSize(),

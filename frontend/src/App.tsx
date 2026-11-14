@@ -14,7 +14,7 @@ import { NewApplicationPage } from "./pages/NewApplicationPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { OfficerApplicationPage } from "./pages/OfficerApplicationPage";
 import { OfficerApplicationsPage } from "./pages/OfficerApplicationsPage";
-import { AdminDeliveriesPage } from "./pages/PlaceholderPages";
+import { AdminDeliveriesPage } from "./pages/AdminDeliveriesPage";
 import { AdminAuditPage } from "./pages/AdminAuditPage";
 import { AdminUsersPage } from "./pages/AdminUsersPage";
 import { DashboardPage } from "./pages/DashboardPage";

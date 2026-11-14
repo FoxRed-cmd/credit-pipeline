@@ -145,13 +145,22 @@ class EmailOutboxApiTest extends ApiIntegrationTest {
         var failedPage = get("/api/v1/admin/deliveries?page=0&size=100", admin);
         assertThat(failedPage.statusCode()).isEqualTo(200);
         Map<String, Object> failed = deliveryOf(failedPage.body(), notificationId);
-        assertThat(failed).containsEntry("status", "FAILED").containsEntry("attempts", 1);
+        assertThat(failed)
+                .containsEntry("status", "FAILED")
+                .containsEntry("attempts", 1)
+                .containsEntry("notificationType", "DOCUMENTS_REQUESTED")
+                .containsEntry(
+                        "recipientEmail",
+                        jdbc.queryForObject("select email from accounts.users where id = ?", String.class, userId));
         assertThat((String) failed.get("lastError")).contains("SMTP недоступен");
 
         long deliveryId = ((Number) failed.get("id")).longValue();
-        assertThat(post("/api/v1/admin/deliveries/" + deliveryId + "/retry", admin, "")
-                        .statusCode())
-                .isEqualTo(202);
+        var retried = post("/api/v1/admin/deliveries/" + deliveryId + "/retry", admin, "");
+        assertThat(retried.statusCode()).isEqualTo(202);
+        assertThat((String) JsonPath.read(retried.body(), "$.status")).isEqualTo("PENDING");
+        assertThat((String) JsonPath.read(retried.body(), "$.notificationType")).isEqualTo("DOCUMENTS_REQUESTED");
+        assertThat((String) JsonPath.read(retried.body(), "$.recipientEmail"))
+                .isEqualTo(jdbc.queryForObject("select email from accounts.users where id = ?", String.class, userId));
         assertThat(jdbc.queryForObject(
                         "select attempts from notifications.notification_deliveries where id = ?",
                         Integer.class,
@@ -172,6 +181,8 @@ class EmailOutboxApiTest extends ApiIntegrationTest {
     void deliveriesAreVisibleToAdminOnlyAndRetryOfSentIsRejected() throws Exception {
         String client = token("CLIENT");
         assertThat(get("/api/v1/admin/deliveries", client).statusCode()).isEqualTo(403);
+        assertThat(get("/api/v1/admin/deliveries", token("OFFICER")).statusCode())
+                .isEqualTo(403);
         assertThat(post("/api/v1/admin/deliveries/999999999/retry", client, "").statusCode())
                 .isEqualTo(403);
 
@@ -197,6 +208,45 @@ class EmailOutboxApiTest extends ApiIntegrationTest {
 
         assertThat(retry.statusCode()).isEqualTo(409);
         assertThat((String) JsonPath.read(retry.body(), "$.type")).isEqualTo("/errors/delivery-not-retryable");
+    }
+
+    @Test
+    void adminPageFiltersByStatus() throws Exception {
+        long userId = userId(token("CLIENT"));
+        long failedApplication = queueNotification(userId, 9_000_000, 9_999_999);
+        long deadApplication = queueNotification(userId, 10_000_000, 10_999_999);
+        long failedNotification = notificationIdOf(failedApplication);
+        long deadNotification = notificationIdOf(deadApplication);
+        jdbc.update(
+                "update notifications.notification_deliveries set status = 'FAILED', attempts = 2, "
+                        + "last_error = 'SMTP timeout', next_attempt_at = now() + interval '5 minutes' "
+                        + "where notification_id = ?",
+                failedNotification);
+        jdbc.update(
+                "update notifications.notification_deliveries set status = 'DEAD', attempts = 6, "
+                        + "last_error = 'SMTP timeout' where notification_id = ?",
+                deadNotification);
+
+        String admin = adminToken();
+        var failedPage = get("/api/v1/admin/deliveries?size=100&status=FAILED", admin);
+        var deadPage = get("/api/v1/admin/deliveries?size=100&status=DEAD", admin);
+
+        assertThat(failedPage.statusCode()).isEqualTo(200);
+        assertThat((List<String>) JsonPath.read(failedPage.body(), "$.content[*].status"))
+                .isNotEmpty()
+                .containsOnly("FAILED");
+        assertThat(notificationIdsOn(failedPage.body()))
+                .contains(failedNotification)
+                .doesNotContain(deadNotification);
+        assertThat(deadPage.statusCode()).isEqualTo(200);
+        assertThat((List<String>) JsonPath.read(deadPage.body(), "$.content[*].status"))
+                .isNotEmpty()
+                .containsOnly("DEAD");
+        assertThat(notificationIdsOn(deadPage.body()))
+                .contains(deadNotification)
+                .doesNotContain(failedNotification);
+        Map<String, Object> failed = deliveryOf(failedPage.body(), failedNotification);
+        assertThat(failed).containsEntry("attempts", 2).containsEntry("lastError", "SMTP timeout");
     }
 
     @Test
@@ -299,6 +349,13 @@ class EmailOutboxApiTest extends ApiIntegrationTest {
                 .filter(item -> ((Number) item.get("notificationId")).longValue() == notificationId)
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Доставка уведомления %d не найдена".formatted(notificationId)));
+    }
+
+    private static List<Long> notificationIdsOn(String pageBody) {
+        List<Map<String, Object>> content = JsonPath.read(pageBody, "$.content");
+        return content.stream()
+                .map(item -> ((Number) item.get("notificationId")).longValue())
+                .toList();
     }
 
     private long userId(String token) throws Exception {

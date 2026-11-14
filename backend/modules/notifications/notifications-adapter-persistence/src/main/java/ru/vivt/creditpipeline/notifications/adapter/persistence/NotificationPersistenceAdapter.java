@@ -1,5 +1,7 @@
 package ru.vivt.creditpipeline.notifications.adapter.persistence;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -32,6 +34,13 @@ class NotificationPersistenceAdapter implements NotificationRepository {
     @Override
     public Optional<Notification> findById(long id) {
         return notifications.findById(id).map(mapper::toDomain);
+    }
+
+    @Override
+    public List<Notification> findAllByIds(Collection<Long> ids) {
+        return ids.isEmpty()
+                ? List.of()
+                : notifications.findAllById(ids).stream().map(mapper::toDomain).toList();
     }
 
     @Override

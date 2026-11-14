@@ -98,7 +98,7 @@ paths:
   /api/v1/admin/deliveries:
     get:
       operationId: AdminDeliveries_listDeliveries
-      description: Очередь доставки писем.
+      description: Очередь доставки писем. Фильтр по статусу, новые сверху.
       parameters:
         - name: page
           in: query
@@ -115,6 +115,12 @@ paths:
             type: integer
             format: int32
             default: 20
+          explode: false
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/DeliveryStatus'
           explode: false
       responses:
         '200':
@@ -1357,6 +1363,8 @@ components:
       required:
         - id
         - notificationId
+        - notificationType
+        - recipientEmail
         - channel
         - status
         - attempts
@@ -1368,6 +1376,13 @@ components:
         notificationId:
           type: integer
           format: int64
+        notificationType:
+          allOf:
+            - $ref: '#/components/schemas/NotificationType'
+          description: Тип письма из уведомления.
+        recipientEmail:
+          type: string
+          description: Адрес получателя из справочника учётных записей.
         channel:
           $ref: '#/components/schemas/NotificationChannel'
         status:

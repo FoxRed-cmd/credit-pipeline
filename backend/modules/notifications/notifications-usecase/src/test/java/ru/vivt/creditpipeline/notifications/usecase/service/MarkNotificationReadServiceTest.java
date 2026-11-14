@@ -87,6 +87,13 @@ class MarkNotificationReadServiceTest {
         }
 
         @Override
+        public List<Notification> findAllByIds(java.util.Collection<Long> ids) {
+            return saved.stream()
+                    .filter(notification -> ids.contains(notification.id()))
+                    .toList();
+        }
+
+        @Override
         public NotificationPage findByUserId(long userId, int page, int size) {
             List<Notification> mine = saved.stream()
                     .filter(notification -> notification.userId() == userId)

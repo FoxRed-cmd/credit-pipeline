@@ -15,6 +15,13 @@ model NotificationDto {
 model DeliveryDto {
   id: int64;
   notificationId: int64;
+
+  @doc("Тип письма из уведомления.")
+  notificationType: NotificationType;
+
+  @doc("Адрес получателя из справочника учётных записей.")
+  recipientEmail: string;
+
   channel: NotificationChannel;
   status: DeliveryStatus;
   attempts: int32;

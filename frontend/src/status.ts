@@ -2,7 +2,9 @@ import type {
   ApplicationStatus,
   DecisionMode,
   DecisionOutcome,
+  DeliveryStatus,
   DocumentType,
+  NotificationType,
   Recommendation,
 } from "./api/generated";
 
@@ -83,4 +85,27 @@ export const DECISION_LABELS: Record<DecisionOutcome, string> = {
 export const DECISION_MODE_LABELS: Record<DecisionMode, string> = {
   AUTO: "автоматическое",
   MANUAL: "решение специалиста",
+};
+
+export const DELIVERY_STATUS_LABELS: Record<DeliveryStatus, string> = {
+  PENDING: "В очереди",
+  SENDING: "Отправляется",
+  SENT: "Отправлено",
+  FAILED: "Ошибка, будет повтор",
+  DEAD: "Повторы исчерпаны",
+};
+
+export const DELIVERY_STATUS_VARIANTS: Record<DeliveryStatus, string> = {
+  PENDING: "secondary",
+  SENDING: "info",
+  SENT: "success",
+  FAILED: "warning",
+  DEAD: "danger",
+};
+
+export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
+  STATUS_CHANGED: "Смена статуса",
+  DOCUMENTS_REQUESTED: "Запрос документов",
+  DECISION_MADE: "Решение по заявке",
+  CONTRACT_READY: "Договор готов",
 };
