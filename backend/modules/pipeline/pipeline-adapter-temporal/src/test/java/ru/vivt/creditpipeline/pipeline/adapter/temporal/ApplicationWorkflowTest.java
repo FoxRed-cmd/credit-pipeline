@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
+import io.temporal.api.enums.v1.WorkflowExecutionStatus;
 import io.temporal.api.enums.v1.WorkflowIdReusePolicy;
 import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowExecutionAlreadyStarted;
@@ -174,6 +175,69 @@ class ApplicationWorkflowTest {
         workflow.issuedManually();
 
         assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.ISSUED);
+    }
+
+    @Test
+    void failedStepIsEscalatedAfterAllAttemptsAndTheWorkflowKeepsWaiting() throws Exception {
+        when(activities.checkDocumentPackage(9)).thenReturn(DocumentCheckResult.COMPLETE);
+        when(activities.runScoring(9)).thenThrow(new IllegalStateException("БКИ недоступно"));
+
+        ApplicationWorkflow workflow = start(9);
+        testEnv.sleep(Duration.ofSeconds(30));
+
+        verify(activities, times(5)).runScoring(9);
+        verify(activities).escalate(9, "runScoring");
+        verify(activities, never()).applyDecision(9);
+        assertThat(WorkflowStub.fromTyped(workflow).describe().getStatus())
+                .isEqualTo(WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_RUNNING);
+    }
+
+    @Test
+    void officerDecisionAfterEscalationContinuesThePipeline() throws Exception {
+        when(activities.checkDocumentPackage(10)).thenReturn(DocumentCheckResult.COMPLETE);
+        when(activities.runScoring(10))
+                .thenThrow(new IllegalStateException("БКИ недоступно"))
+                .thenThrow(new IllegalStateException("БКИ недоступно"))
+                .thenThrow(new IllegalStateException("БКИ недоступно"))
+                .thenThrow(new IllegalStateException("БКИ недоступно"))
+                .thenThrow(new IllegalStateException("БКИ недоступно"))
+                .thenReturn(ScoringStepResult.CALCULATED);
+        when(activities.applyDecision(10)).thenReturn(DecisionResult.REJECTED);
+
+        ApplicationWorkflow workflow = start(10);
+        testEnv.sleep(Duration.ofSeconds(30));
+        verify(activities).escalate(10, "runScoring");
+
+        // Специалист пересчитал скоринг: активность шага повторяется по сигналу.
+        workflow.officerDecision();
+
+        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.REJECTED);
+        verify(activities, times(6)).runScoring(10);
+        verify(activities).applyDecision(10);
+    }
+
+    @Test
+    void nonRetryableFailureIsEscalatedAfterTheFirstAttempt() throws Exception {
+        when(activities.checkDocumentPackage(11)).thenReturn(DocumentCheckResult.COMPLETE);
+        when(activities.runScoring(11)).thenThrow(new IllegalArgumentException("некорректные условия"));
+
+        start(11);
+        testEnv.sleep(Duration.ofSeconds(1));
+
+        verify(activities, times(1)).runScoring(11);
+        verify(activities).escalate(11, "runScoring");
+    }
+
+    @Test
+    void failedDocumentCheckIsEscalatedAsItsOwnStep() throws Exception {
+        when(activities.checkDocumentPackage(12)).thenThrow(new IllegalStateException("хранилище недоступно"));
+
+        start(12);
+        testEnv.sleep(Duration.ofSeconds(30));
+
+        verify(activities, times(5)).checkDocumentPackage(12);
+        verify(activities).escalate(12, "checkDocumentPackage");
+        verify(activities, never()).runScoring(12);
     }
 
     @Test

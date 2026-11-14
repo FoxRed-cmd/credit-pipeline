@@ -1,9 +1,12 @@
 package ru.vivt.creditpipeline.pipeline.adapter.temporal.workflow;
 
 import io.temporal.activity.ActivityOptions;
+import io.temporal.common.RetryOptions;
+import io.temporal.failure.ActivityFailure;
 import io.temporal.workflow.Workflow;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException;
 import ru.vivt.creditpipeline.applications.api.model.ApprovalState;
 import ru.vivt.creditpipeline.decision.api.model.DecisionResult;
 import ru.vivt.creditpipeline.documents.api.model.DocumentCheckResult;
@@ -17,6 +20,10 @@ import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowOutcome;
  * Сигналы лишь поднимают флаг и будят ожидание; повторная проверка читает актуальное
  * состояние из базы.
  *
+ * <p>Шаг ретраится по политике активности, а бизнес-ошибки не ретраятся. После исчерпания
+ * попыток заявка системно уходит в {@code UNDER_REVIEW}, и воркфлоу ждёт решения
+ * специалиста, а не завершается (ADR 0018 §5).
+ *
  * <p>После {@code APPROVED} воркфлоу ждёт подпись, отказ или таймер до
  * {@code approval_expires_at}. Выдача после подписи — тоже активность: если она не
  * прошла, остаётся аварийный ручной путь {@code issueManually}.
@@ -28,6 +35,10 @@ public class ApplicationWorkflowImpl implements ApplicationWorkflow {
 
     private static final Duration ACTIVITY_TIMEOUT = Duration.ofSeconds(30);
     private static final Duration EXPIRY_RETRY = Duration.ofMinutes(1);
+    private static final int ACTIVITY_ATTEMPTS = 5;
+    private static final Duration RETRY_INITIAL_INTERVAL = Duration.ofSeconds(1);
+    private static final double RETRY_BACKOFF = 2.0;
+    private static final Duration RETRY_MAX_INTERVAL = Duration.ofSeconds(30);
 
     private boolean documentsUploaded;
     private boolean officerDecision;
@@ -40,13 +51,25 @@ public class ApplicationWorkflowImpl implements ApplicationWorkflow {
                 PipelineActivities.class,
                 ActivityOptions.newBuilder()
                         .setStartToCloseTimeout(ACTIVITY_TIMEOUT)
+                        .setRetryOptions(activityRetryPolicy())
                         .build());
 
         while (true) {
-            waitForDocuments(activities, input.applicationId());
+            try {
+                waitForDocuments(activities, input.applicationId());
+                activities.runScoring(input.applicationId());
+            } catch (ActivityFailure failure) {
+                awaitOfficerAfterEscalation(activities, input.applicationId(), failure);
+                continue;
+            }
 
-            activities.runScoring(input.applicationId());
-            DecisionResult decision = activities.applyDecision(input.applicationId());
+            DecisionResult decision;
+            try {
+                decision = activities.applyDecision(input.applicationId());
+            } catch (ActivityFailure failure) {
+                awaitOfficerAfterEscalation(activities, input.applicationId(), failure);
+                continue;
+            }
 
             while (decision == DecisionResult.UNDER_REVIEW) {
                 Workflow.await(() -> officerDecision || documentsUploaded);
@@ -67,6 +90,34 @@ public class ApplicationWorkflowImpl implements ApplicationWorkflow {
                 return completeOffer(activities, input.applicationId());
             }
         }
+    }
+
+    /**
+     * Пять попыток с экспоненциальным backoff. Отказы статусной модели и некорректные
+     * аргументы не ретраятся: повтор их не исправит, и они сразу уходят в эскалацию.
+     */
+    private static RetryOptions activityRetryPolicy() {
+        return RetryOptions.newBuilder()
+                .setInitialInterval(RETRY_INITIAL_INTERVAL)
+                .setBackoffCoefficient(RETRY_BACKOFF)
+                .setMaximumInterval(RETRY_MAX_INTERVAL)
+                .setMaximumAttempts(ACTIVITY_ATTEMPTS)
+                .setDoNotRetry(
+                        InvalidStatusTransitionException.class.getName(), IllegalArgumentException.class.getName())
+                .build();
+    }
+
+    /**
+     * Технический сбой шага: заявка системно уходит в {@code UNDER_REVIEW}, а воркфлоу
+     * остаётся живым и ждёт специалиста. После сигнала цикл перечитывает состояние
+     * заявки активностями — ручное решение, пересчёт скоринга или запрос документов.
+     */
+    private void awaitOfficerAfterEscalation(
+            PipelineActivities activities, long applicationId, ActivityFailure failure) {
+        activities.escalate(applicationId, failure.getActivityType());
+        Workflow.await(() -> officerDecision || documentsUploaded);
+        officerDecision = false;
+        documentsUploaded = false;
     }
 
     /**
