@@ -17,10 +17,12 @@ SUBMITTED --> DOCUMENT_CHECK : autoCheck / проверить пакет
 DOCUMENT_CHECK --> NEEDS_DOCUMENTS : requestDocuments [пакет неполный] / уведомить
 NEEDS_DOCUMENTS --> SUBMITTED : resubmit [пакет полный] / уведомить
 DOCUMENT_CHECK --> SCORING : startScoring / запросить БКИ, рассчитать
+DOCUMENT_CHECK --> UNDER_REVIEW : escalate [исчерпаны попытки] / в очередь исключений
 
 SCORING --> APPROVED : approveAutomatically\n[известный клиент, пороги] / договор
 SCORING --> REJECTED : rejectAutomatically\n[балл < 350 или ПДН > 65] / уведомить
 SCORING --> UNDER_REVIEW : referToOfficer [иначе] / поставить в очередь
+SCORING --> UNDER_REVIEW : escalate [исчерпаны попытки] / в очередь исключений
 
 UNDER_REVIEW --> SCORING : rerunScoring / пересчитать
 UNDER_REVIEW --> APPROVED : approve / договор
