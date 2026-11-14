@@ -164,7 +164,7 @@ PostgreSQL-схема:
 | `clients`               | `clients`               | 2000–2999       | api, domain, usecase, adapter-web, adapter-persistence                                 |
 | `applications`          | `applications`          | 3000–3999       | api, domain, usecase, adapter-web, adapter-persistence                                 |
 | `documents`             | `documents`             | 4000–4999       | api, domain, usecase, adapter-web, adapter-persistence, adapter-storage, adapter-event |
-| `notifications`         | `notifications`         | 5000–5999       | domain, usecase, adapter-web, adapter-persistence, adapter-event, adapter-mail          |
+| `notifications`         | `notifications`         | 5000–5999       | domain, usecase, adapter-web, adapter-persistence, adapter-event, adapter-mail         |
 | `scoring`               | `scoring`               | 6000–6999       | api, domain, usecase, adapter-persistence, adapter-bureau, adapter-event               |
 | `decision`              | `decision`              | 7000–7999       | api, domain, usecase, adapter-persistence, adapter-event, adapter-pdf                  |
 | `audit`                 | `audit`                 | 8000–8999       | api, domain, usecase, adapter-persistence                                              |

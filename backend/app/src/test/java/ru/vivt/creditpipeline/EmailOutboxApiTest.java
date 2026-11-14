@@ -71,6 +71,19 @@ class EmailOutboxApiTest extends ApiIntegrationTest {
         when(mailSender.createMimeMessage()).thenReturn(new MimeMessage(Session.getInstance(new Properties())));
     }
 
+    /**
+     * Все API-тесты делят одну схему, а их уведомления оставляют в outbox готовые к отправке
+     * строки. Диспетчер берёт только {@code batch-size} самых старых, поэтому доставка этого
+     * класса могла не попасть в пачку. На время теста уводим чужие строки в будущее: due
+     * остаются только те, что создал сам тест.
+     */
+    @BeforeEach
+    void deferDeliveriesLeftByOtherTests() {
+        jdbc.update("update notifications.notification_deliveries "
+                + "set next_attempt_at = now() + interval '1 day' "
+                + "where status in ('PENDING', 'FAILED') and next_attempt_at <= now()");
+    }
+
     @Test
     void deliveryIsWrittenWithNotificationAndDisappearsOnRollback() throws Exception {
         long userId = userId(token("CLIENT"));
