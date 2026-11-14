@@ -19,6 +19,7 @@ import ru.vivt.creditpipeline.applications.domain.model.StatusHistory;
 import ru.vivt.creditpipeline.applications.domain.service.ApplicationTransitions;
 import ru.vivt.creditpipeline.applications.usecase.port.out.CreditApplicationRepository;
 import ru.vivt.creditpipeline.applications.usecase.port.out.StatusHistoryRepository;
+import ru.vivt.creditpipeline.audit.api.port.AuditRecorder;
 
 /**
  * Системные переходы из {@code SCORING}: решение принимает модуль решений, а заявка
@@ -32,16 +33,19 @@ public class AutomaticDecisionFlowService implements ApplicationDecisionFlow {
     private final CreditApplicationRepository applications;
     private final StatusHistoryRepository history;
     private final ApplicationEventPublisher events;
+    private final AuditRecorder audit;
     private final Clock clock;
 
     public AutomaticDecisionFlowService(
             CreditApplicationRepository applications,
             StatusHistoryRepository history,
             ApplicationEventPublisher events,
+            AuditRecorder audit,
             Clock clock) {
         this.applications = applications;
         this.history = history;
         this.events = events;
+        this.audit = audit;
         this.clock = clock;
     }
 
@@ -65,6 +69,9 @@ public class AutomaticDecisionFlowService implements ApplicationDecisionFlow {
         CreditApplication saved = applications.save(updated);
         history.append(new StatusHistory(
                 null, saved.id(), application.status(), target, event.code(), reason, null, null, now));
+        if (target == ApplicationStatus.UNDER_REVIEW) {
+            audit.record(ApplicationStatusAudit.bySystem(application, saved, event, reason));
+        }
         ApplicationStatusEvents.publish(events, saved, now);
         switch (target) {
             case APPROVED -> {

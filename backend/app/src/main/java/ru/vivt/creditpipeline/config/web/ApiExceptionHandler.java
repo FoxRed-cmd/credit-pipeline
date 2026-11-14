@@ -13,6 +13,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import ru.vivt.creditpipeline.accounts.api.error.AccountNotFoundException;
+import ru.vivt.creditpipeline.accounts.api.error.KeycloakUnavailableException;
 import ru.vivt.creditpipeline.api.model.FieldError;
 import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException;
 import ru.vivt.creditpipeline.applications.api.error.BorrowerProfileRequiredException;
@@ -175,6 +177,22 @@ class ApiExceptionHandler {
                 "/errors/delivery-not-retryable",
                 "Повтор доставки невозможен",
                 exception.getMessage()));
+    }
+
+    @ExceptionHandler(AccountNotFoundException.class)
+    ResponseEntity<ProblemDetail> accountNotFound(AccountNotFoundException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.NOT_FOUND, "/errors/not-found", "Учётная запись не найдена", exception.getMessage()));
+    }
+
+    @ExceptionHandler(KeycloakUnavailableException.class)
+    ResponseEntity<ProblemDetail> keycloakUnavailable(KeycloakUnavailableException exception) {
+        LOG.warn("Admin API Keycloak недоступен", exception);
+        return response(ApiProblems.problem(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "/errors/keycloak-unavailable",
+                "Управление учётными записями недоступно",
+                "Keycloak не отвечает; повторите действие позже"));
     }
 
     @ExceptionHandler({MaxUploadSizeExceededException.class, DocumentTooLargeException.class})

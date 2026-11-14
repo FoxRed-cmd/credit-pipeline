@@ -18,26 +18,6 @@ export function PlaceholderPage({ eyebrow, title, description }: PlaceholderPage
   );
 }
 
-export function AdminUsersPage() {
-  return (
-    <PlaceholderPage
-      eyebrow="Администрирование"
-      title="Пользователи"
-      description="Список пользователей, роли и блокировка в Keycloak."
-    />
-  );
-}
-
-export function AdminAuditPage() {
-  return (
-    <PlaceholderPage
-      eyebrow="Администрирование"
-      title="Журнал аудита"
-      description="Кто, что и когда сделал в системе."
-    />
-  );
-}
-
 export function AdminDeliveriesPage() {
   return (
     <PlaceholderPage

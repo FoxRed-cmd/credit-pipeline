@@ -235,8 +235,20 @@
 
 `UserListItemDto`: `id`, `email`, `role`, `enabled`, `fullName?`, `createdAt`.
 `UpdateUserRequest`: `enabled?`, `role?` — изменение идёт через Keycloak Admin API.
+
+`GET /admin/users` листает Keycloak (`page`, `size`, `search` по email, имени и фамилии);
+локальная строка `accounts.users` создаётся для найденных учётных записей лениво, чтобы
+вернуть `id`. Служебный клиент `credit-pipeline-admin` имеет роли `manage-users` и
+`view-users`. Недоступность Keycloak — `503 /errors/keycloak-unavailable`; страница
+показывает ошибку и не теряет остальные строки. Смена роли действует после обновления
+access-токена, то есть не позже 15 минут.
+
 `AuditEntryDto`: `id`, `actorEmail?`, `action`, `entityType`, `entityId?`, `details`,
 `createdAt`.
+
+`GET /admin/audit` принимает `page`, `size`, `createdFrom`, `createdTo` (календарные дни
+UTC, включительно), `actorEmail` и `action` из CHECK-списка `audit_log`; неизвестное действие —
+`400 /errors/validation-failed`. У системных записей `actorEmail` пуст.
 
 ## 4. Соответствие переходам статусов
 

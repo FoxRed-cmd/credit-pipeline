@@ -4,8 +4,11 @@ import {
   fetchApplication,
   fetchDashboardSummary,
   fetchMe,
+  listAdminUsers,
   listApplications,
+  listAuditLog,
   listNotifications,
+  type AuditLogQuery,
 } from "./client";
 
 export function useMe() {
@@ -76,5 +79,29 @@ export function useDashboardSummary() {
     queryKey: ["dashboard", "summary"],
     queryFn: fetchDashboardSummary,
     staleTime: 30_000,
+  });
+}
+
+export interface AdminUsersFilter {
+  page: number;
+  search: string;
+}
+
+/** Пользователи админки: страница и поиск считаются в Keycloak. */
+export function useAdminUsers(filter: AdminUsersFilter) {
+  return useQuery({
+    queryKey: ["admin-users", filter],
+    queryFn: () =>
+      listAdminUsers({ page: filter.page, size: 20, search: filter.search || undefined }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Журнал аудита: фильтры по дате, пользователю и действию. */
+export function useAuditLog(filter: AuditLogQuery) {
+  return useQuery({
+    queryKey: ["admin-audit", filter],
+    queryFn: () => listAuditLog({ ...filter, size: 20 }),
+    placeholderData: keepPreviousData,
   });
 }

@@ -111,7 +111,8 @@ class ScoringDecisionApiTest extends ApiIntegrationTest {
 
         var audit = jdbc.queryForMap(
                 "select actor_id, action, details->>'recommendation' as recommendation "
-                        + "from audit.audit_log where entity_type = 'CreditApplication' and entity_id = ?",
+                        + "from audit.audit_log where action = 'DECISION' "
+                        + "and entity_type = 'CreditApplication' and entity_id = ?",
                 applicationId);
         assertThat(audit.get("actor_id")).isNull();
         assertThat(audit.get("action")).isEqualTo("DECISION");
@@ -154,7 +155,8 @@ class ScoringDecisionApiTest extends ApiIntegrationTest {
 
         var audit = jdbc.queryForMap(
                 "select details->>'actor' as actor, details->>'recommendation' as recommendation "
-                        + "from audit.audit_log where entity_type = 'CreditApplication' and entity_id = ?",
+                        + "from audit.audit_log where action = 'DECISION' "
+                        + "and entity_type = 'CreditApplication' and entity_id = ?",
                 applicationId);
         assertThat(audit.get("actor")).isEqualTo("система");
         assertThat(audit.get("recommendation")).isEqualTo("MANUAL_REVIEW");

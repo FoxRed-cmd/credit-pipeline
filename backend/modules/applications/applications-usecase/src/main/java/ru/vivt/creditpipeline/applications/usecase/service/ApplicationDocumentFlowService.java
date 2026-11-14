@@ -21,6 +21,7 @@ import ru.vivt.creditpipeline.applications.domain.service.ApplicationDocumentPol
 import ru.vivt.creditpipeline.applications.domain.service.ApplicationTransitions;
 import ru.vivt.creditpipeline.applications.usecase.port.out.CreditApplicationRepository;
 import ru.vivt.creditpipeline.applications.usecase.port.out.StatusHistoryRepository;
+import ru.vivt.creditpipeline.audit.api.port.AuditRecorder;
 import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
 import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
 
@@ -38,6 +39,7 @@ public class ApplicationDocumentFlowService implements ApplicationDocumentFlow {
     private final CreditApplicationRepository applications;
     private final StatusHistoryRepository history;
     private final ApplicationEventPublisher events;
+    private final AuditRecorder audit;
     private final Clock clock;
 
     public ApplicationDocumentFlowService(
@@ -47,6 +49,7 @@ public class ApplicationDocumentFlowService implements ApplicationDocumentFlow {
             CreditApplicationRepository applications,
             StatusHistoryRepository history,
             ApplicationEventPublisher events,
+            AuditRecorder audit,
             Clock clock) {
         this.currentUserQuery = currentUserQuery;
         this.access = access;
@@ -54,6 +57,7 @@ public class ApplicationDocumentFlowService implements ApplicationDocumentFlow {
         this.applications = applications;
         this.history = history;
         this.events = events;
+        this.audit = audit;
         this.clock = clock;
     }
 
@@ -143,6 +147,7 @@ public class ApplicationDocumentFlowService implements ApplicationDocumentFlow {
         CreditApplication saved = applications.save(application.withStatus(target, now));
         history.append(new StatusHistory(
                 null, saved.id(), application.status(), target, event.code(), comment, null, null, now));
+        audit.record(ApplicationStatusAudit.bySystem(application, saved, event, comment));
         ApplicationStatusEvents.publish(events, saved, now);
         return saved;
     }

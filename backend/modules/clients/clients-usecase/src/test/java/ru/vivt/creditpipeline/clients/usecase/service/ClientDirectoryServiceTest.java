@@ -150,6 +150,13 @@ class ClientDirectoryServiceTest {
         }
 
         @Override
+        public Optional<UserSummary> findByEmail(String email) {
+            return storage.values().stream()
+                    .filter(user -> user.email().equals(email))
+                    .findFirst();
+        }
+
+        @Override
         public Map<Long, UserSummary> findAllByIds(Collection<Long> ids) {
             batchCalls++;
             Map<Long, UserSummary> found = new HashMap<>();

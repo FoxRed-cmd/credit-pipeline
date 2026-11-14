@@ -17,6 +17,9 @@ import ru.vivt.creditpipeline.applications.usecase.port.out.ApplicationNumberGen
 import ru.vivt.creditpipeline.applications.usecase.port.out.CreditApplicationRepository;
 import ru.vivt.creditpipeline.applications.usecase.port.out.StatusHistoryRepository;
 import ru.vivt.creditpipeline.applications.usecase.validation.ApplicationRequestValidator;
+import ru.vivt.creditpipeline.audit.api.model.AuditAction;
+import ru.vivt.creditpipeline.audit.api.model.AuditEntry;
+import ru.vivt.creditpipeline.audit.api.port.AuditRecorder;
 import ru.vivt.creditpipeline.clients.api.error.ProfileRequiredException;
 import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
 import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
@@ -34,6 +37,7 @@ public class CreateApplicationService implements CreateApplicationUseCase {
     private final StatusHistoryRepository history;
     private final ApplicationNumberGenerator numbers;
     private final ApplicationRequestValidator validator;
+    private final AuditRecorder audit;
     private final Clock clock;
 
     public CreateApplicationService(
@@ -43,6 +47,7 @@ public class CreateApplicationService implements CreateApplicationUseCase {
             StatusHistoryRepository history,
             ApplicationNumberGenerator numbers,
             ApplicationRequestValidator validator,
+            AuditRecorder audit,
             Clock clock) {
         this.currentUserQuery = currentUserQuery;
         this.clients = clients;
@@ -50,6 +55,7 @@ public class CreateApplicationService implements CreateApplicationUseCase {
         this.history = history;
         this.numbers = numbers;
         this.validator = validator;
+        this.audit = audit;
         this.clock = clock;
     }
 
@@ -89,6 +95,12 @@ public class CreateApplicationService implements CreateApplicationUseCase {
         CreditApplication saved = applications.save(application);
         history.append(new StatusHistory(
                 null, saved.id(), null, ApplicationStatus.DRAFT, "created", null, account.id(), account.email(), now));
+        audit.record(new AuditEntry(
+                account.id(),
+                AuditAction.CREATE,
+                "CreditApplication",
+                saved.id(),
+                Map.of("number", saved.number(), "status", saved.status().name())));
         return saved;
     }
 }

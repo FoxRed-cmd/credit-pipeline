@@ -91,6 +91,30 @@
       "serviceAccountsEnabled": false
     },
     {
+      "clientId": "credit-pipeline-admin",
+      "name": "Кредитный конвейер — Admin API",
+      "description": "Служебный клиент backend: справочник пользователей, роли и блокировка через Keycloak Admin API",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "consentRequired": false,
+      "secret": "credit-pipeline-admin-secret",
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "roles",
+        "profile",
+        "basic",
+        "email",
+        "kc-admin-api"
+      ]
+    },
+    {
       "clientId": "credit-pipeline-cli",
       "name": "Кредитный конвейер — smoke/CLI",
       "description": "Публичный клиент для дымовых проверок и отладки: только direct grant",
@@ -106,6 +130,16 @@
     }
   ],
   "users": [
+    {
+      "username": "service-account-credit-pipeline-admin",
+      "enabled": true,
+      "serviceAccountClientId": "credit-pipeline-admin",
+      "clientRoles": {
+        "realm-management": ["manage-users", "view-users"]
+      },
+      "realmRoles": [],
+      "requiredActions": []
+    },
     {
       "id": "a1111111-1111-4111-8111-111111111111",
       "username": "admin",

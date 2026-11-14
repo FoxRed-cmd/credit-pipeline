@@ -19,6 +19,7 @@ import ru.vivt.creditpipeline.applications.usecase.port.in.SubmitApplicationUseC
 import ru.vivt.creditpipeline.applications.usecase.port.out.BorrowerProfileRepository;
 import ru.vivt.creditpipeline.applications.usecase.port.out.CreditApplicationRepository;
 import ru.vivt.creditpipeline.applications.usecase.port.out.StatusHistoryRepository;
+import ru.vivt.creditpipeline.audit.api.port.AuditRecorder;
 import ru.vivt.creditpipeline.clients.api.error.ProfileRequiredException;
 import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
 
@@ -33,6 +34,7 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
     private final BorrowerProfileRepository borrowerProfiles;
     private final StatusHistoryRepository history;
     private final ApplicationEventPublisher events;
+    private final AuditRecorder audit;
     private final Clock clock;
 
     public SubmitApplicationService(
@@ -43,6 +45,7 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
             BorrowerProfileRepository borrowerProfiles,
             StatusHistoryRepository history,
             ApplicationEventPublisher events,
+            AuditRecorder audit,
             Clock clock) {
         this.currentUserQuery = currentUserQuery;
         this.access = access;
@@ -51,6 +54,7 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
         this.borrowerProfiles = borrowerProfiles;
         this.history = history;
         this.events = events;
+        this.audit = audit;
         this.clock = clock;
     }
 
@@ -84,6 +88,7 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
                 account.id(),
                 account.email(),
                 now));
+        audit.record(ApplicationStatusAudit.byUser(account, application, saved, ApplicationEvent.SUBMIT, null));
         events.publishEvent(new ApplicationSubmittedEvent(saved.id()));
         ApplicationStatusEvents.publish(events, saved, now);
         // Конвейер запускает outbox-команда; ответ не ждёт проверки документов (ADR 0018).

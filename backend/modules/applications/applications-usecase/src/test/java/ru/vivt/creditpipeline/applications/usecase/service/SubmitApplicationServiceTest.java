@@ -34,6 +34,8 @@ import ru.vivt.creditpipeline.applications.usecase.port.out.BorrowerProfileRepos
 import ru.vivt.creditpipeline.applications.usecase.port.out.CreditApplicationRepository;
 import ru.vivt.creditpipeline.applications.usecase.port.out.StatusHistoryRepository;
 import ru.vivt.creditpipeline.applications.usecase.query.ApplicationSearchCriteria;
+import ru.vivt.creditpipeline.audit.api.model.AuditAction;
+import ru.vivt.creditpipeline.audit.api.model.AuditEntry;
 import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
 import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
 
@@ -65,6 +67,7 @@ class SubmitApplicationServiceTest {
     private final InMemoryBorrowerProfiles borrowerProfiles = new InMemoryBorrowerProfiles();
     private final RecordingHistory history = new RecordingHistory();
     private final List<Object> events = new ArrayList<>();
+    private final List<AuditEntry> auditEntries = new ArrayList<>();
 
     private SubmitApplicationService service;
 
@@ -72,7 +75,15 @@ class SubmitApplicationServiceTest {
     void setUp() {
         ApplicationAccessService access = new ApplicationAccessService(applications, clients);
         service = new SubmitApplicationService(
-                currentUserQuery, access, clients, applications, borrowerProfiles, history, events::add, CLOCK);
+                currentUserQuery,
+                access,
+                clients,
+                applications,
+                borrowerProfiles,
+                history,
+                events::add,
+                auditEntries::add,
+                CLOCK);
     }
 
     @Test
@@ -101,6 +112,13 @@ class SubmitApplicationServiceTest {
                         result.number(),
                         ApplicationStatus.SUBMITTED.name(),
                         OffsetDateTime.now(CLOCK)));
+        assertThat(auditEntries).singleElement().satisfies(entry -> {
+            assertThat(entry.actorId()).isEqualTo(USER_ID);
+            assertThat(entry.action()).isEqualTo(AuditAction.STATUS_CHANGE);
+            assertThat(entry.entityType()).isEqualTo("CreditApplication");
+            assertThat(entry.entityId()).isEqualTo(APPLICATION_ID);
+            assertThat(entry.details()).containsEntry("from", "DRAFT").containsEntry("to", "SUBMITTED");
+        });
         assertThat(history.entries).singleElement().satisfies(entry -> {
             assertThat(entry.applicationId()).isEqualTo(APPLICATION_ID);
             assertThat(entry.from()).isEqualTo(ApplicationStatus.DRAFT);

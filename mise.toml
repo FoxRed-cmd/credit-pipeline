@@ -50,7 +50,7 @@ run = "npm --prefix api run spec"
 
 [tasks."backend:dev"]
 description = "Запустить backend локально (нужен Keycloak на localhost:8081)"
-env = { APP_SECURITY_ISSUER = "http://localhost:8081/realms/credit-pipeline", APP_SECURITY_JWK_SET_URI = "http://localhost:8081/realms/credit-pipeline/protocol/openid-connect/certs", APP_SMS_MOCK = "true", APP_IDENTITY_VERIFICATION_SECRET = "local-demo-identity-secret" }
+env = { APP_SECURITY_ISSUER = "http://localhost:8081/realms/credit-pipeline", APP_SECURITY_JWK_SET_URI = "http://localhost:8081/realms/credit-pipeline/protocol/openid-connect/certs", APP_KEYCLOAK_ADMIN_CLIENT_SECRET = "credit-pipeline-admin-secret", APP_SMS_MOCK = "true", APP_IDENTITY_VERIFICATION_SECRET = "local-demo-identity-secret" }
 run = "./backend/mvnw -B -q -f backend/pom.xml -DskipTests install && ./backend/mvnw -B -f backend/pom.xml -pl app spring-boot:run"
 
 [tasks."frontend:dev"]

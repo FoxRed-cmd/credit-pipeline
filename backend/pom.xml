@@ -94,6 +94,11 @@
       </dependency>
       <dependency>
         <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>accounts-adapter-keycloak</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
         <artifactId>clients-api</artifactId>
         <version>${project.version}</version>
       </dependency>
@@ -285,6 +290,11 @@
       <dependency>
         <groupId>ru.vivt.creditpipeline</groupId>
         <artifactId>audit-adapter-persistence</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ru.vivt.creditpipeline</groupId>
+        <artifactId>audit-adapter-web</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

@@ -190,6 +190,13 @@ class NotificationOutboxDispatcherTest {
         }
 
         @Override
+        public Optional<UserSummary> findByEmail(String email) {
+            return users.values().stream()
+                    .filter(user -> user.email().equals(email))
+                    .findFirst();
+        }
+
+        @Override
         public Map<Long, UserSummary> findAllByIds(Collection<Long> ids) {
             throw new UnsupportedOperationException();
         }

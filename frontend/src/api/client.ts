@@ -1,4 +1,6 @@
 import {
+  AdminAuditApi,
+  AdminUsersApi,
   ApplicationsApi,
   ClientProfileApi,
   Configuration,
@@ -11,6 +13,11 @@ import {
   type ApplicationDto,
   type ApplicationStatus,
   type ApplicationsListApplications200Response,
+  type AdminAuditListAudit200Response,
+  type AdminUsersListUsers200Response,
+  type AuditEntryDto,
+  type Role,
+  type UpdateUserRequest,
   type ClientProfileDto,
   type CreateApplicationRequest,
   type ContractDto,
@@ -29,6 +36,7 @@ import {
   type ScoringResultDto,
   type UpdateApplicationRequest,
   type UpsertBorrowerProfileRequest,
+  type UserListItemDto,
 } from "./generated";
 import { accessToken } from "../auth/keycloak";
 
@@ -44,6 +52,8 @@ const documentsApi = new DocumentsApi(configuration);
 const contractApi = new ContractApi(configuration);
 const notificationsApi = new NotificationsApi(configuration);
 const dashboardApi = new DashboardApi(configuration);
+const adminUsersApi = new AdminUsersApi(configuration);
+const adminAuditApi = new AdminAuditApi(configuration);
 
 export function fetchMe(): Promise<MeDto> {
   return meApi.meGetMe();
@@ -172,3 +182,37 @@ export function markNotificationRead(id: number): Promise<void> {
 export function fetchDashboardSummary(): Promise<DashboardSummaryDto> {
   return dashboardApi.dashboardGetDashboardSummary();
 }
+
+export interface AdminUsersQuery {
+  page?: number;
+  size?: number;
+  search?: string;
+}
+
+export function listAdminUsers(
+  query: AdminUsersQuery = {},
+): Promise<AdminUsersListUsers200Response> {
+  return adminUsersApi.adminUsersListUsers(query);
+}
+
+export function updateAdminUser(
+  userId: number,
+  request: UpdateUserRequest,
+): Promise<UserListItemDto> {
+  return adminUsersApi.adminUsersUpdateUser({ userId, updateUserRequest: request });
+}
+
+export interface AuditLogQuery {
+  page?: number;
+  size?: number;
+  createdFrom?: Date;
+  createdTo?: Date;
+  actorEmail?: string;
+  action?: string;
+}
+
+export function listAuditLog(query: AuditLogQuery = {}): Promise<AdminAuditListAudit200Response> {
+  return adminAuditApi.adminAuditListAudit(query);
+}
+
+export type { AuditEntryDto, Role, UserListItemDto };

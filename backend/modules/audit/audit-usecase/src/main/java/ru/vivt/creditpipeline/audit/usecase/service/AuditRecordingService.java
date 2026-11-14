@@ -25,6 +25,7 @@ public class AuditRecordingService implements AuditRecorder {
     @Override
     public void record(AuditEntry entry) {
         auditLog.save(new AuditRecord(
+                null,
                 entry.actorId(),
                 entry.action().name(),
                 entry.entityType(),

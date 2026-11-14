@@ -21,5 +21,6 @@
     <module>audit-domain</module>
     <module>audit-usecase</module>
     <module>audit-adapter-persistence</module>
+    <module>audit-adapter-web</module>
   </modules>
 </project>

@@ -59,4 +59,28 @@ public class AuditLogEntity {
     public Long getId() {
         return id;
     }
+
+    public Long getActorId() {
+        return actorId;
+    }
+
+    public String getAction() {
+        return action;
+    }
+
+    public String getEntityType() {
+        return entityType;
+    }
+
+    public Long getEntityId() {
+        return entityId;
+    }
+
+    public Map<String, Object> getDetails() {
+        return details;
+    }
+
+    public OffsetDateTime getCreatedAt() {
+        return createdAt;
+    }
 }

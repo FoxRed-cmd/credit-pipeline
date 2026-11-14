@@ -21,6 +21,7 @@
     <module>accounts-domain</module>
     <module>accounts-usecase</module>
     <module>accounts-adapter-security</module>
+    <module>accounts-adapter-keycloak</module>
     <module>accounts-adapter-persistence</module>
     <module>accounts-adapter-web</module>
   </modules>

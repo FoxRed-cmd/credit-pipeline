@@ -10,13 +10,14 @@ tags:
   - name: Contract
   - name: Dashboard
   - name: Notifications
-  - name: AdminAccounts
+  - name: AdminUsers
+  - name: AdminAudit
   - name: AdminDeliveries
 paths:
   /api/v1/admin/audit:
     get:
-      operationId: AdminAccounts_listAudit
-      description: Журнал аудита.
+      operationId: AdminAudit_listAudit
+      description: 'Журнал аудита. Фильтры: период, email пользователя, действие из CHECK-списка.'
       parameters:
         - name: page
           in: query
@@ -33,6 +34,32 @@ paths:
             type: integer
             format: int32
             default: 20
+          explode: false
+        - name: createdFrom
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          explode: false
+        - name: createdTo
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          explode: false
+        - name: actorEmail
+          in: query
+          required: false
+          schema:
+            type: string
+          explode: false
+        - name: action
+          in: query
+          required: false
+          schema:
+            type: string
           explode: false
       responses:
         '200':
@@ -67,7 +94,7 @@ paths:
                     format: int32
                 description: Страница результатов с серверной пагинацией.
       tags:
-        - AdminAccounts
+        - AdminAudit
   /api/v1/admin/deliveries:
     get:
       operationId: AdminDeliveries_listDeliveries
@@ -157,8 +184,8 @@ paths:
         - AdminDeliveries
   /api/v1/admin/users:
     get:
-      operationId: AdminAccounts_listUsers
-      description: Справочник учётных записей.
+      operationId: AdminUsers_listUsers
+      description: Справочник учётных записей. Поиск идёт по email, имени и фамилии в Keycloak; недоступность Keycloak — 503 /errors/keycloak-unavailable.
       parameters:
         - name: page
           in: query
@@ -175,6 +202,12 @@ paths:
             type: integer
             format: int32
             default: 20
+          explode: false
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
           explode: false
       responses:
         '200':
@@ -209,11 +242,11 @@ paths:
                     format: int32
                 description: Страница результатов с серверной пагинацией.
       tags:
-        - AdminAccounts
+        - AdminUsers
   /api/v1/admin/users/{userId}:
     patch:
-      operationId: AdminAccounts_updateUser
-      description: Включить или выключить учётную запись, сменить роль через Keycloak Admin API.
+      operationId: AdminUsers_updateUser
+      description: Включить или выключить учётную запись, сменить роль через Keycloak Admin API. Недоступность Keycloak — 503 /errors/keycloak-unavailable.
       parameters:
         - name: userId
           in: path
@@ -229,7 +262,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserListItemDto'
       tags:
-        - AdminAccounts
+        - AdminUsers
       requestBody:
         required: true
         content:

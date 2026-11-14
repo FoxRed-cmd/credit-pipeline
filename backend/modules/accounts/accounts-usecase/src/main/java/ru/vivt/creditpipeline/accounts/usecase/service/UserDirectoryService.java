@@ -28,6 +28,14 @@ public class UserDirectoryService implements UserDirectory {
     }
 
     @Override
+    public Optional<UserSummary> findByEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return Optional.empty();
+        }
+        return users.findByEmail(email.trim()).map(UserDirectoryService::summary);
+    }
+
+    @Override
     public Map<Long, UserSummary> findAllByIds(Collection<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return Map.of();

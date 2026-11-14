@@ -10,5 +10,7 @@ public interface UserDirectory {
 
     Optional<UserSummary> findById(Long id);
 
+    Optional<UserSummary> findByEmail(String email);
+
     Map<Long, UserSummary> findAllByIds(Collection<Long> ids);
 }

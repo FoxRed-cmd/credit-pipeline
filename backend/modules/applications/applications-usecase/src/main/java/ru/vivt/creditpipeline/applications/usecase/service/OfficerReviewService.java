@@ -26,8 +26,6 @@ import ru.vivt.creditpipeline.applications.domain.service.ApplicationTransitions
 import ru.vivt.creditpipeline.applications.usecase.port.in.RequestDocumentsUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.out.CreditApplicationRepository;
 import ru.vivt.creditpipeline.applications.usecase.port.out.StatusHistoryRepository;
-import ru.vivt.creditpipeline.audit.api.model.AuditAction;
-import ru.vivt.creditpipeline.audit.api.model.AuditEntry;
 import ru.vivt.creditpipeline.audit.api.port.AuditRecorder;
 import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
 import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
@@ -82,12 +80,13 @@ public class OfficerReviewService implements RequestDocumentsUseCase, OfficerRev
         CreditApplication saved = transition(application, ApplicationEvent.REQUEST_DOCUMENTS, officer, comment, now);
         events.publishEvent(new DocumentsRequestedEvent(
                 saved.id(), clientUserId(saved), saved.number(), List.copyOf(documentTypes)));
-        audit.record(new AuditEntry(
-                officer.id(),
-                AuditAction.STATUS_CHANGE,
-                "CreditApplication",
-                saved.id(),
-                Map.of("status", saved.status().name(), "documentTypes", documentTypes)));
+        audit.record(ApplicationStatusAudit.byUser(
+                officer,
+                application,
+                saved,
+                ApplicationEvent.REQUEST_DOCUMENTS,
+                comment,
+                Map.of("documentTypes", documentTypes)));
         return saved;
     }
 
@@ -95,12 +94,11 @@ public class OfficerReviewService implements RequestDocumentsUseCase, OfficerRev
     public void beginScoringRerun(long applicationId) {
         CurrentUser officer = requireOfficer();
         CreditApplication application = access.requireVisible(applicationId, officer);
-        transition(
-                application,
-                ApplicationEvent.RERUN_SCORING,
-                officer,
-                "Пересчёт скоринга специалистом",
-                OffsetDateTime.now(clock));
+        String comment = "Пересчёт скоринга специалистом";
+        CreditApplication saved =
+                transition(application, ApplicationEvent.RERUN_SCORING, officer, comment, OffsetDateTime.now(clock));
+        audit.record(
+                ApplicationStatusAudit.byUser(officer, application, saved, ApplicationEvent.RERUN_SCORING, comment));
     }
 
     @Override

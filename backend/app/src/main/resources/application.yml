@@ -97,6 +97,12 @@ app:
   security:
     issuer: ${APP_SECURITY_ISSUER:http://localhost:8081/realms/credit-pipeline}
     jwk-set-uri: ${APP_SECURITY_JWK_SET_URI:http://keycloak:8080/realms/credit-pipeline/protocol/openid-connect/certs}
+  keycloak:
+    # Admin API: служебный клиент с manage-users/view-users (realm-export.json).
+    base-url: ${APP_KEYCLOAK_URL:http://localhost:8081}
+    realm: ${APP_KEYCLOAK_REALM:credit-pipeline}
+    client-id: ${APP_KEYCLOAK_ADMIN_CLIENT_ID:credit-pipeline-admin}
+    client-secret: ${APP_KEYCLOAK_ADMIN_CLIENT_SECRET:}
   documents:
     endpoint: ${APP_DOCUMENTS_ENDPOINT:http://localhost:9000}
     public-endpoint: ${APP_DOCUMENTS_PUBLIC_ENDPOINT:http://localhost:9000}
