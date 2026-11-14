@@ -92,7 +92,8 @@ public class ManualDecisionService implements MakeManualDecision {
         validate(request);
         ScoringRunView scoring = scoringRuns
                 .findLatest(applicationId)
-                .orElseThrow(() -> new IllegalStateException("У заявки %d нет расчёта скоринга".formatted(applicationId)));
+                .orElseThrow(
+                        () -> new IllegalStateException("У заявки %d нет расчёта скоринга".formatted(applicationId)));
 
         BigDecimal rate = interestRates.rateFor(scoring.score());
         BigDecimal amount = request.approved() ? request.approvedAmount() : null;
@@ -113,7 +114,12 @@ public class ManualDecisionService implements MakeManualDecision {
         officerReview.applyManualDecision(
                 applicationId,
                 new ManualDecision(
-                        request.approved(), amount, termMonths, request.reason().trim(), officer.id(), officer.email()));
+                        request.approved(),
+                        amount,
+                        termMonths,
+                        request.reason().trim(),
+                        officer.id(),
+                        officer.email()));
         events.publishEvent(new OfficerDecisionAppliedEvent(applicationId));
         audit.record(new AuditEntry(
                 officer.id(),
@@ -144,8 +150,7 @@ public class ManualDecisionService implements MakeManualDecision {
         }
     }
 
-    private static Map<String, Object> details(
-            CreditDecision decision, ScoringRunView scoring, CurrentUser officer) {
+    private static Map<String, Object> details(CreditDecision decision, ScoringRunView scoring, CurrentUser officer) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("actor", officer.email());
         details.put("mode", DecisionMode.MANUAL.name());

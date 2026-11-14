@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { ApplicationStatus } from "./generated";
+import type { ApplicationStatus, DecisionMode } from "./generated";
 import { fetchApplication, fetchMe, listApplications, listNotifications } from "./client";
 
 export function useMe() {
@@ -21,7 +21,12 @@ export function useApplications() {
 export interface OfficerApplicationsFilter {
   page: number;
   scope: "exceptions" | "all";
-  status?: ApplicationStatus;
+  statuses: ApplicationStatus[];
+  createdFrom?: Date;
+  createdTo?: Date;
+  clientName?: string;
+  mode?: DecisionMode;
+  sort: string;
 }
 
 /** Очередь исключений и полный реестр специалиста: фильтры и пагинация на сервере. */
@@ -33,8 +38,12 @@ export function useOfficerApplications(filter: OfficerApplicationsFilter) {
         page: filter.page,
         size: 20,
         scope: filter.scope,
-        status: filter.status,
-        sort: "createdAt,desc",
+        status: filter.statuses.length > 0 ? filter.statuses : undefined,
+        createdFrom: filter.createdFrom,
+        createdTo: filter.createdTo,
+        clientName: filter.clientName || undefined,
+        mode: filter.mode,
+        sort: filter.sort,
       }),
     placeholderData: keepPreviousData,
   });

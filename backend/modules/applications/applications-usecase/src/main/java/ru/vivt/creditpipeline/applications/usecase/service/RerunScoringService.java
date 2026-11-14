@@ -53,7 +53,7 @@ public class RerunScoringService implements RerunScoringUseCase {
         events.publishEvent(new OfficerDecisionAppliedEvent(applicationId));
         return scoringRuns
                 .findLatest(applicationId)
-                .orElseThrow(() -> new IllegalStateException(
-                        "У заявки %d нет расчёта после пересчёта".formatted(applicationId)));
+                .orElseThrow(() ->
+                        new IllegalStateException("У заявки %d нет расчёта после пересчёта".formatted(applicationId)));
     }
 }

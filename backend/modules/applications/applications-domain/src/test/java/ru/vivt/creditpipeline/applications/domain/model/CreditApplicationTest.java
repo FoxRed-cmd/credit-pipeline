@@ -47,6 +47,7 @@ class CreditApplicationTest {
                 NOW,
                 null,
                 null,
+                null,
                 null);
     }
 }

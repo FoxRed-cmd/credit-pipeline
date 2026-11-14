@@ -110,6 +110,9 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
             OffsetDateTime now) {
         List<String> operations = new ArrayList<>();
         ApplicationStatus status = application.status();
+        if (hasContract) {
+            operations.add("downloadContract");
+        }
         if (role != Role.CLIENT) {
             // Очередь исключений: специалист разбирает заявку только в UNDER_REVIEW,
             // аварийная выдача — единственное действие после подписи.
@@ -120,9 +123,6 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
             }
             if (status == ApplicationStatus.CONTRACT_SIGNED) {
                 operations.add("issue");
-            }
-            if (hasContract) {
-                operations.add("downloadContract");
             }
             return List.copyOf(operations);
         }
@@ -137,9 +137,6 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
                 && application.approvalExpiresAt().isAfter(now)) {
             operations.add(identityValid ? "sign" : "verifyIdentity");
             operations.add("decline");
-        }
-        if (hasContract) {
-            operations.add("downloadContract");
         }
         if (ApplicationDocumentPolicy.canUpload(status)) {
             operations.add("uploadDocuments");

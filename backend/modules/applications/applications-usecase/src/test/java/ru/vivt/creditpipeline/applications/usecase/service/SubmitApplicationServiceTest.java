@@ -138,6 +138,7 @@ class SubmitApplicationServiceTest {
                 OffsetDateTime.now(CLOCK),
                 null,
                 null,
+                null,
                 null);
     }
 
@@ -174,6 +175,13 @@ class SubmitApplicationServiceTest {
         @Override
         public Map<Long, ClientProfile> findAllByIds(Collection<Long> clientIds) {
             return client == null || !clientIds.contains(client.id()) ? Map.of() : Map.of(client.id(), client);
+        }
+
+        @Override
+        public List<Long> findIdsByLastNameContaining(String fragment) {
+            return client == null || !client.lastName().toLowerCase().contains(fragment.toLowerCase())
+                    ? List.of()
+                    : List.of(client.id());
         }
 
         @Override

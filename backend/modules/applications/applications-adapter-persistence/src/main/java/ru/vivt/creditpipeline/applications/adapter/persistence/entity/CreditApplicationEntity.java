@@ -11,6 +11,7 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
+import ru.vivt.creditpipeline.applications.domain.model.DecisionMode;
 
 /** Заявка и её текущее состояние; {@code client_id} — ссылка на схему clients без FK. */
 @Entity
@@ -66,6 +67,10 @@ public class CreditApplicationEntity {
 
     @Column(name = "approval_expires_at")
     private OffsetDateTime approvalExpiresAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "decision_mode", length = 8)
+    private DecisionMode decisionMode;
 
     protected CreditApplicationEntity() {}
 
@@ -151,6 +156,10 @@ public class CreditApplicationEntity {
         return approvalExpiresAt;
     }
 
+    public DecisionMode getDecisionMode() {
+        return decisionMode;
+    }
+
     /** Условия меняются только в черновике; сервис проверяет статус до вызова. */
     public void updateTerms(BigDecimal amount, Integer termMonths, String purpose, OffsetDateTime now) {
         this.amount = amount;
@@ -179,5 +188,11 @@ public class CreditApplicationEntity {
         if (target == ApplicationStatus.APPROVED || target == ApplicationStatus.REJECTED) {
             this.decidedAt = now;
         }
+    }
+
+    /** Снимок способа принятия решения для фильтра реестра. */
+    public void changeDecisionMode(DecisionMode mode, OffsetDateTime now) {
+        this.decisionMode = mode;
+        this.updatedAt = now;
     }
 }

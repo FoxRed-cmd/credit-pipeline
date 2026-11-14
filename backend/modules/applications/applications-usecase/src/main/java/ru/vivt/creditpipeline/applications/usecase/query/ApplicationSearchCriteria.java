@@ -1,6 +1,9 @@
 package ru.vivt.creditpipeline.applications.usecase.query;
 
+import java.time.OffsetDateTime;
+import java.util.List;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
+import ru.vivt.creditpipeline.applications.domain.model.DecisionMode;
 
 /**
  * Условия выборки в терминах приложения. Клиент задан {@code clientId}: идентификатор
@@ -13,7 +16,11 @@ public record ApplicationSearchCriteria(
         boolean clientOnly,
         boolean excludeDraft,
         boolean onlyExceptions,
-        ApplicationStatus status,
+        List<ApplicationStatus> statuses,
+        OffsetDateTime createdFrom,
+        OffsetDateTime createdTo,
+        List<Long> clientIds,
+        DecisionMode decisionMode,
         int page,
         int size,
         SortOrder sort) {}

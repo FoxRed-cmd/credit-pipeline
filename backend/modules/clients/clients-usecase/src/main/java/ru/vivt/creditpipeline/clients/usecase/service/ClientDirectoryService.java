@@ -60,6 +60,16 @@ public class ClientDirectoryService implements ClientDirectory {
     }
 
     @Override
+    public List<Long> findIdsByLastNameContaining(String fragment) {
+        if (fragment == null || fragment.isBlank()) {
+            return List.of();
+        }
+        return clients.findByLastNameContaining(fragment.trim()).stream()
+                .map(Client::id)
+                .toList();
+    }
+
+    @Override
     public Optional<Long> findClientIdByUserId(Long userId) {
         if (userId == null) {
             return Optional.empty();

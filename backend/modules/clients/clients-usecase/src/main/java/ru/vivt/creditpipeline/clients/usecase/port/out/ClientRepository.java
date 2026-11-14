@@ -16,5 +16,8 @@ public interface ClientRepository {
 
     List<Client> findAllByIds(Collection<Long> clientIds);
 
+    /** Клиенты, фамилия которых содержит фрагмент без учёта регистра; для поиска в реестре. */
+    List<Client> findByLastNameContaining(String fragment);
+
     Client save(Client client);
 }

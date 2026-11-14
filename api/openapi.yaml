@@ -239,7 +239,9 @@ paths:
   /api/v1/applications:
     get:
       operationId: Applications_listApplications
-      description: Реестр заявок. По умолчанию OFFICER видит очередь исключений; scope=all — полный реестр.
+      description: |-
+        Реестр заявок. По умолчанию сотрудник видит очередь исключений; scope=all — полный
+        реестр. Фильтры: набор статусов, период создания, фамилия клиента, способ решения.
       parameters:
         - name: page
           in: query
@@ -278,7 +280,35 @@ paths:
           in: query
           required: false
           schema:
-            $ref: '#/components/schemas/ApplicationStatus'
+            type: array
+            items:
+              $ref: '#/components/schemas/ApplicationStatus'
+          explode: false
+        - name: createdFrom
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          explode: false
+        - name: createdTo
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          explode: false
+        - name: clientName
+          in: query
+          required: false
+          schema:
+            type: string
+          explode: false
+        - name: mode
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/DecisionMode'
           explode: false
       responses:
         '200':
@@ -954,6 +984,9 @@ components:
         score:
           type: integer
           format: int32
+        pdn:
+          type: number
+          format: double
         createdAt:
           type: string
           format: date-time
@@ -1050,6 +1083,10 @@ components:
         birthDate:
           type: string
           format: date
+        documentsVerifiedAt:
+          type: string
+          format: date-time
+          description: Когда специалист проверил пакет документов; null — пакет ещё не проверяли.
       description: Клиент в карточке заявки; паспорт замаскирован.
     ClientProfileDto:
       type: object

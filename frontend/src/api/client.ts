@@ -14,6 +14,7 @@ import {
   type CreateApplicationRequest,
   type ContractDto,
   type DecisionDto,
+  type DecisionMode,
   type DecisionRequest,
   type DeclineApplicationRequest,
   type DocumentDto,
@@ -58,7 +59,11 @@ export interface ApplicationListQuery {
   size?: number;
   sort?: string;
   scope?: "exceptions" | "all";
-  status?: ApplicationStatus;
+  status?: ApplicationStatus[];
+  createdFrom?: Date;
+  createdTo?: Date;
+  clientName?: string;
+  mode?: DecisionMode;
 }
 
 export function listApplications(

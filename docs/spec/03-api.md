@@ -84,6 +84,9 @@
 `GET /applications` по умолчанию возвращает очередь исключений; полный реестр —
 параметром `scope=all`. `CANCELLED` и `EXPIRED` в очередь исключений не попадают и видны
 только в полном реестре. Клиент в этом методе видит только свои заявки, включая `DRAFT`.
+Фильтры реестра: `status` (повторяемый параметр — мультивыбор), `createdFrom`/`createdTo`
+(период по дате создания, включительно), `clientName` (поиск по фамилии без учёта
+регистра), `mode` (`AUTO`/`MANUAL` — способ принятия решения).
 
 ## 3. Модели
 
@@ -92,7 +95,7 @@
 | Модель | Поля |
 |---|---|
 | `MeDto` | `id?`, `email`, `role`, `clientProfile?`, `employeeProfile?` |
-| `ClientDto` | `id`, `fullName`, `phone`, `email`, `passportMasked`, `birthDate?` |
+| `ClientDto` | `id`, `fullName`, `phone`, `email`, `passportMasked`, `birthDate?`, `documentsVerifiedAt?` |
 | `ClientProfileDto` | `lastName`, `firstName`, `middleName?`, `birthDate`, `phone`, `passportSeries`, `passportNumber`, `documentsVerifiedAt?` |
 | `BorrowerProfileDto` | `monthlyIncome`, `incomeConfirmation`, `employmentType`, `employmentStartDate?`, `existingMonthlyPayments` |
 | `UpsertBorrowerProfileRequest` | те же пять полей; `employmentStartDate` обязателен, кроме `employmentType = UNEMPLOYED` |
@@ -107,7 +110,7 @@
 ### 3.1. Заявка
 
 `ApplicationListItemDto`: `id`, `number`, `clientName`, `amount`, `termMonths`, `status`,
-`score`, `createdAt`, `decidedAt`.
+`score`, `pdn`, `createdAt`, `decidedAt`.
 
 `ApplicationCardDto` (агрегат для карточки):
 

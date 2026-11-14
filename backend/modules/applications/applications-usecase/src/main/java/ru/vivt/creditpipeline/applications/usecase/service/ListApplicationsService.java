@@ -1,5 +1,8 @@
 package ru.vivt.creditpipeline.applications.usecase.service;
 
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
@@ -46,15 +49,28 @@ public class ListApplicationsService implements ListApplicationsUseCase {
 
         Long clientId = clientOnly ? clients.findClientIdByUserId(account.id()).orElse(null) : null;
         if (clientOnly && clientId == null) {
-            return new ApplicationPage(List.of(), safePage, safeSize, 0, 0);
+            return emptyPage(safePage, safeSize);
+        }
+
+        // Поиск по фамилии резолвится в clients-api: заявки не читают чужую схему.
+        List<Long> clientIds = null;
+        if (!clientOnly && query.clientName() != null && !query.clientName().isBlank()) {
+            clientIds = clients.findIdsByLastNameContaining(query.clientName());
+            if (clientIds.isEmpty()) {
+                return emptyPage(safePage, safeSize);
+            }
         }
 
         ApplicationSearchCriteria criteria = new ApplicationSearchCriteria(
                 clientId,
                 clientOnly,
                 !clientOnly,
-                account.role() == Role.OFFICER && !"all".equalsIgnoreCase(query.scope()),
-                query.status(),
+                !clientOnly && !"all".equalsIgnoreCase(query.scope()),
+                query.statuses(),
+                startOfDay(query.createdFrom()),
+                startOfNextDay(query.createdTo()),
+                clientIds,
+                query.mode(),
                 safePage,
                 safeSize,
                 sort);
@@ -80,11 +96,26 @@ public class ListApplicationsService implements ListApplicationsUseCase {
         return client == null ? "" : client.fullName();
     }
 
+    private static ApplicationPage emptyPage(int page, int size) {
+        return new ApplicationPage(List.of(), page, size, 0, 0);
+    }
+
+    /** Границы периода — сутки UTC: контракт передаёт дату, а хранение идёт в UTC. */
+    private static OffsetDateTime startOfDay(LocalDate date) {
+        return date == null ? null : date.atStartOfDay().atOffset(ZoneOffset.UTC);
+    }
+
+    private static OffsetDateTime startOfNextDay(LocalDate date) {
+        return date == null ? null : date.plusDays(1).atStartOfDay().atOffset(ZoneOffset.UTC);
+    }
+
     private static SortOrder parseSort(String sort) {
         String[] parts = sort == null ? new String[0] : sort.split(",");
         String property = parts.length == 0 ? "createdAt" : parts[0].trim();
         property = switch (property) {
             case "createdAt", "updatedAt", "decidedAt", "amount", "status", "number" -> property;
+            case "score" -> "currentScore";
+            case "pdn" -> "currentPdn";
             default -> "createdAt";
         };
         boolean ascending = parts.length > 1 && "asc".equalsIgnoreCase(parts[1].trim());

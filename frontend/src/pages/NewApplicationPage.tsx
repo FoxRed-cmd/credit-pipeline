@@ -25,20 +25,24 @@ import { ErrorPanel, LoadingBlock } from "../components/Feedback";
 import { PageHeader } from "../components/PageChrome";
 import { ProfileRequiredNotice } from "../components/ProfileRequiredNotice";
 import { formatMoney, parseAmount } from "../format";
+import { MAX_AMOUNT, MAX_TERM_MONTHS, MIN_TERM_MONTHS } from "../applicationLimits";
 import { annuityPayment, RATE_RANGE } from "../loan";
 
 const applicationSchema = z.object({
   amount: z
     .string()
     .trim()
-    .refine((value) => {
-      const amount = parseAmount(value);
-      return Number.isFinite(amount) && amount > 0 && amount <= 5_000_000;
-    }, "Сумма — от 0,01 до 5 000 000 ₽"),
+    .refine(
+      (value) => {
+        const amount = parseAmount(value);
+        return Number.isFinite(amount) && amount > 0 && amount <= MAX_AMOUNT;
+      },
+      `Сумма — от 0,01 до ${MAX_AMOUNT.toLocaleString("ru-RU")} ₽`,
+    ),
   termMonths: z.string().refine((value) => {
     const months = Number(value);
-    return Number.isInteger(months) && months >= 6 && months <= 84;
-  }, "Срок — от 6 до 84 месяцев"),
+    return Number.isInteger(months) && months >= MIN_TERM_MONTHS && months <= MAX_TERM_MONTHS;
+  }, `Срок — от ${MIN_TERM_MONTHS} до ${MAX_TERM_MONTHS} месяцев`),
   purpose: z
     .string()
     .trim()

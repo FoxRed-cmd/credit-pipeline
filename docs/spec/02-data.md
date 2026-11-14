@@ -113,6 +113,8 @@ UNIQUE (`passport_series`, `passport_number`). Паспортные данные
 `current_score`, `current_pdn`, `current_rate` и `monthly_payment` — денормализованный
 снимок последнего расчёта для реестра, фильтров и карточки; полная история лежит в
 `scoring.scoring_runs`. Колонки добавлены миграцией `V3001` вместе с модулем `scoring`.
+`decision_mode` (`AUTO`/`MANUAL`, миграция `V3002`) — снимок способа принятия решения:
+по нему фильтрует реестр специалиста, не читая схему `decision`.
 
 `number` присваивается при создании черновика из последовательности года:
 `КЗ-{год}-{6 цифр}`. Последовательность, а не `MAX(number)+1`, чтобы две одновременные
@@ -180,13 +182,18 @@ ADR [0005](../adr/0005-minio-for-documents.md)), в БД — только клю
 | `factor_other`          | `NUMERIC(4,3)`  | NOT NULL, CHECK 0…1                                      |
 | `bureau_summary`        | `JSONB`         | NULL — ответ мока БКИ                                    |
 | `model_version`         | `VARCHAR(16)`   | NOT NULL, DEFAULT `v1`                                   |
+| `recommendation`        | `VARCHAR(16)`   | NULL, CHECK IN (`AUTO_APPROVE`, `AUTO_REJECT`, `MANUAL_REVIEW`) |
+| `recommendation_reason` | `TEXT`          | NULL — причина передачи человеку                         |
 | `created_by`            | `BIGINT`        | NULL, ссылка на `accounts.users` без FK (NULL — система) |
 | `created_at`            | `TIMESTAMPTZ`   | NOT NULL                                                 |
 
 Индекс: (`application_id`, `created_at` DESC). Четыре фактора сохраняются, чтобы на защите
 и в разделе 6 показать расклад балла, а не только итог. `created_by = NULL` у
 автоматического расчёта: системный шаг не имеет пользователя, как и `decided_by` у
-автоматического решения.
+автоматического решения. `recommendation` и `recommendation_reason` добавлены миграцией
+`V6001`: карточка специалиста показывает не только балл, но и причину, по которой заявку
+передали человеку. Рекомендация `NULL` у расчётов, сделанных до `V6001`, — карточка тогда
+показывает причину из истории переходов.
 
 ### 2.8. `decision.credit_decisions`
 
@@ -410,9 +417,11 @@ SHA-256 здесь недостаточен: у шестизначного ко�
 | `V2000__clients_schema.sql`       | `clients`       | `clients`       | `CREATE SCHEMA`; `clients`; `user_id` без FK                                                                                           |
 | `V3000__applications_schema.sql`  | `applications`  | `applications`  | `CREATE SCHEMA`; последовательность номеров, `credit_applications`, `borrower_profiles`, `application_status_history`; FK внутри схемы |
 | `V3001__application_scoring_snapshot.sql` | `applications` | `applications` | `current_pdn`, `current_rate`, `monthly_payment` в `credit_applications` |
+| `V3002__application_decision_mode.sql` | `applications` | `applications` | `decision_mode` в `credit_applications` |
 | `V4000__documents_schema.sql`     | `documents`     | `documents`     | `CREATE SCHEMA`; `application_documents` без cross-schema FK                                                                           |
 | `V5000__notifications_schema.sql` | `notifications` | `notifications` | `CREATE SCHEMA`; `notifications`, `notification_deliveries`; FK внутри схемы                                                           |
 | `V6000__scoring_schema.sql`       | `scoring`       | `scoring`       | `CREATE SCHEMA`; `scoring_runs` без cross-schema FK                                                                                    |
+| `V6001__scoring_recommendation.sql` | `scoring`     | `scoring`       | `recommendation`, `recommendation_reason` в `scoring_runs`                                                                             |
 | `V7000__decision_schema.sql`      | `decision`      | `decision`      | `CREATE SCHEMA`; `credit_decisions`, `interest_rates` и ставки по диапазонам                                                           |
 | `V8000__audit_schema.sql`         | `audit`         | `audit`         | `CREATE SCHEMA`; `audit_log`                                                                                                           |
 | `V9000__identity_verification_schema.sql` | `identity-verification` | `identity_verification` | `CREATE SCHEMA`; `identity_verifications` без cross-schema FK                                                                 |

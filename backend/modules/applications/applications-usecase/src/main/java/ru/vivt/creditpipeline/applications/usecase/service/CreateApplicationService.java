@@ -83,6 +83,7 @@ public class CreateApplicationService implements CreateApplicationUseCase {
                 now,
                 null,
                 null,
+                null,
                 null);
 
         CreditApplication saved = applications.save(application);

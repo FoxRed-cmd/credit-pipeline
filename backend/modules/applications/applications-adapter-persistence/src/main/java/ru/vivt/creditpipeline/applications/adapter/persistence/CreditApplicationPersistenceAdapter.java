@@ -72,6 +72,9 @@ class CreditApplicationPersistenceAdapter implements CreditApplicationRepository
                         application.monthlyPayment(),
                         application.updatedAt());
             }
+            if (application.decisionMode() != null && entity.getDecisionMode() != application.decisionMode()) {
+                entity.changeDecisionMode(application.decisionMode(), application.updatedAt());
+            }
         }
         return mapper.toDomain(repository.saveAndFlush(entity));
     }
@@ -100,8 +103,21 @@ class CreditApplicationPersistenceAdapter implements CreditApplicationRepository
         if (criteria.onlyExceptions()) {
             spec = spec.and((root, query, builder) -> root.get("status").in(EXCEPTIONS));
         }
-        if (criteria.status() != null) {
-            spec = spec.and((root, query, builder) -> builder.equal(root.get("status"), criteria.status()));
+        if (!criteria.statuses().isEmpty()) {
+            spec = spec.and((root, query, builder) -> root.get("status").in(criteria.statuses()));
+        }
+        if (criteria.createdFrom() != null) {
+            spec = spec.and((root, query, builder) ->
+                    builder.greaterThanOrEqualTo(root.get("createdAt"), criteria.createdFrom()));
+        }
+        if (criteria.createdTo() != null) {
+            spec = spec.and((root, query, builder) -> builder.lessThan(root.get("createdAt"), criteria.createdTo()));
+        }
+        if (criteria.clientIds() != null) {
+            spec = spec.and((root, query, builder) -> root.get("clientId").in(criteria.clientIds()));
+        }
+        if (criteria.decisionMode() != null) {
+            spec = spec.and((root, query, builder) -> builder.equal(root.get("decisionMode"), criteria.decisionMode()));
         }
 
         Sort.Direction direction = criteria.sort().ascending() ? Sort.Direction.ASC : Sort.Direction.DESC;

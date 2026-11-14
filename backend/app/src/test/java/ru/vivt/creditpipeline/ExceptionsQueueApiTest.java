@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -31,6 +33,52 @@ class ExceptionsQueueApiTest extends ApiIntegrationTest {
               "existingMonthlyPayments": 12000.00
             }
             """;
+
+    @Test
+    void registryFiltersByStatusesPeriodClientNameAndDecisionMode() throws Exception {
+        Session first = newClient();
+        Session second = newClient();
+        assertThat(put(
+                                "/api/v1/me/profile",
+                                second.token(),
+                                clientProfileJson(nextPassportNumber()).replace("Блинов", "Фёдоров"))
+                        .statusCode())
+                .isEqualTo(200);
+        long underReview = submitWithPackage(first);
+        long needsDocuments = submitWithPackage(second, false);
+        long decided = submitWithPackage(second);
+        String officer = token("OFFICER");
+        assertThat(post("/api/v1/applications/" + decided + "/decision", officer, """
+                        {
+                          "decision": "APPROVED",
+                          "reason": "Документы проверены, доход подтверждён",
+                          "approvedAmount": 450000.00,
+                          "approvedTermMonths": 36
+                        }
+                        """)
+                        .statusCode())
+                .isEqualTo(200);
+
+        List<Integer> byStatuses = ids("/api/v1/applications?scope=all&size=100&status=UNDER_REVIEW,NEEDS_DOCUMENTS");
+        assertThat(byStatuses).contains((int) underReview, (int) needsDocuments).doesNotContain((int) decided);
+        var scored = get("/api/v1/applications?scope=all&size=100&status=UNDER_REVIEW", token("OFFICER"));
+        assertThat((Number) JsonPath.read(scored.body(), "$.content[0].pdn")).isNotNull();
+
+        List<Integer> bySurname = ids("/api/v1/applications?scope=all&size=100&clientName=Фёдор");
+        assertThat(bySurname).contains((int) needsDocuments, (int) decided).doesNotContain((int) underReview);
+
+        String today = LocalDate.now(ZoneOffset.UTC).toString();
+        String tomorrow = LocalDate.now(ZoneOffset.UTC).plusDays(1).toString();
+        List<Integer> byPeriod = ids("/api/v1/applications?scope=all&size=100&createdFrom="
+                + LocalDate.now(ZoneOffset.UTC).minusDays(1) + "&createdTo=" + today);
+        assertThat(byPeriod).contains((int) underReview, (int) needsDocuments, (int) decided);
+        assertThat(ids("/api/v1/applications?scope=all&size=100&createdFrom=" + tomorrow))
+                .isEmpty();
+
+        List<Integer> manual = ids("/api/v1/applications?scope=all&size=100&mode=MANUAL");
+        assertThat(manual).contains((int) decided).doesNotContain((int) underReview, (int) needsDocuments);
+        assertThat(ids("/api/v1/applications?scope=all&size=100&mode=AUTO")).doesNotContain((int) decided);
+    }
 
     @Test
     void queueContainsOnlyExceptionsWhileFullRegistryShowsTerminalStatuses() throws Exception {
@@ -134,7 +182,8 @@ class ExceptionsQueueApiTest extends ApiIntegrationTest {
                 .isEqualTo("MANUAL_REVIEW");
 
         long submitted = draftSubmittedWithoutPipeline(client);
-        assertThat(post("/api/v1/applications/" + submitted + "/scoring", officer, "").statusCode())
+        assertThat(post("/api/v1/applications/" + submitted + "/scoring", officer, "")
+                        .statusCode())
                 .isEqualTo(409);
         assertThat(post("/api/v1/applications/" + applicationId + "/scoring", client.token(), "")
                         .statusCode())
@@ -147,6 +196,10 @@ class ExceptionsQueueApiTest extends ApiIntegrationTest {
         long applicationId = submitWithPackage(client);
         String officerEmail = "decider-" + UUID.randomUUID() + "@example.com";
         String officer = token(UUID.randomUUID(), officerEmail, "OFFICER");
+
+        var beforeDecision = get("/api/v1/applications/" + applicationId, officer);
+        assertThat((Object) JsonPath.read(beforeDecision.body(), "$.client.documentsVerifiedAt"))
+                .isNull();
 
         var decided = post("/api/v1/applications/" + applicationId + "/decision", officer, """
                 {
@@ -163,7 +216,8 @@ class ExceptionsQueueApiTest extends ApiIntegrationTest {
         assertThat((String) JsonPath.read(decided.body(), "$.decidedBy")).isEqualTo(officerEmail);
         assertThat(((Number) JsonPath.read(decided.body(), "$.approvedAmount")).doubleValue())
                 .isEqualTo(400000.00);
-        assertThat((Integer) JsonPath.read(decided.body(), "$.approvedTermMonths")).isEqualTo(24);
+        assertThat((Integer) JsonPath.read(decided.body(), "$.approvedTermMonths"))
+                .isEqualTo(24);
         assertThat((Number) JsonPath.read(decided.body(), "$.interestRate")).isNotNull();
 
         var card = get("/api/v1/applications/" + applicationId, officer);
@@ -173,10 +227,13 @@ class ExceptionsQueueApiTest extends ApiIntegrationTest {
         assertThat((String) JsonPath.read(card.body(), "$.decision.mode")).isEqualTo("MANUAL");
         assertThat((String) JsonPath.read(card.body(), "$.decision.reason"))
                 .isEqualTo("Доход подтверждён, документы проверены");
-        assertThat((String) JsonPath.read(card.body(), "$.contract.contractNumber")).isNotBlank();
+        assertThat((String) JsonPath.read(card.body(), "$.contract.contractNumber"))
+                .isNotBlank();
         assertThat((List<String>) JsonPath.read(card.body(), "$.allowedOperations"))
                 .contains("downloadContract")
                 .doesNotContain("decision");
+        assertThat((Object) JsonPath.read(card.body(), "$.client.documentsVerifiedAt"))
+                .isNotNull();
 
         var decision = jdbc.queryForMap(
                 "select decision, mode, decided_by, reason, approved_amount, approved_term_months "
@@ -239,6 +296,8 @@ class ExceptionsQueueApiTest extends ApiIntegrationTest {
         var card = get("/api/v1/applications/" + applicationId, officer);
         assertThat((String) JsonPath.read(card.body(), "$.status")).isEqualTo("REJECTED");
         assertThat((Object) JsonPath.read(card.body(), "$.contract")).isNull();
+        assertThat((Object) JsonPath.read(card.body(), "$.client.documentsVerifiedAt"))
+                .isNull();
         assertThat((String) JsonPath.read(card.body(), "$.decision.reason"))
                 .isEqualTo("Недостаточно подтверждённого дохода");
         assertThat(jdbc.queryForObject(
@@ -277,10 +336,12 @@ class ExceptionsQueueApiTest extends ApiIntegrationTest {
 
         var clientCard = get("/api/v1/applications/" + applicationId, client.token());
         assertThat((Object) JsonPath.read(clientCard.body(), "$.latestScoring")).isNull();
-        assertThat((String) JsonPath.read(clientCard.body(), "$.decision.decision")).isEqualTo("REJECTED");
+        assertThat((String) JsonPath.read(clientCard.body(), "$.decision.decision"))
+                .isEqualTo("REJECTED");
 
         var officerCard = get("/api/v1/applications/" + applicationId, officer);
-        assertThat((Integer) JsonPath.read(officerCard.body(), "$.latestScoring.score")).isNotNull();
+        assertThat((Integer) JsonPath.read(officerCard.body(), "$.latestScoring.score"))
+                .isNotNull();
         assertThat((String) JsonPath.read(officerCard.body(), "$.latestScoring.recommendation"))
                 .isEqualTo("MANUAL_REVIEW");
     }
@@ -306,8 +367,7 @@ class ExceptionsQueueApiTest extends ApiIntegrationTest {
         assertThat(post("/api/v1/applications/" + first + "/sign", client.token(), "")
                         .statusCode())
                 .isEqualTo(200);
-        assertThat(post("/api/v1/applications/" + first + "/issue", officer, "")
-                        .statusCode())
+        assertThat(post("/api/v1/applications/" + first + "/issue", officer, "").statusCode())
                 .isEqualTo(200);
 
         long second = submitWithPackage(client);
@@ -317,11 +377,15 @@ class ExceptionsQueueApiTest extends ApiIntegrationTest {
         assertThat(JsonPath.<List<String>>read(card.body(), "$.history[*].event"))
                 .endsWith("approveAutomatically");
         var decision = jdbc.queryForMap(
-                "select decision, mode, decided_by from decision.credit_decisions where application_id = ?",
-                second);
+                "select decision, mode, decided_by from decision.credit_decisions where application_id = ?", second);
         assertThat(decision.get("decision")).isEqualTo("APPROVED");
         assertThat(decision.get("mode")).isEqualTo("AUTO");
         assertThat(decision.get("decided_by")).isNull();
+        assertThat(decisionMode(first)).isEqualTo("MANUAL");
+        assertThat(decisionMode(second)).isEqualTo("AUTO");
+        assertThat(ids("/api/v1/applications?scope=all&size=100&mode=AUTO"))
+                .contains((int) second)
+                .doesNotContain((int) first);
     }
 
     private record Session(String token, String email) {}
@@ -395,6 +459,17 @@ class ExceptionsQueueApiTest extends ApiIntegrationTest {
     private int scoringRuns(long applicationId) {
         return jdbc.queryForObject(
                 "select count(*) from scoring.scoring_runs where application_id = ?", Integer.class, applicationId);
+    }
+
+    private List<Integer> ids(String path) throws Exception {
+        var response = get(path, token("OFFICER"));
+        assertThat(response.statusCode()).isEqualTo(200);
+        return JsonPath.read(response.body(), "$.content[*].id");
+    }
+
+    private String decisionMode(long applicationId) {
+        return jdbc.queryForObject(
+                "select decision_mode from applications.credit_applications where id = ?", String.class, applicationId);
     }
 
     private long clientId(String email) {

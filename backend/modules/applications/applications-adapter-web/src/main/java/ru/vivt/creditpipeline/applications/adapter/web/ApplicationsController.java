@@ -1,6 +1,7 @@
 package ru.vivt.creditpipeline.applications.adapter.web;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +27,7 @@ import ru.vivt.creditpipeline.api.model.UpdateApplicationRequest;
 import ru.vivt.creditpipeline.api.model.UpsertBorrowerProfileRequest;
 import ru.vivt.creditpipeline.applications.adapter.web.mapper.ApplicationsWebMapper;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
+import ru.vivt.creditpipeline.applications.domain.model.DecisionMode;
 import ru.vivt.creditpipeline.applications.usecase.port.in.CreateApplicationUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.DeclineContractUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.in.GetApplicationCardUseCase;
@@ -106,13 +108,25 @@ public class ApplicationsController implements ApplicationsApi {
             Integer size,
             String sort,
             String scope,
-            ru.vivt.creditpipeline.api.model.ApplicationStatus status) {
+            List<ru.vivt.creditpipeline.api.model.ApplicationStatus> status,
+            LocalDate createdFrom,
+            LocalDate createdTo,
+            String clientName,
+            ru.vivt.creditpipeline.api.model.DecisionMode mode) {
         ApplicationPage result = listApplications.list(new ListApplicationsQuery(
                 page == null ? 0 : page,
                 size == null ? 20 : size,
                 sort,
                 scope,
-                status == null ? null : ApplicationStatus.valueOf(status.name())));
+                status == null
+                        ? List.of()
+                        : status.stream()
+                                .map(value -> ApplicationStatus.valueOf(value.name()))
+                                .toList(),
+                createdFrom,
+                createdTo,
+                clientName,
+                mode == null ? null : DecisionMode.valueOf(mode.name())));
         List<ApplicationListItemDto> content =
                 result.content().stream().map(mapper::toListItem).toList();
         return ResponseEntity.ok(new ApplicationsListApplications200Response(
@@ -171,8 +185,8 @@ public class ApplicationsController implements ApplicationsApi {
     @Override
     @PreAuthorize("hasRole('OFFICER')")
     public ResponseEntity<DecisionDto> applicationsMakeDecision(Long id, DecisionRequest decisionRequest) {
-        return ResponseEntity.ok(mapper.toDecision(
-                makeManualDecision.decide(id, mapper.toManualDecisionRequest(decisionRequest))));
+        return ResponseEntity.ok(
+                mapper.toDecision(makeManualDecision.decide(id, mapper.toManualDecisionRequest(decisionRequest))));
     }
 
     @Override

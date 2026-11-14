@@ -18,6 +18,7 @@ import { PageHeader } from "../components/PageChrome";
 import { StatusBadge } from "../components/StatusBadge";
 import { EMPLOYMENT_LABELS, INCOME_CONFIRMATION_LABELS } from "../borrowerProfile";
 import { formatBytes, formatDate, formatDateTime, formatMoney } from "../format";
+import { MAX_AMOUNT, MAX_TERM_MONTHS, MIN_TERM_MONTHS } from "../applicationLimits";
 import {
   DECISION_LABELS,
   DECISION_MODE_LABELS,
@@ -87,6 +88,7 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
 
   const [issuing, setIssuing] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [showIssueDialog, setShowIssueDialog] = useState(false);
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["application", id] });
@@ -129,10 +131,10 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
     (outcome === "REJECTED" ||
       (Number.isFinite(amountValue) &&
         amountValue > 0 &&
-        amountValue <= 5_000_000 &&
+        amountValue <= MAX_AMOUNT &&
         Number.isInteger(termValue) &&
-        termValue >= 6 &&
-        termValue <= 84));
+        termValue >= MIN_TERM_MONTHS &&
+        termValue <= MAX_TERM_MONTHS));
 
   const openRequestDialog = () => {
     const present = new Set(application.documents.map((document) => document.docType));
@@ -219,6 +221,7 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
       setActionProblem(await readProblem(mutationError));
     } finally {
       setIssuing(false);
+      setShowIssueDialog(false);
     }
   };
 
@@ -291,6 +294,18 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
                 <dd>{client.passportMasked}</dd>
                 <dt>Дата рождения</dt>
                 <dd>{formatDate(client.birthDate)}</dd>
+                <dt>Документы</dt>
+                <dd>
+                  {client.documentsVerifiedAt ? (
+                    <Badge bg="success">
+                      Документы проверены {formatDate(client.documentsVerifiedAt)}
+                    </Badge>
+                  ) : (
+                    <Badge bg="warning" text="dark">
+                      Пакет проверяется впервые
+                    </Badge>
+                  )}
+                </dd>
               </dl>
 
               <h3 className="h6 mt-4">Анкета заёмщика</h3>
@@ -557,7 +572,7 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
                 <Button
                   variant="outline-secondary"
                   className="mt-3"
-                  onClick={() => void handleIssue()}
+                  onClick={() => setShowIssueDialog(true)}
                   disabled={issuing}
                 >
                   {issuing ? "Выдаём…" : "Подтвердить выдачу"}
@@ -631,6 +646,26 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
             }
           >
             {requesting ? "Отправляем…" : "Запросить"}
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+      <Modal show={showIssueDialog} onHide={() => setShowIssueDialog(false)} centered>
+        <Modal.Header closeButton>
+          <Modal.Title>Подтвердите выдачу</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p className="mb-0">
+            Выдать кредит по заявке <strong>{application.number}</strong>? Деньги будут перечислены
+            клиенту, отменить это нельзя.
+          </p>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="outline-secondary" onClick={() => setShowIssueDialog(false)}>
+            Отмена
+          </Button>
+          <Button variant="primary" onClick={() => void handleIssue()} disabled={issuing}>
+            {issuing ? "Выдаём…" : "Выдать кредит"}
           </Button>
         </Modal.Footer>
       </Modal>

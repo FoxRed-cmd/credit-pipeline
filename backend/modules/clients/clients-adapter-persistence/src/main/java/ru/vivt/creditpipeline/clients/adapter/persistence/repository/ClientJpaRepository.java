@@ -13,4 +13,6 @@ public interface ClientJpaRepository extends JpaRepository<ClientEntity, Long> {
     Optional<ClientEntity> findByPassportSeriesAndPassportNumber(String passportSeries, String passportNumber);
 
     List<ClientEntity> findAllByIdIn(Collection<Long> ids);
+
+    List<ClientEntity> findByLastNameContainingIgnoreCase(String fragment);
 }

@@ -45,6 +45,13 @@ class ClientPersistenceAdapter implements ClientRepository {
     }
 
     @Override
+    public List<Client> findByLastNameContaining(String fragment) {
+        return repository.findByLastNameContainingIgnoreCase(fragment).stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
     public Client save(Client client) {
         ClientEntity entity = client.id() == null
                 ? new ClientEntity(client.userId())

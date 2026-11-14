@@ -119,6 +119,14 @@ class ClientDirectoryServiceTest {
         }
 
         @Override
+        public List<Client> findByLastNameContaining(String fragment) {
+            String needle = fragment.toLowerCase();
+            return storage.values().stream()
+                    .filter(client -> client.lastName().toLowerCase().contains(needle))
+                    .toList();
+        }
+
+        @Override
         public Client save(Client client) {
             storage.put(client.id(), client);
             return client;

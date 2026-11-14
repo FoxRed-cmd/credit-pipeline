@@ -20,6 +20,7 @@ import ru.vivt.creditpipeline.applications.api.port.OfficerReviewFlow;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationEvent;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
+import ru.vivt.creditpipeline.applications.domain.model.DecisionMode;
 import ru.vivt.creditpipeline.applications.domain.model.StatusHistory;
 import ru.vivt.creditpipeline.applications.domain.service.ApplicationTransitions;
 import ru.vivt.creditpipeline.applications.usecase.port.in.RequestDocumentsUseCase;
@@ -78,12 +79,7 @@ public class OfficerReviewService implements RequestDocumentsUseCase, OfficerRev
         CurrentUser officer = requireOfficer();
         CreditApplication application = access.requireVisible(applicationId, officer);
         OffsetDateTime now = OffsetDateTime.now(clock);
-        CreditApplication saved = transition(
-                application,
-                ApplicationEvent.REQUEST_DOCUMENTS,
-                officer,
-                comment,
-                now);
+        CreditApplication saved = transition(application, ApplicationEvent.REQUEST_DOCUMENTS, officer, comment, now);
         events.publishEvent(new DocumentsRequestedEvent(
                 saved.id(), clientUserId(saved), saved.number(), List.copyOf(documentTypes)));
         audit.record(new AuditEntry(
@@ -99,7 +95,12 @@ public class OfficerReviewService implements RequestDocumentsUseCase, OfficerRev
     public void beginScoringRerun(long applicationId) {
         CurrentUser officer = requireOfficer();
         CreditApplication application = access.requireVisible(applicationId, officer);
-        transition(application, ApplicationEvent.RERUN_SCORING, officer, "Пересчёт скоринга специалистом", OffsetDateTime.now(clock));
+        transition(
+                application,
+                ApplicationEvent.RERUN_SCORING,
+                officer,
+                "Пересчёт скоринга специалистом",
+                OffsetDateTime.now(clock));
     }
 
     @Override
@@ -109,7 +110,13 @@ public class OfficerReviewService implements RequestDocumentsUseCase, OfficerRev
         ApplicationEvent event = decision.approved() ? ApplicationEvent.APPROVE : ApplicationEvent.REJECT;
         OffsetDateTime now = OffsetDateTime.now(clock);
         CreditApplication saved = transition(
-                application, event, decision.decidedByUserId(), decision.decidedByEmail(), decision.reason(), now);
+                application,
+                event,
+                decision.decidedByUserId(),
+                decision.decidedByEmail(),
+                decision.reason(),
+                now,
+                DecisionMode.MANUAL);
         if (decision.approved()) {
             clientDocuments.markVerified(saved.clientId(), now);
             events.publishEvent(new ApplicationApprovedEvent(saved.id(), saved.clientId(), saved.number()));
@@ -127,7 +134,7 @@ public class OfficerReviewService implements RequestDocumentsUseCase, OfficerRev
             CurrentUser officer,
             String comment,
             OffsetDateTime now) {
-        return transition(application, event, officer.id(), officer.email(), comment, now);
+        return transition(application, event, officer.id(), officer.email(), comment, now, null);
     }
 
     private CreditApplication transition(
@@ -137,12 +144,26 @@ public class OfficerReviewService implements RequestDocumentsUseCase, OfficerRev
             String changedByEmail,
             String comment,
             OffsetDateTime now) {
-        ApplicationStatus target = ApplicationTransitions.byUser(
-                        application.status(), event, Role.OFFICER.name())
-                .orElseThrow(() -> new InvalidStatusTransitionException(
-                        "Переход %s из статуса %s недоступен специалисту"
+        return transition(application, event, changedByUserId, changedByEmail, comment, now, null);
+    }
+
+    private CreditApplication transition(
+            CreditApplication application,
+            ApplicationEvent event,
+            long changedByUserId,
+            String changedByEmail,
+            String comment,
+            OffsetDateTime now,
+            DecisionMode decisionMode) {
+        ApplicationStatus target = ApplicationTransitions.byUser(application.status(), event, Role.OFFICER.name())
+                .orElseThrow(
+                        () -> new InvalidStatusTransitionException("Переход %s из статуса %s недоступен специалисту"
                                 .formatted(event.code(), application.status())));
-        CreditApplication saved = applications.save(application.withStatus(target, now));
+        CreditApplication updated = application.withStatus(target, now);
+        if (decisionMode != null) {
+            updated = updated.withDecisionMode(decisionMode, now);
+        }
+        CreditApplication saved = applications.save(updated);
         history.append(new StatusHistory(
                 null,
                 saved.id(),

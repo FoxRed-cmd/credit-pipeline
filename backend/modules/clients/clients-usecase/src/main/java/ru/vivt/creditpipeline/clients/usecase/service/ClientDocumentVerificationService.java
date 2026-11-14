@@ -28,7 +28,8 @@ public class ClientDocumentVerificationService implements ClientDocumentVerifica
 
     /** Более поздняя отметка не перетирается повторной проверкой в той же транзакции. */
     private static boolean isNewer(Client client, OffsetDateTime verifiedAt) {
-        return client.documentsVerifiedAt() == null || !client.documentsVerifiedAt().isAfter(verifiedAt);
+        return client.documentsVerifiedAt() == null
+                || !client.documentsVerifiedAt().isAfter(verifiedAt);
     }
 
     private static Client withVerifiedAt(Client client, OffsetDateTime verifiedAt) {

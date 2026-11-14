@@ -23,7 +23,8 @@ public record CreditApplication(
         OffsetDateTime updatedAt,
         OffsetDateTime submittedAt,
         OffsetDateTime decidedAt,
-        OffsetDateTime approvalExpiresAt) {
+        OffsetDateTime approvalExpiresAt,
+        DecisionMode decisionMode) {
 
     private static final int APPROVAL_VALID_DAYS = 14;
 
@@ -46,7 +47,8 @@ public record CreditApplication(
                 now,
                 submittedAt,
                 decidedAt,
-                approvalExpiresAt);
+                approvalExpiresAt,
+                decisionMode);
     }
 
     /** Новый статус выставляет прикладной слой после проверки таблицы переходов. */
@@ -72,7 +74,8 @@ public record CreditApplication(
                 now,
                 newSubmittedAt,
                 newDecidedAt,
-                newApprovalExpiresAt);
+                newApprovalExpiresAt,
+                decisionMode);
     }
 
     /** Срок действия одобрения не задан или уже прошёл. */
@@ -99,6 +102,29 @@ public record CreditApplication(
                 now,
                 submittedAt,
                 decidedAt,
-                approvalExpiresAt);
+                approvalExpiresAt,
+                decisionMode);
+    }
+
+    /** Снимок способа принятия решения: реестр фильтрует по нему без схемы решений. */
+    public CreditApplication withDecisionMode(DecisionMode mode, OffsetDateTime now) {
+        return new CreditApplication(
+                id,
+                number,
+                clientId,
+                amount,
+                termMonths,
+                purpose,
+                status,
+                currentScore,
+                currentPdn,
+                currentRate,
+                monthlyPayment,
+                createdAt,
+                now,
+                submittedAt,
+                decidedAt,
+                approvalExpiresAt,
+                mode);
     }
 }

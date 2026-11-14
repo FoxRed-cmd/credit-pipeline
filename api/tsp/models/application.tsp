@@ -24,6 +24,7 @@ model ApplicationListItemDto {
   termMonths: int32;
   status: ApplicationStatus;
   score?: int32;
+  pdn?: float64;
   createdAt: utcDateTime;
   decidedAt?: utcDateTime;
 }
@@ -36,6 +37,9 @@ model ClientDto {
   email: string;
   passportMasked: string;
   birthDate?: plainDate;
+
+  @doc("Когда специалист проверил пакет документов; null — пакет ещё не проверяли.")
+  documentsVerifiedAt?: utcDateTime;
 }
 
 @doc("Анкета заёмщика по конкретной заявке.")

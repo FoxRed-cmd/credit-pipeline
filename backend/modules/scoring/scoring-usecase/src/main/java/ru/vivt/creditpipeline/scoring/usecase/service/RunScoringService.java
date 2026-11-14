@@ -14,6 +14,7 @@ import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
 import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
 import ru.vivt.creditpipeline.decision.api.port.InterestRateTable;
 import ru.vivt.creditpipeline.scoring.api.model.ScoringStepResult;
+import ru.vivt.creditpipeline.scoring.api.port.RunScoring;
 import ru.vivt.creditpipeline.scoring.domain.model.BureauReport;
 import ru.vivt.creditpipeline.scoring.domain.model.EmploymentType;
 import ru.vivt.creditpipeline.scoring.domain.model.IncomeConfirmation;
@@ -21,7 +22,6 @@ import ru.vivt.creditpipeline.scoring.domain.model.ScoringProfile;
 import ru.vivt.creditpipeline.scoring.domain.model.ScoringResult;
 import ru.vivt.creditpipeline.scoring.domain.model.ScoringRun;
 import ru.vivt.creditpipeline.scoring.domain.service.ScoringCalculator;
-import ru.vivt.creditpipeline.scoring.api.port.RunScoring;
 import ru.vivt.creditpipeline.scoring.usecase.port.out.CreditBureauClient;
 import ru.vivt.creditpipeline.scoring.usecase.port.out.ScoringRunRepository;
 

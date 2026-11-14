@@ -6,7 +6,10 @@ namespace CreditPipeline;
 @tag("Applications")
 @doc("Заявки, анкета заёмщика, скоринг, решение, подписание и отказ.")
 interface Applications {
-  @doc("Реестр заявок. По умолчанию OFFICER видит очередь исключений; scope=all — полный реестр.")
+  @doc("""
+    Реестр заявок. По умолчанию сотрудник видит очередь исключений; scope=all — полный
+    реестр. Фильтры: набор статусов, период создания, фамилия клиента, способ решения.
+    """)
   @get
   @route("/api/v1/applications")
   listApplications(
@@ -14,7 +17,11 @@ interface Applications {
     @query size?: int32 = 20,
     @query sort?: string = "createdAt,desc",
     @query scope?: "exceptions" | "all" = "exceptions",
-    @query status?: ApplicationStatus,
+    @query status?: ApplicationStatus[],
+    @query createdFrom?: plainDate,
+    @query createdTo?: plainDate,
+    @query clientName?: string,
+    @query mode?: DecisionMode,
   ): Page<ApplicationListItemDto>;
 
   @doc("Создать черновик заявки. Требует заполненного профиля клиента.")

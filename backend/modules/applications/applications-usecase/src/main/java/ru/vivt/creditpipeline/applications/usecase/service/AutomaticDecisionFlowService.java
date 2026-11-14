@@ -14,6 +14,7 @@ import ru.vivt.creditpipeline.applications.api.port.ApplicationDecisionFlow;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationEvent;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
+import ru.vivt.creditpipeline.applications.domain.model.DecisionMode;
 import ru.vivt.creditpipeline.applications.domain.model.StatusHistory;
 import ru.vivt.creditpipeline.applications.domain.service.ApplicationTransitions;
 import ru.vivt.creditpipeline.applications.usecase.port.out.CreditApplicationRepository;
@@ -57,7 +58,11 @@ public class AutomaticDecisionFlowService implements ApplicationDecisionFlow {
                 .orElseThrow(() -> new InvalidStatusTransitionException(
                         "Системный переход %s из статуса %s недоступен".formatted(event.code(), application.status())));
         OffsetDateTime now = OffsetDateTime.now(clock);
-        CreditApplication saved = applications.save(application.withStatus(target, now));
+        CreditApplication updated = application.withStatus(target, now);
+        if (target == ApplicationStatus.APPROVED || target == ApplicationStatus.REJECTED) {
+            updated = updated.withDecisionMode(DecisionMode.AUTO, now);
+        }
+        CreditApplication saved = applications.save(updated);
         history.append(new StatusHistory(
                 null, saved.id(), application.status(), target, event.code(), reason, null, null, now));
         ApplicationStatusEvents.publish(events, saved, now);
