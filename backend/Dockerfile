@@ -17,6 +17,7 @@ COPY backend/modules/accounts/accounts-domain/pom.xml backend/modules/accounts/a
 COPY backend/modules/accounts/accounts-usecase/pom.xml backend/modules/accounts/accounts-usecase/pom.xml
 COPY backend/modules/accounts/accounts-adapter-web/pom.xml backend/modules/accounts/accounts-adapter-web/pom.xml
 COPY backend/modules/accounts/accounts-adapter-security/pom.xml backend/modules/accounts/accounts-adapter-security/pom.xml
+COPY backend/modules/accounts/accounts-adapter-keycloak/pom.xml backend/modules/accounts/accounts-adapter-keycloak/pom.xml
 COPY backend/modules/accounts/accounts-adapter-persistence/pom.xml backend/modules/accounts/accounts-adapter-persistence/pom.xml
 COPY backend/modules/clients/pom.xml backend/modules/clients/pom.xml
 COPY backend/modules/clients/clients-api/pom.xml backend/modules/clients/clients-api/pom.xml
@@ -43,6 +44,8 @@ COPY backend/modules/notifications/notifications-domain/pom.xml backend/modules/
 COPY backend/modules/notifications/notifications-usecase/pom.xml backend/modules/notifications/notifications-usecase/pom.xml
 COPY backend/modules/notifications/notifications-adapter-persistence/pom.xml backend/modules/notifications/notifications-adapter-persistence/pom.xml
 COPY backend/modules/notifications/notifications-adapter-event/pom.xml backend/modules/notifications/notifications-adapter-event/pom.xml
+COPY backend/modules/notifications/notifications-adapter-mail/pom.xml backend/modules/notifications/notifications-adapter-mail/pom.xml
+COPY backend/modules/notifications/notifications-adapter-web/pom.xml backend/modules/notifications/notifications-adapter-web/pom.xml
 COPY backend/modules/scoring/pom.xml backend/modules/scoring/pom.xml
 COPY backend/modules/scoring/scoring-api/pom.xml backend/modules/scoring/scoring-api/pom.xml
 COPY backend/modules/scoring/scoring-domain/pom.xml backend/modules/scoring/scoring-domain/pom.xml
@@ -56,11 +59,13 @@ COPY backend/modules/decision/decision-domain/pom.xml backend/modules/decision/d
 COPY backend/modules/decision/decision-usecase/pom.xml backend/modules/decision/decision-usecase/pom.xml
 COPY backend/modules/decision/decision-adapter-persistence/pom.xml backend/modules/decision/decision-adapter-persistence/pom.xml
 COPY backend/modules/decision/decision-adapter-event/pom.xml backend/modules/decision/decision-adapter-event/pom.xml
+COPY backend/modules/decision/decision-adapter-pdf/pom.xml backend/modules/decision/decision-adapter-pdf/pom.xml
 COPY backend/modules/audit/pom.xml backend/modules/audit/pom.xml
 COPY backend/modules/audit/audit-api/pom.xml backend/modules/audit/audit-api/pom.xml
 COPY backend/modules/audit/audit-domain/pom.xml backend/modules/audit/audit-domain/pom.xml
 COPY backend/modules/audit/audit-usecase/pom.xml backend/modules/audit/audit-usecase/pom.xml
 COPY backend/modules/audit/audit-adapter-persistence/pom.xml backend/modules/audit/audit-adapter-persistence/pom.xml
+COPY backend/modules/audit/audit-adapter-web/pom.xml backend/modules/audit/audit-adapter-web/pom.xml
 COPY backend/modules/pipeline/pom.xml backend/modules/pipeline/pom.xml
 COPY backend/modules/pipeline/pipeline-api/pom.xml backend/modules/pipeline/pipeline-api/pom.xml
 COPY backend/modules/pipeline/pipeline-usecase/pom.xml backend/modules/pipeline/pipeline-usecase/pom.xml

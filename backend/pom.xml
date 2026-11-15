@@ -43,6 +43,11 @@
     <minio.version>8.5.17</minio.version>
     <openpdf.version>2.0.3</openpdf.version>
     <testcontainers.version>1.21.4</testcontainers.version>
+    <!-- Guava приходит транзитивно: minio тянет 33.3.1, gRPC — 33.6.0, Temporal — 32.0.1.
+         Maven выбирал самую старую (33.3.1) из-за короткого пути через minio, а там
+         AbstractFuture ещё использует sun.misc.Unsafe и печатает предупреждение JDK 25.
+         С 33.4.5 Guava сначала пробует VarHandle, поэтому версия зафиксирована явно. -->
+    <guava.version>33.8.0-jre</guava.version>
     <!-- SDK 1.31.0 проверен на Boot 4.1 / JDK 25 спайком 21. -->
     <temporal.version>1.31.0</temporal.version>
     <!-- Jackson: Boot 4 приносит Jackson 3 (tools.jackson.*), Temporal SDK 1.31 —
@@ -391,6 +396,11 @@
         <groupId>com.tngtech.archunit</groupId>
         <artifactId>archunit-junit5</artifactId>
         <version>${archunit.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.google.guava</groupId>
+        <artifactId>guava</artifactId>
+        <version>${guava.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
