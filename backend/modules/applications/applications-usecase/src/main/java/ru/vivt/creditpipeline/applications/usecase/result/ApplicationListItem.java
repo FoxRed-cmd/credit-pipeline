@@ -1,9 +1,14 @@
 package ru.vivt.creditpipeline.applications.usecase.result;
 
+import java.time.OffsetDateTime;
 import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
 
 /**
- * Строка реестра: заявка, имя клиента из {@code clients-api} и признак заполненной анкеты,
- * который задаёт подпись действия у черновика.
+ * Строка реестра: заявка, имя клиента из {@code clients-api}, признак заполненной анкеты
+ * и отметка проверки документов для подписи под именем клиента.
  */
-public record ApplicationListItem(CreditApplication application, String clientName, boolean hasBorrowerProfile) {}
+public record ApplicationListItem(
+        CreditApplication application,
+        String clientName,
+        boolean hasBorrowerProfile,
+        OffsetDateTime documentsVerifiedAt) {}

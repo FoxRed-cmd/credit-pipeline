@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Alert, Badge, Button, ListGroup } from "react-bootstrap";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { markNotificationRead } from "../api/client";
 import { readProblem, type ApiProblem } from "../api/errors";
 import type { NotificationDto, NotificationType } from "../api/generated";
@@ -24,8 +23,13 @@ function applicationLink(notification: NotificationDto): string | null {
   if (!notification.applicationId) {
     return null;
   }
-  return currentRole() === "CLIENT"
-    ? `/my/applications/${notification.applicationId}`
+  const role = currentRole();
+  if (role === "CLIENT") {
+    return `/my/applications/${notification.applicationId}`;
+  }
+  // У администратора нет карточки заявки: его ссылка ведёт в реестр специалиста.
+  return role === "OFFICER"
+    ? `/officer/applications/${notification.applicationId}`
     : "/officer/applications";
 }
 
@@ -41,9 +45,6 @@ function sortNotifications(notifications: NotificationDto[]): NotificationDto[] 
 /**
  * Непрочитанные сверху, остальные — по времени. Обновление приходит по WebSocket,
  * но список всегда перечитывается через REST: сокет только сообщает «перечитай».
- *
- * Клиентская версия оформлена по прототипу; рабочее место сотрудника и
- * администратора остаётся в прежнем виде.
  */
 export function NotificationsPage() {
   const { data, isPending, error, refetch } = useNotifications();
@@ -79,20 +80,8 @@ export function NotificationsPage() {
     }
   };
 
-  if (currentRole() !== "CLIENT") {
-    return (
-      <StaffNotificationsView
-        notifications={notifications}
-        marking={typeof marking === "number" ? marking : null}
-        actionProblem={actionProblem}
-        onDismissProblem={() => setActionProblem(null)}
-        onMarkRead={(id) => void handleMarkRead(id)}
-      />
-    );
-  }
-
   return (
-    <ClientNotificationsView
+    <NotificationsView
       notifications={notifications}
       marking={marking}
       actionProblem={actionProblem}
@@ -117,94 +106,7 @@ export function NotificationsPage() {
   );
 }
 
-interface StaffNotificationsProps {
-  notifications: NotificationDto[];
-  marking: number | null;
-  actionProblem: ApiProblem | null;
-  onDismissProblem: () => void;
-  onMarkRead: (id: number) => void;
-}
-
-/** Прежний экран уведомлений сотрудника и администратора. */
-function StaffNotificationsView({
-  notifications,
-  marking,
-  actionProblem,
-  onDismissProblem,
-  onMarkRead,
-}: StaffNotificationsProps) {
-  return (
-    <>
-      <PageHeader
-        eyebrow="Уведомления"
-        title="Уведомления"
-        description="Статусы заявок, запросы документов и решения. Непрочитанные — сверху."
-      />
-      {actionProblem ? (
-        <Alert variant="danger" dismissible onClose={onDismissProblem}>
-          {actionProblem.title}
-          {actionProblem.detail ? ` — ${actionProblem.detail}` : ""}
-        </Alert>
-      ) : null}
-      {notifications.length === 0 ? (
-        <EmptyState
-          title="Уведомлений пока нет"
-          description="Здесь появятся изменения статусов заявок и запросы документов."
-        />
-      ) : (
-        <ListGroup className="notification-list">
-          {notifications.map((notification) => {
-            const link = applicationLink(notification);
-            return (
-              <ListGroup.Item
-                key={notification.id}
-                className={
-                  notification.readAt == null
-                    ? "notification-item notification-item--unread"
-                    : "notification-item"
-                }
-              >
-                <div className="notification-item__head">
-                  <div>
-                    <Badge bg="secondary" className="me-2">
-                      {TYPE_LABELS[notification.type]}
-                    </Badge>
-                    <strong>{notification.subject}</strong>
-                  </div>
-                  <span className="notification-item__time">
-                    {formatDateTime(notification.createdAt)}
-                  </span>
-                </div>
-                <p className="notification-item__body">{notification.body}</p>
-                <div className="notification-item__actions">
-                  {link ? (
-                    <Link className="btn btn-sm btn-outline-secondary" to={link}>
-                      Открыть заявку
-                    </Link>
-                  ) : null}
-                  {notification.readAt == null ? (
-                    <Button
-                      size="sm"
-                      variant="outline-success"
-                      disabled={marking === notification.id}
-                      onClick={() => onMarkRead(notification.id)}
-                    >
-                      {marking === notification.id ? "Отмечаем…" : "Отметить прочитанным"}
-                    </Button>
-                  ) : (
-                    <span className="text-muted small">Прочитано</span>
-                  )}
-                </div>
-              </ListGroup.Item>
-            );
-          })}
-        </ListGroup>
-      )}
-    </>
-  );
-}
-
-interface ClientNotificationsProps {
+interface NotificationsViewProps {
   notifications: NotificationDto[];
   marking: number | "all" | null;
   actionProblem: ApiProblem | null;
@@ -212,14 +114,14 @@ interface ClientNotificationsProps {
   onMarkAll: () => Promise<void>;
 }
 
-/** Клиентская версия по прототипу: сплошной список и отметка всех сразу. */
-function ClientNotificationsView({
+/** Уведомления по прототипу: сплошной список и отметка всех сразу. */
+function NotificationsView({
   notifications,
   marking,
   actionProblem,
   onMarkRead,
   onMarkAll,
-}: ClientNotificationsProps) {
+}: NotificationsViewProps) {
   const navigate = useNavigate();
   const unread = notifications.filter((item) => item.readAt == null).length;
 

@@ -47,6 +47,8 @@ export interface OfficerApplicationsFilter {
   clientName?: string;
   mode?: DecisionMode;
   sort: string;
+  /** Размер страницы; 100 нужен сводке статусов для чипов фильтра. */
+  size?: number;
 }
 
 /** Очередь исключений и полный реестр специалиста: фильтры и пагинация на сервере. */
@@ -56,7 +58,7 @@ export function useOfficerApplications(filter: OfficerApplicationsFilter) {
     queryFn: () =>
       listApplications({
         page: filter.page,
-        size: 20,
+        size: filter.size ?? 20,
         scope: filter.scope,
         status: filter.statuses.length > 0 ? filter.statuses : undefined,
         createdFrom: filter.createdFrom,

@@ -1118,6 +1118,14 @@ components:
         hasBorrowerProfile:
           type: boolean
           description: 'Анкета заёмщика заполнена: от неё зависит подпись действия у черновика.'
+        documentsVerifiedAt:
+          type: string
+          format: date-time
+          description: Когда специалист проверил пакет документов клиента; null — пакет ещё не проверяли.
+        decisionMode:
+          allOf:
+            - $ref: '#/components/schemas/DecisionMode'
+          description: Способ последнего кредитного решения; null — решение ещё не принято.
         createdAt:
           type: string
           format: date-time

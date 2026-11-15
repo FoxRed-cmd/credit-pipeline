@@ -32,6 +32,12 @@ model ApplicationListItemDto {
   @doc("Анкета заёмщика заполнена: от неё зависит подпись действия у черновика.")
   hasBorrowerProfile: boolean;
 
+  @doc("Когда специалист проверил пакет документов клиента; null — пакет ещё не проверяли.")
+  documentsVerifiedAt?: utcDateTime;
+
+  @doc("Способ последнего кредитного решения; null — решение ещё не принято.")
+  decisionMode?: DecisionMode;
+
   createdAt: utcDateTime;
   updatedAt: utcDateTime;
   decidedAt?: utcDateTime;

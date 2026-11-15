@@ -116,7 +116,8 @@
 ### 3.1. Заявка
 
 `ApplicationListItemDto`: `id`, `number`, `clientName`, `amount`, `termMonths`, `status`,
-`score`, `pdn`, `purpose`, `hasBorrowerProfile`, `createdAt`, `updatedAt`, `decidedAt`.
+`score`, `pdn`, `purpose`, `hasBorrowerProfile`, `documentsVerifiedAt`, `decisionMode`,
+`createdAt`, `updatedAt`, `decidedAt`.
 
 `ApplicationCardDto` (агрегат для карточки):
 

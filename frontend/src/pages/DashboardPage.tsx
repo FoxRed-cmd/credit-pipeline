@@ -1,4 +1,4 @@
-import { Card, Col, Row } from "react-bootstrap";
+import type { ReactNode } from "react";
 import {
   Bar,
   BarChart,
@@ -18,31 +18,97 @@ import { useDashboardSummary } from "../api/hooks";
 import { useProblem } from "../api/useProblem";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
 import { EmptyState, PageHeader } from "../components/PageChrome";
-import { formatMoney } from "../format";
-import { STATUS_LABELS } from "../status";
+import { formatPercent, formatPlural } from "../format";
 
-const STATUS_ORDER = Object.keys(STATUS_LABELS) as ApplicationStatus[];
+interface Category {
+  key: string;
+  label: string;
+  color: string;
+  statuses: ApplicationStatus[];
+}
 
-const STATUS_COLORS: Record<ApplicationStatus, string> = {
-  DRAFT: "#9aa4ad",
-  SUBMITTED: "#4f8fbf",
-  DOCUMENT_CHECK: "#3f7fa8",
-  NEEDS_DOCUMENTS: "#d6a441",
-  SCORING: "#7d8fb3",
-  UNDER_REVIEW: "#c58a2c",
-  APPROVED: "#3f8f6b",
-  REJECTED: "#b5524b",
-  CANCELLED: "#6d5c55",
-  EXPIRED: "#8a7a6e",
-  CONTRACT_SIGNED: "#0f6b5c",
-  ISSUED: "#0a5449",
-};
+/** Цвета токенов для SVG-атрибутов Recharts: var() в атрибутах SVG не раскрывается. */
+const COLORS = {
+  ok: "#12855a",
+  accent: "#2547e0",
+  warn: "#a56100",
+  docs: "#d89424",
+  info: "#1f6bb0",
+  danger: "#c0322f",
+  ink400: "#7c8794",
+  ink300: "#a6b0bb",
+  ink200: "#c8d0d8",
+  line: "#e2e7ec",
+} as const;
+
+/** Категории кольцевой диаграммы: как в прототипе — от выдачи до отказов. */
+const CATEGORIES: Category[] = [
+  { key: "issued", label: "Выдан", color: COLORS.ok, statuses: ["ISSUED"] },
+  {
+    key: "approved",
+    label: "Одобрен",
+    color: COLORS.accent,
+    statuses: ["APPROVED", "CONTRACT_SIGNED"],
+  },
+  { key: "review", label: "На рассмотрении", color: COLORS.warn, statuses: ["UNDER_REVIEW"] },
+  { key: "docs", label: "Нужны документы", color: COLORS.docs, statuses: ["NEEDS_DOCUMENTS"] },
+  {
+    key: "processing",
+    label: "В обработке",
+    color: COLORS.info,
+    statuses: ["SUBMITTED", "DOCUMENT_CHECK", "SCORING"],
+  },
+  { key: "rejected", label: "Отказ банка", color: COLORS.danger, statuses: ["REJECTED"] },
+  { key: "cancelled", label: "Отказ клиента", color: COLORS.ink400, statuses: ["CANCELLED"] },
+  { key: "expired", label: "Срок истёк", color: COLORS.ink200, statuses: ["EXPIRED"] },
+];
+
+const STATUS_ORDER = CATEGORIES.flatMap((category) => category.statuses);
 
 const numberFormatter = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 });
 const weekFormatter = new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "2-digit" });
 
 interface WeekPoint extends DashboardSeriesPoint {
   label: string;
+}
+
+function number(value: number): string {
+  return numberFormatter.format(value);
+}
+
+function duration(hours: number): string {
+  if (hours <= 0) {
+    return "—";
+  }
+  if (hours < 1) {
+    const minutes = Math.round(hours * 60);
+    return minutes < 1 ? "меньше минуты" : `${minutes} мин`;
+  }
+  return `${number(hours)} ч`;
+}
+
+function formatWeek(periodStart: Date): string {
+  return weekFormatter.format(periodStart);
+}
+
+interface StatCardProps {
+  label: string;
+  value: ReactNode;
+  hint?: string;
+  accent?: boolean;
+  compact?: boolean;
+}
+
+function StatCard({ label, value, hint, accent = false, compact = false }: StatCardProps) {
+  return (
+    <div className={`stat-card${accent ? " stat-card--accent" : ""}`}>
+      <div className="stat">
+        <span className="stat__label">{label}</span>
+        <span className={`stat__value${compact ? " stat__value--compact" : ""}`}>{value}</span>
+        {hint ? <span className="stat__delta">{hint}</span> : null}
+      </div>
+    </div>
+  );
 }
 
 export function DashboardPage() {
@@ -63,27 +129,29 @@ export function DashboardPage() {
 
   const summary = summaryQuery.data;
   const byStatus = summary.byStatus;
+  const draftCount = byStatus.DRAFT ?? 0;
   const total = STATUS_ORDER.reduce((sum, status) => sum + (byStatus[status] ?? 0), 0);
-  const approved =
-    (byStatus.APPROVED ?? 0) + (byStatus.CONTRACT_SIGNED ?? 0) + (byStatus.ISSUED ?? 0);
   const issued = byStatus.ISSUED ?? 0;
-  const statusLegend = STATUS_ORDER.map((status) => ({
-    status,
-    label: STATUS_LABELS[status],
-    value: byStatus[status] ?? 0,
+  const approved = (byStatus.APPROVED ?? 0) + (byStatus.CONTRACT_SIGNED ?? 0) + issued;
+  const underReview = byStatus.UNDER_REVIEW ?? 0;
+
+  const categories = CATEGORIES.map((category) => ({
+    ...category,
+    value: category.statuses.reduce((sum, status) => sum + (byStatus[status] ?? 0), 0),
   }));
-  const statusData = statusLegend.filter((item) => item.value > 0);
+  const statusData = categories.filter((category) => category.value > 0);
+
   const series: WeekPoint[] = summary.series.map((point) => ({
     ...point,
     label: formatWeek(point.periodStart),
   }));
+  const barData = series.slice(-4);
 
   return (
     <>
       <PageHeader
-        eyebrow="Аналитика"
         title="Дашборд"
-        description="Сводка по конвейеру: где заявки, сколько прошло без человека и как быстро."
+        description="Сводка по конвейеру за всё время демонстрационного стенда."
       />
 
       {total === 0 ? (
@@ -93,213 +161,232 @@ export function DashboardPage() {
         />
       ) : (
         <>
-          <section className="dashboard-kpis" aria-label="Ключевые показатели">
-            <Kpi label="Заявок всего" value={number(total)} hint="все статусы, включая черновики" />
-            <Kpi label="Одобрено" value={number(approved)} hint="включая подписанные и выданные" />
-            <Kpi label="Выдано" value={number(issued)} hint="заявки в статусе ISSUED" />
-            <Kpi label="Конверсия" value={percent(summary.conversionRate)} hint="подано → выдано" />
-            <Kpi
-              label="Средний балл"
-              value={number(Math.round(summary.avgScore))}
-              hint="по заявкам со скорингом"
+          <div className="stat-grid">
+            <StatCard
+              label="Заявок всего"
+              value={number(total)}
+              hint={draftCount > 0 ? "без черновиков" : "все заявки"}
             />
-            <Kpi
+            <StatCard label="Выдано кредитов" value={number(issued)} hint="из одобренных заявок" />
+            <StatCard
+              label="Конверсия в выдачу"
+              value={formatPercent(summary.conversionRate, 1)}
+              hint={`${number(approved)} одобрено`}
+            />
+            <StatCard
               label="Доля STP"
-              value={percent(summary.stpShare)}
-              hint="заявок, дошедших до решения, без человека"
+              value={formatPercent(summary.stpShare, 1)}
+              hint="автоматических решений"
+              accent
             />
-            <Kpi
-              label="Автопрохождение"
-              value={duration(summary.avgAutoProcessingHours)}
-              hint="от подачи до решения"
-            />
-            <Kpi
-              label="Сумма одобренных"
-              value={formatMoney(summary.approvedSum)}
-              hint="включая истёкшие и отменённые"
-            />
-          </section>
+          </div>
 
-          <Row className="g-3 dashboard-charts">
-            <Col lg={4}>
-              <Card className="chart-card">
-                <Card.Body>
-                  <h2>Распределение по статусам</h2>
-                  <p className="chart-card__hint">
-                    Включая отказ клиента и истёкшие одобрения — видно, где заявки остановились.
-                  </p>
-                  {statusData.length === 0 ? (
-                    <ChartEmpty />
-                  ) : (
-                    <div className="chart-frame">
+          <div className="dash-grid" style={{ marginTop: "var(--space-4)" }}>
+            <section className="panel chart-panel">
+              <div className="panel__head">
+                <div>
+                  <div className="panel__title">Распределение по статусам</div>
+                  <div className="panel__sub">Все заявки, кроме черновиков</div>
+                </div>
+              </div>
+              <div className="panel__body">
+                {statusData.length === 0 ? (
+                  <p className="chart-empty">Нет данных для графика.</p>
+                ) : (
+                  <>
+                    <div style={{ position: "relative", height: 230 }}>
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                           <Pie
                             data={statusData}
                             dataKey="value"
                             nameKey="label"
-                            innerRadius="52%"
-                            outerRadius="80%"
-                            paddingAngle={2}
+                            innerRadius="63%"
+                            outerRadius="88%"
+                            startAngle={90}
+                            endAngle={-270}
                             isAnimationActive={false}
-                            stroke="#ffffff"
-                            strokeWidth={2}
+                            stroke="none"
                           >
                             {statusData.map((item) => (
-                              <Cell key={item.status} fill={STATUS_COLORS[item.status]} />
+                              <Cell key={item.key} fill={item.color} />
                             ))}
                           </Pie>
                           <Tooltip formatter={(value) => [String(value), "Заявок"]} />
                         </PieChart>
                       </ResponsiveContainer>
+                      <div
+                        style={{
+                          position: "absolute",
+                          inset: 0,
+                          display: "grid",
+                          placeItems: "center",
+                          pointerEvents: "none",
+                        }}
+                      >
+                        <div style={{ textAlign: "center" }}>
+                          <div className="mono" style={{ fontSize: 26, fontWeight: 500 }}>
+                            {total}
+                          </div>
+                          <div className="meta">заявок</div>
+                        </div>
+                      </div>
                     </div>
-                  )}
-                  <ul className="chart-legend">
-                    {statusLegend.map((item) => (
-                      <li key={item.status}>
-                        <span
-                          className="chart-legend__dot"
-                          style={{ background: STATUS_COLORS[item.status] }}
-                        />
-                        <span>{item.label}</span>
-                        <strong>{number(item.value)}</strong>
-                      </li>
-                    ))}
-                  </ul>
-                </Card.Body>
-              </Card>
-            </Col>
+                    <div
+                      className="ds-row ds-row--wrap"
+                      style={{ gap: "var(--space-2) var(--space-4)", marginTop: "var(--space-3)" }}
+                    >
+                      {statusData.map((item) => (
+                        <span className="legend-item" key={item.key}>
+                          <span className="legend-swatch" style={{ background: item.color }} />
+                          {item.label} <b>{item.value}</b>
+                        </span>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            </section>
 
-            <Col lg={8}>
-              <Card className="chart-card">
-                <Card.Body>
-                  <h2>Подано и выдано</h2>
-                  <p className="chart-card__hint">Последние 30 дней по неделям.</p>
-                  <div className="chart-frame chart-frame--wide">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={series} margin={{ top: 8, right: 12, bottom: 0, left: -16 }}>
-                        <CartesianGrid stroke="rgba(30, 35, 40, 0.09)" strokeDasharray="4 4" />
-                        <XAxis dataKey="label" tickLine={false} axisLine={false} />
-                        <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
-                        <Tooltip formatter={(value) => [String(value), "Заявок"]} />
-                        <Line
-                          type="monotone"
-                          dataKey="submitted"
-                          name="Подано"
-                          stroke="#2547e0"
-                          strokeWidth={2.5}
-                          isAnimationActive={false}
-                          dot={{ r: 3 }}
-                          activeDot={{ r: 5 }}
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey="issued"
-                          name="Выдано"
-                          stroke="#a56100"
-                          strokeWidth={2.5}
-                          isAnimationActive={false}
-                          dot={{ r: 3 }}
-                          activeDot={{ r: 5 }}
-                        />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                </Card.Body>
-              </Card>
-            </Col>
+            <section className="panel chart-panel">
+              <div className="panel__head">
+                <div>
+                  <div className="panel__title">Решения: авто и вручную</div>
+                  <div className="panel__sub">Последние четыре недели</div>
+                </div>
+              </div>
+              <div className="panel__body">
+                <div style={{ height: 230 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={barData} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+                      <CartesianGrid stroke={COLORS.line} vertical={false} />
+                      <XAxis dataKey="label" tickLine={false} axisLine={false} />
+                      <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
+                      <Tooltip formatter={(value) => [String(value), "Решений"]} />
+                      <Bar
+                        dataKey="autoDecisions"
+                        name="автоматически"
+                        fill={COLORS.accent}
+                        radius={[2, 2, 0, 0]}
+                        isAnimationActive={false}
+                      />
+                      <Bar
+                        dataKey="manualDecisions"
+                        name="специалистом"
+                        fill={COLORS.ink300}
+                        radius={[2, 2, 0, 0]}
+                        isAnimationActive={false}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <div
+                  className="ds-row ds-row--wrap"
+                  style={{ gap: "var(--space-2) var(--space-4)", marginTop: "var(--space-3)" }}
+                >
+                  <span className="legend-item">
+                    <span className="legend-swatch" style={{ background: COLORS.accent }} />
+                    автоматически
+                  </span>
+                  <span className="legend-item">
+                    <span className="legend-swatch" style={{ background: COLORS.ink300 }} />
+                    специалистом
+                  </span>
+                </div>
+              </div>
+            </section>
 
-            <Col lg={7}>
-              <Card className="chart-card">
-                <Card.Body>
-                  <h2>Авто- и ручные решения</h2>
-                  <p className="chart-card__hint">
-                    Сколько решений приняла система, а сколько специалист.
-                  </p>
-                  <div className="chart-frame">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={series} margin={{ top: 8, right: 12, bottom: 0, left: -16 }}>
-                        <CartesianGrid stroke="rgba(30, 35, 40, 0.09)" strokeDasharray="4 4" />
-                        <XAxis dataKey="label" tickLine={false} axisLine={false} />
-                        <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
-                        <Tooltip formatter={(value) => [String(value), "Решений"]} />
-                        <Bar
-                          dataKey="autoDecisions"
-                          name="Авто"
-                          fill="#2547e0"
-                          radius={[6, 6, 0, 0]}
-                          isAnimationActive={false}
-                        />
-                        <Bar
-                          dataKey="manualDecisions"
-                          name="Вручную"
-                          fill="#a56100"
-                          radius={[6, 6, 0, 0]}
-                          isAnimationActive={false}
-                        />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </Card.Body>
-              </Card>
-            </Col>
+            <section className="panel chart-panel span-2">
+              <div className="panel__head">
+                <div>
+                  <div className="panel__title">Подано и выдано по неделям</div>
+                  <div className="panel__sub">Последние недели</div>
+                </div>
+                <div
+                  className="ds-row ds-row--wrap"
+                  style={{ gap: "var(--space-2) var(--space-4)" }}
+                >
+                  <span className="legend-item">
+                    <span className="legend-swatch" style={{ background: COLORS.accent }} />
+                    подано
+                  </span>
+                  <span className="legend-item">
+                    <span className="legend-swatch" style={{ background: COLORS.ok }} />
+                    выдано
+                  </span>
+                </div>
+              </div>
+              <div className="panel__body">
+                <div style={{ height: 280 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={series} margin={{ top: 8, right: 12, bottom: 0, left: -16 }}>
+                      <CartesianGrid stroke={COLORS.line} vertical={false} />
+                      <XAxis dataKey="label" tickLine={false} axisLine={false} />
+                      <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
+                      <Tooltip formatter={(value) => [String(value), "Заявок"]} />
+                      <Line
+                        type="monotone"
+                        dataKey="submitted"
+                        name="подано"
+                        stroke={COLORS.accent}
+                        strokeWidth={2}
+                        isAnimationActive={false}
+                        dot={{ r: 3, fill: COLORS.accent, strokeWidth: 0 }}
+                        activeDot={{ r: 5 }}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="issued"
+                        name="выдано"
+                        stroke={COLORS.ok}
+                        strokeWidth={2}
+                        isAnimationActive={false}
+                        dot={{ r: 3, fill: COLORS.ok, strokeWidth: 0 }}
+                        activeDot={{ r: 5 }}
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </section>
+          </div>
 
-            <Col lg={5}>
-              <Card className="chart-card chart-card--note">
-                <Card.Body>
-                  <h2>Как читать метрики</h2>
-                  <dl className="dashboard-notes">
-                    <dt>STP</dt>
-                    <dd>
-                      Доля заявок, дошедших до решения, которые система провела без специалиста:
-                      автоматическое одобрение или отказ.
-                    </dd>
-                    <dt>Автопрохождение</dt>
-                    <dd>Среднее время от подачи заявки до автоматического решения.</dd>
-                    <dt>Конверсия</dt>
-                    <dd>Отношение выданных кредитов ко всем поданным заявкам.</dd>
-                  </dl>
-                </Card.Body>
-              </Card>
-            </Col>
-          </Row>
+          <div className="grid-3" style={{ marginTop: "var(--space-4)" }}>
+            <div className="panel">
+              <div className="panel__body">
+                <div className="stat">
+                  <span className="stat__label">Средний балл</span>
+                  <span className="stat__value">{number(Math.round(summary.avgScore))}</span>
+                  <span className="stat__delta">по заявкам со скорингом</span>
+                </div>
+              </div>
+            </div>
+            <div className="panel">
+              <div className="panel__body">
+                <div className="stat">
+                  <span className="stat__label">Автопрохождение</span>
+                  <span className="stat__value stat__value--compact">
+                    {duration(summary.avgAutoProcessingHours)}
+                  </span>
+                  <span className="stat__delta">от отправки до решения</span>
+                </div>
+              </div>
+            </div>
+            <div className="panel">
+              <div className="panel__body">
+                <div className="stat">
+                  <span className="stat__label">Очередь исключений</span>
+                  <span className="stat__value">{number(underReview)}</span>
+                  <span className="stat__delta">
+                    {formatPlural(underReview, ["заявка ждёт", "заявки ждут", "заявок ждут"])}{" "}
+                    специалиста
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
         </>
       )}
     </>
   );
-}
-
-function Kpi({ label, value, hint }: { label: string; value: string; hint: string }) {
-  return (
-    <Card className="kpi-card">
-      <Card.Body>
-        <p className="kpi-card__label">{label}</p>
-        <p className="kpi-card__value">{value}</p>
-        <p className="kpi-card__hint">{hint}</p>
-      </Card.Body>
-    </Card>
-  );
-}
-
-function ChartEmpty() {
-  return <p className="chart-empty">Нет данных для графика.</p>;
-}
-
-function formatWeek(periodStart: Date): string {
-  return weekFormatter.format(periodStart);
-}
-
-function number(value: number): string {
-  return numberFormatter.format(value);
-}
-
-function percent(value: number): string {
-  return `${number(value)} %`;
-}
-
-function duration(hours: number): string {
-  if (hours > 0 && hours < 1) {
-    return `${Math.round(hours * 60)} мин`;
-  }
-  return `${number(hours)} ч`;
 }

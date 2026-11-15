@@ -1,26 +1,48 @@
-import { useState } from "react";
-import { Button, ButtonGroup, Form, Pagination, Table } from "react-bootstrap";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useOfficerApplications } from "../api/hooks";
 import { ApplicationStatus, type DecisionMode } from "../api/generated";
 import { useProblem } from "../api/useProblem";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
+import { Icon } from "../components/Icon";
 import { EmptyState, PageHeader } from "../components/PageChrome";
 import { StatusBadge } from "../components/StatusBadge";
-import { formatDateTime, formatMoney } from "../format";
-import { STATUS_LABELS } from "../status";
+import { formatDate, formatMoney, formatPercent } from "../format";
+import { STATUS_LABELS, STATUS_VARIANTS } from "../status";
+
 type Scope = "exceptions" | "all";
+type Period = "all" | "7" | "30" | "90";
+type SortKey = "amount" | "score" | "createdAt";
 
-/** Порядок статусов в фильтре — как в контракте, чтобы список не расходился с enum. */
-const FILTER_STATUSES = Object.values(ApplicationStatus);
+const PAGE_SIZE = 20;
 
-/** Даты приходят из input[type=date] строками; API принимает их без времени. */
-function toDate(value: string): Date | undefined {
-  if (!value) {
+/** Рабочий период в фильтре: сколько дней назад от сегодняшней полуночи. */
+const PERIOD_OPTIONS: Array<{ value: Period; label: string }> = [
+  { value: "all", label: "За всё время" },
+  { value: "7", label: "За 7 дней" },
+  { value: "30", label: "За 30 дней" },
+  { value: "90", label: "За 90 дней" },
+];
+
+/** Порядок статусов в фильтре — как в контракте; черновики в реестр не попадают. */
+const FILTER_STATUSES = Object.values(ApplicationStatus).filter((value) => value !== "DRAFT");
+
+const STATUS_DOT_COLORS: Record<string, string> = {
+  ok: "var(--ok)",
+  warn: "var(--warn)",
+  danger: "var(--danger)",
+  info: "var(--info)",
+  neutral: "var(--ink-400)",
+};
+
+function periodStart(period: Period): Date | undefined {
+  if (period === "all") {
     return undefined;
   }
-  const [year, month, day] = value.split("-").map(Number);
-  return new Date(year, month - 1, day);
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() - Number(period));
+  return date;
 }
 
 /**
@@ -31,252 +53,371 @@ export function OfficerApplicationsPage() {
   const navigate = useNavigate();
   const [scope, setScope] = useState<Scope>("exceptions");
   const [statuses, setStatuses] = useState<ApplicationStatus[]>([]);
-  const [createdFrom, setCreatedFrom] = useState("");
-  const [createdTo, setCreatedTo] = useState("");
-  const [clientNameDraft, setClientNameDraft] = useState("");
-  const [clientName, setClientName] = useState("");
+  const [period, setPeriod] = useState<Period>("all");
   const [mode, setMode] = useState<DecisionMode | "">("");
-  const [sort, setSort] = useState("createdAt,desc");
+  const [searchInput, setSearchInput] = useState("");
+  const [clientName, setClientName] = useState("");
+  const [sortKey, setSortKey] = useState<SortKey>("createdAt");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(0);
+
+  const createdFrom = useMemo(() => periodStart(period), [period]);
+  const sort = `${sortKey},${sortDir}`;
+  const normalizedMode = mode === "" ? undefined : mode;
 
   const applications = useOfficerApplications({
     page,
+    size: PAGE_SIZE,
     scope,
     statuses,
-    createdFrom: toDate(createdFrom),
-    createdTo: toDate(createdTo),
+    createdFrom,
     clientName,
-    mode: mode === "" ? undefined : mode,
+    mode: normalizedMode,
     sort,
+  });
+  // Счётчики чипов считаются без фильтра по статусу: как в прототипе, они показывают,
+  // сколько заявок осталось в каждом статусе под остальные фильтры.
+  const countsQuery = useOfficerApplications({
+    page: 0,
+    size: 100,
+    scope,
+    statuses: [],
+    createdFrom,
+    clientName,
+    mode: normalizedMode,
+    sort: "createdAt,desc",
   });
   const problem = useProblem(applications.error);
 
-  const update = <T,>(setter: (value: T) => void) => {
-    return (value: T) => {
-      setter(value);
+  // Поиск по фамилии отправляет запрос после паузы, а не на каждый символ.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setClientName(searchInput.trim());
       setPage(0);
-    };
-  };
-  const changeScope = update(setScope);
-  const changeMode = update(setMode);
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
-  const [sortProperty, sortDirection] = sort.split(",");
+  const counts = useMemo(() => {
+    const result: Record<string, number> = {};
+    for (const application of countsQuery.data?.content ?? []) {
+      result[application.status] = (result[application.status] ?? 0) + 1;
+    }
+    return result;
+  }, [countsQuery.data]);
 
-  const sortBy = (property: string) => {
-    const direction = sortProperty === property && sortDirection === "asc" ? "desc" : "asc";
-    setSort(`${property},${direction}`);
+  const toggleStatus = (status: ApplicationStatus) => {
+    setStatuses((current) =>
+      current.includes(status) ? current.filter((value) => value !== status) : [...current, status],
+    );
     setPage(0);
   };
 
-  const sortMark = (property: string) =>
-    sortProperty === property ? (sortDirection === "asc" ? "↑" : "↓") : "";
+  const changeScope = (value: Scope) => {
+    setScope(value);
+    setPage(0);
+  };
 
-  const sortableHeader = (property: string, label: string) => (
-    <th>
-      <button
-        type="button"
-        className="btn btn-link p-0 text-decoration-none"
-        onClick={() => sortBy(property)}
+  const sortBy = (key: SortKey) => {
+    if (key === sortKey) {
+      setSortDir(sortDir === "asc" ? "desc" : "asc");
+    } else {
+      setSortKey(key);
+      setSortDir("desc");
+    }
+    setPage(0);
+  };
+
+  const resetFilters = () => {
+    setSearchInput("");
+    setClientName("");
+    setStatuses([]);
+    setPeriod("all");
+    setMode("");
+    setPage(0);
+  };
+
+  const refresh = () => {
+    void applications.refetch();
+    void countsQuery.refetch();
+  };
+
+  const sortableHeader = (key: SortKey, label: string) => {
+    const active = sortKey === key;
+    return (
+      <th
+        scope="col"
+        className="sortable"
+        tabIndex={0}
+        aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
+        onClick={() => sortBy(key)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            sortBy(key);
+          }
+        }}
       >
-        {label} {sortMark(property)}
-      </button>
-    </th>
-  );
+        {label}
+        <span className={`sort-mark${active ? " is-active" : ""}`}>
+          {active ? (sortDir === "asc" ? "↑" : "↓") : "↕"}
+        </span>
+      </th>
+    );
+  };
 
-  const totalPages = applications.data?.totalPages ?? 0;
-  const totalElements = applications.data?.totalElements ?? 0;
+  const data = applications.data;
+  const totalPages = data?.totalPages ?? 0;
+  const totalElements = data?.totalElements ?? 0;
+  const start = page * PAGE_SIZE;
+  const items = data?.content ?? [];
+  const selectedStatusSet = useMemo(() => new Set(statuses), [statuses]);
+  // API отдаёт не больше 100 строк: на больших реестрах счётчики были бы занижены,
+  // поэтому чипы показываются без цифр, но фильтрация по статусу работает.
+  const countsTruncated =
+    (countsQuery.data?.totalElements ?? 0) > (countsQuery.data?.content.length ?? 0);
+  const visibleStatuses = countsTruncated
+    ? FILTER_STATUSES
+    : FILTER_STATUSES.filter(
+        (status) => (counts[status] ?? 0) > 0 || selectedStatusSet.has(status),
+      );
 
   return (
     <>
       <PageHeader
-        eyebrow="Рабочее место специалиста"
-        title={scope === "exceptions" ? "Очередь исключений" : "Все заявки"}
-        description={
-          scope === "exceptions"
-            ? "Заявки, которые правила не смогли провести сами: их разбирает специалист."
-            : "Полный реестр, включая автоматические решения, отказы клиента и истёкшие одобрения."
-        }
+        title="Реестр заявок"
+        description="По умолчанию показаны только исключения — заявки, которые правила не смогли провести автоматически."
         actions={
-          <ButtonGroup size="sm">
-            <Button
-              variant={scope === "exceptions" ? "primary" : "outline-primary"}
-              onClick={() => changeScope("exceptions")}
-            >
-              Очередь исключений
-            </Button>
-            <Button
-              variant={scope === "all" ? "primary" : "outline-primary"}
-              onClick={() => changeScope("all")}
-            >
-              Все заявки
-            </Button>
-          </ButtonGroup>
+          <button type="button" className="btn btn--secondary" onClick={refresh}>
+            <Icon name="refresh" size="sm" />
+            Обновить
+          </button>
         }
       />
 
-      <div className="d-flex flex-wrap gap-3 align-items-end mb-3">
-        <Form.Group controlId="officerStatuses" className="mb-0">
-          <Form.Label className="small text-muted mb-1">Статус (можно несколько)</Form.Label>
-          <Form.Select
-            multiple
-            htmlSize={4}
-            value={statuses}
-            onChange={(event) =>
-              update(setStatuses)(
-                Array.from(
-                  event.target.selectedOptions,
-                  (option) => option.value as ApplicationStatus,
-                ),
-              )
-            }
+      <div className="toolbar">
+        <div className="segmented" role="group" aria-label="Область реестра">
+          <button
+            type="button"
+            className="segmented__btn"
+            aria-pressed={scope === "exceptions"}
+            onClick={() => changeScope("exceptions")}
           >
-            {FILTER_STATUSES.map((value) => (
-              <option key={value} value={value}>
-                {STATUS_LABELS[value]}
-              </option>
-            ))}
-          </Form.Select>
-        </Form.Group>
-
-        <Form.Group controlId="officerCreatedFrom" className="mb-0">
-          <Form.Label className="small text-muted mb-1">Создана с</Form.Label>
-          <Form.Control
-            type="date"
-            value={createdFrom}
-            onChange={(event) => update(setCreatedFrom)(event.target.value)}
-          />
-        </Form.Group>
-
-        <Form.Group controlId="officerCreatedTo" className="mb-0">
-          <Form.Label className="small text-muted mb-1">Создана по</Form.Label>
-          <Form.Control
-            type="date"
-            value={createdTo}
-            onChange={(event) => update(setCreatedTo)(event.target.value)}
-          />
-        </Form.Group>
-
-        <Form.Group controlId="officerMode" className="mb-0">
-          <Form.Label className="small text-muted mb-1">Решение</Form.Label>
-          <Form.Select
-            value={mode}
-            onChange={(event) => changeMode(event.target.value as DecisionMode | "")}
+            Очередь исключений
+          </button>
+          <button
+            type="button"
+            className="segmented__btn"
+            aria-pressed={scope === "all"}
+            onClick={() => changeScope("all")}
           >
-            <option value="">Любое</option>
-            <option value="AUTO">Авто</option>
-            <option value="MANUAL">Ручное</option>
-          </Form.Select>
-        </Form.Group>
-
-        <Form
-          className="mb-0"
-          onSubmit={(event) => {
-            event.preventDefault();
-            update(setClientName)(clientNameDraft.trim());
+            Все заявки
+          </button>
+        </div>
+        <div className="toolbar__search">
+          <Icon name="search" size="sm" />
+          <input
+            className="input"
+            type="search"
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            placeholder="Поиск по фамилии клиента"
+            aria-label="Поиск по заявкам"
+          />
+        </div>
+        <select
+          className="filter-select"
+          aria-label="Период создания"
+          value={period}
+          onChange={(event) => {
+            setPeriod(event.target.value as Period);
+            setPage(0);
           }}
         >
-          <Form.Group controlId="officerClientName" className="mb-0">
-            <Form.Label className="small text-muted mb-1">Фамилия клиента</Form.Label>
-            <div className="d-flex gap-2">
-              <Form.Control
-                value={clientNameDraft}
-                onChange={(event) => setClientNameDraft(event.target.value)}
-                placeholder="Иванов"
-              />
-              <Button type="submit" variant="outline-primary">
-                Найти
-              </Button>
-            </div>
-          </Form.Group>
-        </Form>
+          {PERIOD_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <select
+          className="filter-select"
+          aria-label="Тип решения"
+          value={mode}
+          onChange={(event) => {
+            setMode(event.target.value as DecisionMode | "");
+            setPage(0);
+          }}
+        >
+          <option value="">Все решения</option>
+          <option value="AUTO">Автоматические</option>
+          <option value="MANUAL">Ручные</option>
+        </select>
       </div>
 
-      <p className="form-hint">
-        {totalElements > 0 ? `Найдено заявок: ${totalElements}.` : "Заявок не найдено."}
-      </p>
-
-      {applications.isPending ? <LoadingBlock label="Загружаем заявки…" /> : null}
+      {applications.isPending && !data ? <LoadingBlock label="Загружаем заявки…" /> : null}
 
       {applications.error && problem ? (
         <ErrorPanel problem={problem} onRetry={() => void applications.refetch()} />
       ) : null}
 
-      {applications.data && applications.data.content.length === 0 ? (
-        <EmptyState
-          title={scope === "exceptions" ? "Очередь пуста" : "Заявок нет"}
-          description={
-            scope === "exceptions"
-              ? "Правила провели все заявки сами или фильтры ничего не нашли. Загляните в полный реестр."
-              : "В реестре нет заявок под выбранные фильтры."
-          }
-        />
-      ) : null}
-
-      {applications.data && applications.data.content.length > 0 ? (
-        <>
-          <div className="table-responsive">
-            <Table hover className="applications-table align-middle">
-              <thead>
-                <tr>
-                  {sortableHeader("number", "Номер")}
-                  <th>Клиент</th>
-                  {sortableHeader("amount", "Сумма")}
-                  <th>Срок</th>
-                  {sortableHeader("status", "Статус")}
-                  {sortableHeader("score", "Балл")}
-                  {sortableHeader("pdn", "ПДН")}
-                  {sortableHeader("createdAt", "Создана")}
-                </tr>
-              </thead>
-              <tbody>
-                {applications.data.content.map((application) => (
-                  <tr
-                    key={application.id}
-                    role="link"
-                    style={{ cursor: "pointer" }}
-                    onClick={() => navigate(`/officer/applications/${application.id}`)}
+      {data ? (
+        <div className="panel panel--flush">
+          <div className="filter-bar">
+            <span className="filter-bar__label">Статус:</span>
+            <div className="chip-rail">
+              {visibleStatuses.length > 0 ? (
+                visibleStatuses.map((status) => (
+                  <button
+                    type="button"
+                    key={status}
+                    className="chip"
+                    aria-pressed={selectedStatusSet.has(status)}
+                    onClick={() => toggleStatus(status)}
                   >
-                    <td>
-                      <Link to={`/officer/applications/${application.id}`}>
-                        {application.number}
-                      </Link>
-                    </td>
-                    <td>{application.clientName}</td>
-                    <td>{formatMoney(application.amount)}</td>
-                    <td>{application.termMonths} мес.</td>
-                    <td>
-                      <StatusBadge status={application.status} />
-                    </td>
-                    <td>{application.score ?? "—"}</td>
-                    <td>
-                      {application.pdn === undefined ? "—" : `${application.pdn.toFixed(2)} %`}
-                    </td>
-                    <td>{formatDateTime(application.createdAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
+                    <span
+                      className="badge__dot"
+                      style={{ background: STATUS_DOT_COLORS[STATUS_VARIANTS[status]] }}
+                      aria-hidden="true"
+                    />
+                    {STATUS_LABELS[status]}{" "}
+                    {countsTruncated ? null : (
+                      <span className="chip__count">{counts[status] ?? 0}</span>
+                    )}
+                  </button>
+                ))
+              ) : (
+                <span className="meta">Нет заявок под текущие фильтры</span>
+              )}
+            </div>
           </div>
 
-          {totalPages > 1 ? (
-            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
-              <span className="text-muted small">
-                Страница {page + 1} из {totalPages}
-              </span>
-              <Pagination className="mb-0">
-                <Pagination.Prev
-                  disabled={page === 0}
-                  onClick={() => setPage((current) => Math.max(0, current - 1))}
-                />
-                <Pagination.Item active>{page + 1}</Pagination.Item>
-                <Pagination.Next
-                  disabled={page + 1 >= totalPages}
-                  onClick={() => setPage((current) => current + 1)}
-                />
-              </Pagination>
-            </div>
-          ) : null}
-        </>
+          {items.length > 0 ? (
+            <>
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Заявка</th>
+                      <th scope="col">Клиент</th>
+                      {sortableHeader("amount", "Сумма")}
+                      <th scope="col">Срок</th>
+                      <th scope="col">Статус</th>
+                      {sortableHeader("score", "Балл")}
+                      <th scope="col">ПДН</th>
+                      {sortableHeader("createdAt", "Создана")}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((application) => {
+                      const open = () => navigate(`/officer/applications/${application.id}`);
+                      return (
+                        <tr
+                          key={application.id}
+                          tabIndex={0}
+                          role="link"
+                          onClick={open}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              open();
+                            }
+                          }}
+                        >
+                          <td>
+                            <span className="cell-main mono">{application.number}</span>
+                            <span className="cell-sub">{application.purpose || "—"}</span>
+                          </td>
+                          <td>
+                            <span className="cell-main nowrap">{application.clientName}</span>
+                            <span className="cell-sub">
+                              {application.documentsVerifiedAt
+                                ? "Документы проверены"
+                                : "Документы не проверены"}
+                            </span>
+                          </td>
+                          <td className="td-num">{formatMoney(application.amount)}</td>
+                          <td className="td-num">{application.termMonths}</td>
+                          <td>
+                            <StatusBadge status={application.status} />
+                          </td>
+                          <td className="td-num">{application.score ?? "—"}</td>
+                          <td className="td-num">
+                            {application.pdn === undefined
+                              ? "—"
+                              : formatPercent(application.pdn, 1)}
+                          </td>
+                          <td>
+                            <span className="cell-main">{formatDate(application.createdAt)}</span>
+                            <span className="cell-sub">
+                              {application.decisionMode
+                                ? application.decisionMode === "AUTO"
+                                  ? "авто"
+                                  : "вручную"
+                                : "—"}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <div className="pagination">
+                <span>
+                  Показано {start + 1}–{Math.min(start + items.length, totalElements)} из{" "}
+                  {totalElements}
+                </span>
+                <div className="pagination__pages">
+                  <button
+                    type="button"
+                    className="page-btn"
+                    aria-label="Предыдущая страница"
+                    disabled={page === 0}
+                    onClick={() => setPage((current) => Math.max(0, current - 1))}
+                  >
+                    <Icon name="chevron-left" size="sm" />
+                  </button>
+                  {Array.from({ length: totalPages }, (_, index) => (
+                    <button
+                      type="button"
+                      key={index}
+                      className="page-btn"
+                      aria-current={page === index ? "true" : undefined}
+                      onClick={() => setPage(index)}
+                    >
+                      {index + 1}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="page-btn"
+                    aria-label="Следующая страница"
+                    disabled={page + 1 >= totalPages}
+                    onClick={() => setPage((current) => current + 1)}
+                  >
+                    <Icon name="chevron-right" size="sm" />
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <EmptyState
+              icon={<Icon name="file" size="lg" />}
+              title={scope === "exceptions" ? "Очередь пуста" : "Заявки не найдены"}
+              description={
+                scope === "exceptions"
+                  ? "Все заявки прошли без участия человека. Переключитесь на полный реестр, чтобы увидеть остальные."
+                  : "Измените фильтры или поисковый запрос."
+              }
+              action={
+                <button type="button" className="btn btn--secondary" onClick={resetFilters}>
+                  Сбросить фильтры
+                </button>
+              }
+            />
+          )}
+        </div>
       ) : null}
     </>
   );

@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Alert, Badge, Button, Card, Col, Form, Modal, Row, Table } from "react-bootstrap";
 import { Link, useParams } from "react-router-dom";
 import {
   downloadContract,
@@ -10,49 +9,95 @@ import {
   rerunScoring,
 } from "../api/client";
 import { readProblem, type ApiProblem } from "../api/errors";
-import type { ApplicationCardDto, DecisionOutcome, DocumentType } from "../api/generated";
+import type {
+  ApplicationCardDto,
+  ApplicationStatus,
+  DocumentType,
+  ScoringFactors,
+} from "../api/generated";
 import { useApplication } from "../api/hooks";
 import { useProblem } from "../api/useProblem";
+import { MAX_AMOUNT, MAX_TERM_MONTHS, MIN_TERM_MONTHS } from "../applicationLimits";
 import { AmountInput } from "../components/AmountInput";
+import { Dialog } from "../components/Dialog";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
-import { PageHeader } from "../components/PageChrome";
+import { Field } from "../components/Field";
+import { Icon } from "../components/Icon";
+import { Notice } from "../components/Notice";
 import { StatusBadge } from "../components/StatusBadge";
-import { EMPLOYMENT_LABELS, INCOME_CONFIRMATION_LABELS } from "../borrowerProfile";
+import { DOCUMENT_TYPES, missingRequiredTypes } from "../documents";
 import {
-  formatAmountTyping,
+  formatAmountInput,
   formatBytes,
   formatDate,
   formatDateTime,
+  formatInitials,
   formatMoney,
+  formatPercent,
+  formatPlural,
   parseAmount,
 } from "../format";
-import { MAX_AMOUNT, MAX_TERM_MONTHS, MIN_TERM_MONTHS } from "../applicationLimits";
-import {
-  DECISION_LABELS,
-  DECISION_MODE_LABELS,
-  DOCUMENT_TYPE_LABELS,
-  EVENT_LABELS,
-  RECOMMENDATION_LABELS,
-  RECOMMENDATION_VARIANTS,
-  STATUS_LABELS,
-} from "../status";
+import { useOfficerCrumb } from "../layouts/OfficerCrumbContext";
+import { annuityPayment } from "../loan";
+import { DOCUMENT_TYPE_LABELS, RECOMMENDATION_LABELS } from "../status";
 
-const DOCUMENT_TYPES: DocumentType[] = ["PASSPORT", "INCOME_PROOF", "EMPLOYMENT_PROOF", "OTHER"];
+const TERMINAL_STATUSES: ApplicationStatus[] = ["ISSUED", "REJECTED", "CANCELLED", "EXPIRED"];
 
-/** Рабочее место специалиста (спека 04 §3.6): три колонки — заявка, скоринг, решение. */
+/** Типы, которые специалист может запросить: «прочие» клиент добавляет сам. */
+const REQUESTABLE_DOCUMENTS = DOCUMENT_TYPES.filter((type) => type !== "OTHER");
+
+/** Веса факторов аддитивно-весовой модели из прототипа; значения приходят 0–1. */
+const FACTORS: Array<{ key: keyof ScoringFactors; label: string; weight: number }> = [
+  { key: "creditHistory", label: "Кредитная история", weight: 0.4 },
+  { key: "income", label: "Доход и ПДН", weight: 0.3 },
+  { key: "employment", label: "Занятость и стаж", weight: 0.2 },
+  { key: "other", label: "Прочие факторы", weight: 0.1 },
+];
+
+const DOCUMENT_PLURAL = ["документ", "документа", "документов"] as const;
+const YEAR_PLURAL = ["год", "года", "лет"] as const;
+
+/** Полных лет на сегодня — для карточки клиента. */
+function ageAt(birthDate: Date | undefined): number | null {
+  if (!birthDate) {
+    return null;
+  }
+  const birth = new Date(birthDate);
+  if (Number.isNaN(birth.getTime())) {
+    return null;
+  }
+  const now = new Date();
+  let age = now.getFullYear() - birth.getFullYear();
+  const monthDiff = now.getMonth() - birth.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < birth.getDate())) {
+    age -= 1;
+  }
+  return age >= 0 ? age : null;
+}
+
+/** Рабочее место специалиста (спека 04 §3.6): заявка, скоринг и решение. */
 export function OfficerApplicationPage() {
   const { id: idParam } = useParams();
   const id = Number(idParam);
   const application = useApplication(id);
   const problem = useProblem(application.error);
+  useOfficerCrumb(application.data ? `Рабочее место · ${application.data.number}` : undefined);
 
   if (!Number.isFinite(id)) {
     return (
       <>
-        <PageHeader eyebrow="Рабочее место" title="Заявка не найдена" />
-        <Link className="btn btn-outline-secondary" to="/officer/applications">
-          К очереди
+        <Link className="back-link" to="/officer/applications">
+          <Icon name="arrow-left" size="sm" />
+          Реестр заявок
         </Link>
+        <div className="state-page">
+          <div className="state-page__code">404</div>
+          <div className="page-head__title">Заявка не найдена</div>
+          <p className="muted">Проверьте адрес или вернитесь к реестру заявок.</p>
+          <Link className="btn btn--primary" to="/officer/applications">
+            В реестр
+          </Link>
+        </div>
       </>
     );
   }
@@ -69,7 +114,7 @@ export function OfficerApplicationPage() {
     );
   }
 
-  return <Workplace application={application.data} />;
+  return <Workplace key={application.data.id} application={application.data} />;
 }
 
 function Workplace({ application }: { application: ApplicationCardDto }) {
@@ -80,21 +125,25 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
 
   const [showRequestDialog, setShowRequestDialog] = useState(false);
   const [requestComment, setRequestComment] = useState("");
+  const [requestCommentError, setRequestCommentError] = useState<string | undefined>(undefined);
+  const [requestTypesError, setRequestTypesError] = useState<string | undefined>(undefined);
   const [requestedTypes, setRequestedTypes] = useState<DocumentType[]>([]);
   const [requesting, setRequesting] = useState(false);
 
   const [rerunning, setRerunning] = useState(false);
 
-  const [outcome, setOutcome] = useState<DecisionOutcome>("APPROVED");
-  const [decisionReason, setDecisionReason] = useState("");
-  const [approvedAmount, setApprovedAmount] = useState(
-    () => formatAmountTyping(String(application.amount)).value,
-  );
-  const [approvedTermMonths, setApprovedTermMonths] = useState(() =>
-    String(application.termMonths),
-  );
-  const [showDecisionDialog, setShowDecisionDialog] = useState(false);
-  const [deciding, setDeciding] = useState(false);
+  const [showApproveDialog, setShowApproveDialog] = useState(false);
+  const [approvedAmount, setApprovedAmount] = useState("");
+  const [approvedTermMonths, setApprovedTermMonths] = useState("");
+  const [approveComment, setApproveComment] = useState("");
+  const [approveAmountError, setApproveAmountError] = useState<string | undefined>(undefined);
+  const [approveTermError, setApproveTermError] = useState<string | undefined>(undefined);
+  const [approving, setApproving] = useState(false);
+
+  const [showRejectDialog, setShowRejectDialog] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
+  const [rejectError, setRejectError] = useState<string | undefined>(undefined);
+  const [rejecting, setRejecting] = useState(false);
 
   const [issuing, setIssuing] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -116,9 +165,16 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
   const scoring = application.latestScoring;
   const decision = application.decision;
   const contract = application.contract;
-  const profile = application.profile;
   const client = application.client;
-  const isUnderReview = application.status === "UNDER_REVIEW";
+  const isException = application.status === "UNDER_REVIEW";
+  const isTerminal = TERMINAL_STATUSES.includes(application.status);
+  const missing = missingRequiredTypes(application.documents);
+  const firstChange = application.history[0];
+  // Повторная подача после запроса документов — тоже «отправлена», берём последнюю.
+  const submittedChange = [...application.history]
+    .reverse()
+    .find((change) => change.event === "submit" || change.event === "resubmit");
+  const age = ageAt(client.birthDate);
 
   const referralReason =
     scoring?.recommendationReason ??
@@ -126,32 +182,65 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
       .reverse()
       .find((change) => change.event === "referToOfficer" || change.event === "escalate")?.comment;
 
-  const factors = scoring
-    ? [
-        { label: "Кредитная история", value: scoring.factors.creditHistory },
-        { label: "Доход", value: scoring.factors.income },
-        { label: "Занятость", value: scoring.factors.employment },
-        { label: "Прочие", value: scoring.factors.other },
-      ]
-    : [];
-
+  const rate = scoring?.interestRate;
   const amountValue = parseAmount(approvedAmount);
   const termValue = Number(approvedTermMonths);
-  const decisionValid =
-    decisionReason.trim().length > 0 &&
-    (outcome === "REJECTED" ||
-      (Number.isFinite(amountValue) &&
-        amountValue > 0 &&
-        amountValue <= MAX_AMOUNT &&
-        Number.isInteger(termValue) &&
-        termValue >= MIN_TERM_MONTHS &&
-        termValue <= MAX_TERM_MONTHS));
+  const projectedPayment =
+    rate !== undefined && amountValue > 0 && termValue > 0
+      ? annuityPayment(amountValue, termValue, rate)
+      : undefined;
+
+  const decisionPayment =
+    decision?.decision === "APPROVED"
+      ? (contract?.monthlyPayment ??
+        (rate !== undefined &&
+        decision.approvedAmount !== undefined &&
+        decision.approvedTermMonths !== undefined
+          ? annuityPayment(decision.approvedAmount, decision.approvedTermMonths, rate)
+          : undefined))
+      : undefined;
+
+  const documentsBadge = client.documentsVerifiedAt ? (
+    <span className="badge badge--ok">
+      <span className="badge__dot" aria-hidden="true" />
+      проверены {formatDate(client.documentsVerifiedAt)}
+    </span>
+  ) : (
+    <span className="badge badge--warn">
+      <span className="badge__dot" aria-hidden="true" />
+      не проверены
+    </span>
+  );
+
+  const contractBadge = contract ? (
+    contract.signedAt ? (
+      <span className="badge badge--ok">
+        <span className="badge__dot" aria-hidden="true" />
+        подписан {formatDate(contract.signedAt)}
+      </span>
+    ) : application.status === "CANCELLED" ? (
+      <span className="badge badge--neutral">
+        <span className="badge__dot" aria-hidden="true" />
+        отказ клиента
+      </span>
+    ) : application.status === "EXPIRED" ? (
+      <span className="badge badge--neutral">
+        <span className="badge__dot" aria-hidden="true" />
+        срок истёк
+      </span>
+    ) : (
+      <span className="badge badge--warn">
+        <span className="badge__dot" aria-hidden="true" />
+        ждёт подписания
+      </span>
+    )
+  ) : null;
 
   const openRequestDialog = () => {
-    const present = new Set(application.documents.map((document) => document.docType));
-    const missing = DOCUMENT_TYPES.filter((type) => !present.has(type));
-    setRequestedTypes(missing.length > 0 ? missing : [...DOCUMENT_TYPES]);
+    setRequestedTypes(missing);
     setRequestComment("");
+    setRequestCommentError(undefined);
+    setRequestTypesError(undefined);
     setShowRequestDialog(true);
   };
 
@@ -159,16 +248,22 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
     setRequestedTypes((current) =>
       current.includes(type) ? current.filter((value) => value !== type) : [...current, type],
     );
+    setRequestTypesError(undefined);
   };
 
   const handleRequestDocuments = async () => {
+    const comment = requestComment.trim();
+    const commentError = comment.length === 0 ? "Комментарий обязателен" : undefined;
+    const typesError = requestedTypes.length === 0 ? "Выберите хотя бы один тип" : undefined;
+    setRequestCommentError(commentError);
+    setRequestTypesError(typesError);
+    if (commentError || typesError) {
+      return;
+    }
     setRequesting(true);
     setActionProblem(null);
     try {
-      await requestDocuments(id, {
-        comment: requestComment.trim(),
-        documentTypes: requestedTypes,
-      });
+      await requestDocuments(id, { comment, documentTypes: requestedTypes });
       setShowRequestDialog(false);
       setNotice("Документы запрошены: клиент получит уведомление, заявка ждёт новый пакет.");
       refresh();
@@ -198,26 +293,75 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
     }
   };
 
-  const handleDecision = async () => {
-    setDeciding(true);
+  const openApproveDialog = () => {
+    setApprovedAmount(formatAmountInput(application.amount));
+    setApprovedTermMonths(String(application.termMonths));
+    setApproveComment("");
+    setApproveAmountError(undefined);
+    setApproveTermError(undefined);
+    setShowApproveDialog(true);
+  };
+
+  const handleApprove = async () => {
+    const amount = parseAmount(approvedAmount);
+    const term = Number(approvedTermMonths);
+    const amountError =
+      !Number.isFinite(amount) || amount < 1 || amount > MAX_AMOUNT
+        ? `Сумма от 1 до ${MAX_AMOUNT.toLocaleString("ru-RU")} ₽`
+        : undefined;
+    const termError =
+      !Number.isInteger(term) || term < MIN_TERM_MONTHS || term > MAX_TERM_MONTHS
+        ? `Срок от ${MIN_TERM_MONTHS} до ${MAX_TERM_MONTHS} месяцев`
+        : undefined;
+    setApproveAmountError(amountError);
+    setApproveTermError(termError);
+    if (amountError || termError) {
+      return;
+    }
+    setApproving(true);
     setActionProblem(null);
     try {
-      const result = await makeDecision(id, {
-        decision: outcome,
-        reason: decisionReason.trim(),
-        approvedAmount: outcome === "APPROVED" ? amountValue : undefined,
-        approvedTermMonths: outcome === "APPROVED" ? termValue : undefined,
+      await makeDecision(id, {
+        decision: "APPROVED",
+        reason: approveComment.trim() || "Одобрено кредитным специалистом",
+        approvedAmount: amount,
+        approvedTermMonths: term,
       });
-      setShowDecisionDialog(false);
-      setNotice(
-        `Решение записано: ${DECISION_LABELS[result.decision]} (${DECISION_MODE_LABELS[result.mode]}).`,
-      );
+      setShowApproveDialog(false);
+      setNotice("Кредит одобрен. Договор сформирован.");
       refresh();
     } catch (mutationError) {
       setActionProblem(await readProblem(mutationError));
-      setShowDecisionDialog(false);
+      setShowApproveDialog(false);
     } finally {
-      setDeciding(false);
+      setApproving(false);
+    }
+  };
+
+  const openRejectDialog = () => {
+    setRejectReason("");
+    setRejectError(undefined);
+    setShowRejectDialog(true);
+  };
+
+  const handleReject = async () => {
+    const reason = rejectReason.trim();
+    if (reason.length < 5) {
+      setRejectError("Укажите причину не короче 5 символов");
+      return;
+    }
+    setRejecting(true);
+    setActionProblem(null);
+    try {
+      await makeDecision(id, { decision: "REJECTED", reason });
+      setShowRejectDialog(false);
+      setNotice("Заявка отклонена.");
+      refresh();
+    } catch (mutationError) {
+      setActionProblem(await readProblem(mutationError));
+      setShowRejectDialog(false);
+    } finally {
+      setRejecting(false);
     }
   };
 
@@ -254,472 +398,632 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
     }
   };
 
+  const actionBlock = (() => {
+    if (isException) {
+      return (
+        <>
+          <div
+            className="ds-row ds-row--wrap"
+            style={{ marginTop: decision || contract ? "var(--space-4)" : 0 }}
+          >
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={openApproveDialog}
+              disabled={!canDecide}
+            >
+              <Icon name="check" size="sm" />
+              Одобрить
+            </button>
+            <button
+              type="button"
+              className="btn btn--danger"
+              onClick={openRejectDialog}
+              disabled={!canDecide}
+            >
+              Отказать
+            </button>
+          </div>
+          <p className="meta" style={{ marginTop: "var(--space-3)" }}>
+            Ставка определяется баллом и не редактируется. Сумму и срок можно изменить в пределах
+            продуктовых лимитов.
+          </p>
+        </>
+      );
+    }
+    if (application.status === "NEEDS_DOCUMENTS") {
+      return (
+        <div style={{ marginTop: "var(--space-4)" }}>
+          <Notice variant="warn" title="Ждём документы от клиента">
+            <p>После загрузки полного пакета заявка вернётся в конвейер автоматически.</p>
+          </Notice>
+        </div>
+      );
+    }
+    if (["SUBMITTED", "DOCUMENT_CHECK", "SCORING"].includes(application.status)) {
+      return (
+        <div style={{ marginTop: "var(--space-4)" }}>
+          <Notice variant="info" title="Автоматическая обработка">
+            <p>Заявка проходит шаги конвейера. Вмешательство не требуется.</p>
+          </Notice>
+        </div>
+      );
+    }
+    if (application.status === "CONTRACT_SIGNED") {
+      return (
+        <div style={{ marginTop: "var(--space-4)" }}>
+          <Notice variant="ok" title="Договор подписан">
+            <p>
+              Выдача выполнится автоматически. Кнопка выше — аварийный путь, если автоматическая
+              выдача не прошла.
+            </p>
+          </Notice>
+        </div>
+      );
+    }
+    if (application.status === "APPROVED") {
+      return (
+        <div style={{ marginTop: "var(--space-4)" }}>
+          <Notice variant="info" title="Ждём подписания клиентом">
+            <p>Клиент может подписать договор в течение 14 дней с момента одобрения.</p>
+          </Notice>
+        </div>
+      );
+    }
+    return (
+      <p className="meta" style={{ marginTop: "var(--space-4)" }}>
+        Заявка закрыта. Действия недоступны.
+      </p>
+    );
+  })();
+
   return (
     <>
-      <PageHeader
-        eyebrow={`Очередь специалиста · ${application.number}`}
-        title={application.purpose}
-        description={`${application.number} · ${application.termMonths} мес.`}
-        actions={
-          <div className="d-flex align-items-center gap-2">
-            <StatusBadge status={application.status} />
-            <Link className="btn btn-outline-secondary" to="/officer/applications">
-              К очереди
-            </Link>
+      <Link className="back-link" to="/officer/applications">
+        <Icon name="arrow-left" size="sm" />
+        Реестр заявок
+      </Link>
+
+      <div className="app-hero">
+        <div className="app-hero__top">
+          <div>
+            <div className="app-hero__status">
+              <StatusBadge status={application.status} />
+              <span className="app-hero__number">{application.number}</span>
+            </div>
+            <div className="app-hero__amount">{formatMoney(application.amount)}</div>
+            <div className="app-hero__meta">
+              <span>
+                Клиент <b>{client.fullName}</b>
+              </span>
+              <span>
+                Срок <b>{application.termMonths} мес.</b>
+              </span>
+              <span>
+                Цель <b>{application.purpose}</b>
+              </span>
+              <span>
+                Создана <b>{formatDate(firstChange?.changedAt)}</b>
+              </span>
+            </div>
           </div>
-        }
-      />
+          <div className="app-hero__actions">
+            {canRequestDocuments ? (
+              <button type="button" className="btn btn--secondary" onClick={openRequestDialog}>
+                <Icon name="file" size="sm" />
+                Запросить документы
+              </button>
+            ) : null}
+            {contract && canDownloadContract ? (
+              <button
+                type="button"
+                className="btn btn--secondary"
+                onClick={() => void handleDownloadContract()}
+                disabled={downloading}
+              >
+                <Icon name="download" size="sm" />
+                {downloading ? "Готовим PDF…" : "Договор"}
+              </button>
+            ) : null}
+            {canIssue ? (
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => setShowIssueDialog(true)}
+                disabled={issuing}
+              >
+                Подтвердить выдачу
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </div>
 
-      {notice ? <Alert variant="success">{notice}</Alert> : null}
+      {notice ? (
+        <div style={{ marginTop: "var(--space-4)" }}>
+          <Notice variant="ok">
+            <p>{notice}</p>
+          </Notice>
+        </div>
+      ) : null}
+
       {actionProblem ? (
-        <Alert variant="danger">
-          <strong>{actionProblem.title}.</strong> {actionProblem.detail}
-        </Alert>
-      ) : null}
-      {!isUnderReview ? (
-        <Alert variant="secondary">
-          Заявка не в статусе «{STATUS_LABELS.UNDER_REVIEW}»: действия специалиста доступны только в
-          очереди исключений. Карточка открыта для просмотра.
-        </Alert>
+        <div style={{ marginTop: "var(--space-4)" }}>
+          <Notice variant="danger" title={actionProblem.title}>
+            <p>{actionProblem.detail}</p>
+          </Notice>
+        </div>
       ) : null}
 
-      <Row className="g-4">
-        <Col xl={4}>
-          <Card className="form-card h-100">
-            <Card.Body>
-              <h2 className="h4">Заявка и клиент</h2>
-              <dl className="summary-list">
-                <dt>Номер</dt>
-                <dd>{application.number}</dd>
-                <dt>Сумма</dt>
-                <dd>{formatMoney(application.amount)}</dd>
-                <dt>Срок</dt>
-                <dd>{application.termMonths} мес.</dd>
-                <dt>Клиент</dt>
-                <dd>{client.fullName}</dd>
-                <dt>Телефон</dt>
-                <dd>{client.phone}</dd>
-                <dt>Email</dt>
-                <dd>{client.email}</dd>
-                <dt>Паспорт</dt>
-                <dd>{client.passportMasked}</dd>
-                <dt>Дата рождения</dt>
-                <dd>{formatDate(client.birthDate)}</dd>
-                <dt>Документы</dt>
-                <dd>
-                  {client.documentsVerifiedAt ? (
-                    <Badge bg="success">
-                      Документы проверены {formatDate(client.documentsVerifiedAt)}
-                    </Badge>
-                  ) : (
-                    <Badge bg="warning" text="dark">
-                      Пакет проверяется впервые
-                    </Badge>
-                  )}
-                </dd>
-              </dl>
+      <div className="workspace" style={{ marginTop: "var(--space-6)" }}>
+        <section className="panel">
+          <div className="panel__head">
+            <div className="panel__title">Заявка и клиент</div>
+            <span className="tag">
+              {application.documents.length}{" "}
+              {formatPlural(application.documents.length, DOCUMENT_PLURAL)}
+            </span>
+          </div>
+          <div className="panel__body">
+            <dl className="dl">
+              <dt>Сумма</dt>
+              <dd className="mono">{formatMoney(application.amount)}</dd>
+              <dt>Срок</dt>
+              <dd className="mono">{application.termMonths} мес.</dd>
+              <dt>Цель</dt>
+              <dd>{application.purpose}</dd>
+              <dt>Отправлена</dt>
+              <dd>{submittedChange ? formatDateTime(submittedChange.changedAt) : "—"}</dd>
+            </dl>
 
-              <h3 className="h6 mt-4">Анкета заёмщика</h3>
-              {profile ? (
-                <dl className="summary-list">
-                  <dt>Доход</dt>
-                  <dd>{formatMoney(profile.monthlyIncome)}</dd>
-                  <dt>Подтверждение</dt>
-                  <dd>{INCOME_CONFIRMATION_LABELS[profile.incomeConfirmation]}</dd>
-                  <dt>Занятость</dt>
-                  <dd>{EMPLOYMENT_LABELS[profile.employmentType]}</dd>
-                  <dt>Начало занятости</dt>
-                  <dd>{formatDate(profile.employmentStartDate)}</dd>
-                  <dt>Платежи</dt>
-                  <dd>{formatMoney(profile.existingMonthlyPayments)}</dd>
-                </dl>
-              ) : (
-                <p className="text-muted">Анкета не заполнена.</p>
-              )}
+            <hr className="divider" style={{ margin: "var(--space-4) 0" }} />
 
-              <div className="d-flex justify-content-between align-items-center mt-4 mb-2">
-                <h3 className="h6 mb-0">Документы</h3>
-                <span className="text-muted small">{application.documents.length} шт.</span>
-              </div>
-              {application.documents.length === 0 ? (
-                <p className="text-muted mb-2">Документов нет.</p>
-              ) : (
-                <div className="table-responsive">
-                  <Table size="sm" className="align-middle mb-2">
-                    <thead>
-                      <tr>
-                        <th>Тип</th>
-                        <th>Файл</th>
-                        <th>Размер</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {application.documents.map((document) => (
-                        <tr key={document.id}>
-                          <td>{DOCUMENT_TYPE_LABELS[document.docType] ?? document.docType}</td>
-                          <td>
-                            <a href={document.downloadUrl} target="_blank" rel="noreferrer">
-                              {document.fileName}
-                            </a>
-                          </td>
-                          <td>{formatBytes(document.sizeBytes)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </Table>
+            <div className="ds-row" style={{ gap: "var(--space-3)" }}>
+              <span className="avatar avatar--light">{formatInitials(client.fullName)}</span>
+              <div>
+                <div className="title-sm">{client.fullName}</div>
+                <div className="meta">
+                  {age !== null ? `${age} ${formatPlural(age, YEAR_PLURAL)} · ` : ""}в системе с{" "}
+                  {formatDate(firstChange?.changedAt)}
                 </div>
-              )}
-              {canRequestDocuments ? (
-                <Button variant="outline-primary" onClick={openRequestDialog}>
-                  Запросить документы
-                </Button>
-              ) : null}
-            </Card.Body>
-          </Card>
-        </Col>
+              </div>
+            </div>
 
-        <Col xl={4}>
-          <Card className="form-card h-100">
-            <Card.Body>
-              <div className="d-flex justify-content-between align-items-start gap-2">
-                <h2 className="h4">Скоринг</h2>
-                {canRerunScoring ? (
-                  <Button
-                    variant="outline-primary"
-                    size="sm"
-                    onClick={() => void handleRerunScoring()}
-                    disabled={rerunning}
-                  >
-                    {rerunning ? "Считаем…" : "Пересчитать"}
-                  </Button>
+            <dl className="dl" style={{ marginTop: "var(--space-3)" }}>
+              <dt>Телефон</dt>
+              <dd>{client.phone}</dd>
+              <dt>Паспорт</dt>
+              <dd className="mono">{client.passportMasked}</dd>
+              <dt>Документы</dt>
+              <dd>{documentsBadge}</dd>
+            </dl>
+
+            <div className="section-label" style={{ marginTop: "var(--space-5)" }}>
+              Документы
+            </div>
+            {application.documents.length === 0 ? (
+              <p className="muted body-sm">Документов нет.</p>
+            ) : (
+              <div className="doc-list">
+                {application.documents.map((document) => (
+                  <div className="doc-item" key={document.id}>
+                    <span className="doc-item__icon" aria-hidden="true">
+                      <Icon name="file" />
+                    </span>
+                    <span className="grow">
+                      <span className="doc-item__name">
+                        {DOCUMENT_TYPE_LABELS[document.docType] ?? document.docType}
+                      </span>
+                      <span className="doc-item__meta">
+                        <a href={document.downloadUrl} target="_blank" rel="noreferrer">
+                          {document.fileName}
+                        </a>{" "}
+                        · {formatBytes(document.sizeBytes)}
+                      </span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {missing.length > 0 && application.status !== "APPROVED" && !isTerminal ? (
+              <div style={{ marginTop: "var(--space-3)" }}>
+                <Notice variant="warn" title="Пакет неполный">
+                  <p>{missing.map((type) => DOCUMENT_TYPE_LABELS[type]).join(", ")}</p>
+                </Notice>
+              </div>
+            ) : null}
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel__head">
+            <div>
+              <div className="panel__title">Скоринг</div>
+              <div className="panel__sub">Аддитивно-весовая модель, шкала 0–1000</div>
+            </div>
+            {scoring && isException && canRerunScoring ? (
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={() => void handleRerunScoring()}
+                disabled={rerunning}
+              >
+                <Icon name="refresh" size="sm" />
+                {rerunning ? "Считаем…" : "Пересчитать"}
+              </button>
+            ) : null}
+          </div>
+          <div className="panel__body">
+            {!scoring ? (
+              <p className="muted body-sm">Скоринг ещё не выполнен.</p>
+            ) : (
+              <>
+                <div className="score-hero">
+                  <div>
+                    <div className="score-hero__value">{scoring.score}</div>
+                    <div className="score-hero__scale">из 1000</div>
+                  </div>
+                  <div style={{ marginLeft: "auto", textAlign: "right" }}>
+                    <div className="pdn-badge">
+                      {formatPercent(scoring.pdn, 1)} <small>ПДН</small>
+                    </div>
+                    <div className="meta" style={{ marginTop: "var(--space-2)" }}>
+                      ставка {formatPercent(scoring.interestRate)} · платёж{" "}
+                      {formatMoney(scoring.monthlyPayment)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="factor-list">
+                  {FACTORS.map((factor) => {
+                    const value = scoring.factors[factor.key];
+                    const percent = Math.round(value * 100);
+                    return (
+                      <div className="factor" key={factor.key}>
+                        <div className="factor__head">
+                          <span className="factor__name">{factor.label}</span>
+                          <span className="factor__weight">
+                            вес {Math.round(factor.weight * 100)} % · {percent}
+                          </span>
+                        </div>
+                        <div className="factor__bar">
+                          <div className="factor__fill" style={{ width: `${percent}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {isException && referralReason ? (
+                  <div className="reason-box">
+                    <b>Почему у специалиста:</b> {referralReason}
+                  </div>
+                ) : null}
+              </>
+            )}
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel__head">
+            <div className="panel__title">Решение</div>
+          </div>
+          <div className="panel__body">
+            {decision ? (
+              <div
+                className={`decision-card ${
+                  decision.decision === "APPROVED" ? "decision-card--ok" : "decision-card--danger"
+                }`}
+              >
+                <div className="decision-card__head">
+                  <StatusBadge
+                    status={decision.decision === "APPROVED" ? "APPROVED" : "REJECTED"}
+                  />
+                  <span className="meta">
+                    {decision.mode === "AUTO" ? "автоматически" : "специалистом"} ·{" "}
+                    {formatDateTime(decision.createdAt)}
+                  </span>
+                </div>
+                <p className="body-sm" style={{ marginTop: "var(--space-2)" }}>
+                  {decision.reason}
+                </p>
+                {decision.decision === "APPROVED" ? (
+                  <div className="summary-rows">
+                    <div className="summary-row">
+                      <span className="summary-row__label">Сумма</span>
+                      <span className="summary-row__value">
+                        {formatMoney(decision.approvedAmount ?? application.amount)}
+                      </span>
+                    </div>
+                    <div className="summary-row">
+                      <span className="summary-row__label">Срок</span>
+                      <span className="summary-row__value">
+                        {decision.approvedTermMonths ?? application.termMonths} мес.
+                      </span>
+                    </div>
+                    <div className="summary-row">
+                      <span className="summary-row__label">Ставка</span>
+                      <span className="summary-row__value">
+                        {formatPercent(decision.interestRate ?? rate)}
+                      </span>
+                    </div>
+                    <div className="summary-row">
+                      <span className="summary-row__label">Платёж</span>
+                      <span className="summary-row__value">{formatMoney(decisionPayment)}</span>
+                    </div>
+                  </div>
                 ) : null}
               </div>
+            ) : null}
 
-              {!scoring ? (
-                <p className="text-muted mb-0">Расчёт ещё не выполнялся.</p>
-              ) : (
-                <>
-                  <div className="d-flex align-items-baseline gap-3 mb-3">
-                    <span className="display-5 fw-semibold">{scoring.score}</span>
-                    <span className="text-muted">из 1000</span>
+            {contract ? (
+              <div
+                className="contract-preview"
+                style={{ marginTop: decision ? "var(--space-4)" : 0 }}
+              >
+                <div className="ds-row ds-row--between ds-row--wrap">
+                  <div>
+                    <div className="mono body-sm muted">{contract.contractNumber}</div>
+                    <div className="title-sm" style={{ marginTop: 2 }}>
+                      Договор потребительского кредита
+                    </div>
                   </div>
-                  {scoring.recommendation ? (
-                    <Alert
-                      variant={RECOMMENDATION_VARIANTS[scoring.recommendation] ?? "secondary"}
-                      className="py-2"
-                    >
-                      <strong>{RECOMMENDATION_LABELS[scoring.recommendation]}</strong>
-                      {referralReason ? <div className="small mt-1">{referralReason}</div> : null}
-                    </Alert>
-                  ) : referralReason ? (
-                    <Alert variant="warning" className="py-2">
-                      {referralReason}
-                    </Alert>
-                  ) : null}
-                  <dl className="summary-list">
-                    <dt>ПДН</dt>
-                    <dd>{scoring.pdn.toFixed(2)} %</dd>
-                    <dt>Платёж</dt>
-                    <dd>{formatMoney(scoring.monthlyPayment)}</dd>
-                    <dt>Ставка по баллу</dt>
-                    <dd>{scoring.interestRate.toFixed(2)} %</dd>
-                    <dt>Рассчитан</dt>
-                    <dd>{formatDateTime(scoring.createdAt)}</dd>
-                  </dl>
-                  <h3 className="h6 mt-3">Расклад по факторам</h3>
-                  <Table size="sm" className="align-middle mb-0">
-                    <tbody>
-                      {factors.map((factor) => (
-                        <tr key={factor.label}>
-                          <td>{factor.label}</td>
-                          <td className="text-end">{(factor.value * 100).toFixed(0)} %</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </Table>
-                </>
-              )}
-            </Card.Body>
-          </Card>
-        </Col>
-
-        <Col xl={4}>
-          <Card className="form-card h-100">
-            <Card.Body>
-              <h2 className="h4">Решение</h2>
-
-              {decision ? (
-                <dl className="summary-list">
-                  <dt>Итог</dt>
-                  <dd>
-                    <Badge bg={decision.decision === "APPROVED" ? "success" : "danger"}>
-                      {DECISION_LABELS[decision.decision]}
-                    </Badge>{" "}
-                    <span className="text-muted small">{DECISION_MODE_LABELS[decision.mode]}</span>
-                  </dd>
-                  <dt>Причина</dt>
-                  <dd>{decision.reason}</dd>
-                  {decision.approvedAmount !== undefined ? (
-                    <>
-                      <dt>Сумма</dt>
-                      <dd>{formatMoney(decision.approvedAmount)}</dd>
-                      <dt>Срок</dt>
-                      <dd>{decision.approvedTermMonths} мес.</dd>
-                      <dt>Ставка</dt>
-                      <dd>{decision.interestRate?.toFixed(2)} %</dd>
-                    </>
-                  ) : null}
-                  <dt>Принято</dt>
-                  <dd>{formatDateTime(decision.createdAt)}</dd>
-                  <dt>Автор</dt>
-                  <dd>{decision.decidedBy ?? "система"}</dd>
-                </dl>
-              ) : (
-                <p className="text-muted">Решение ещё не принято.</p>
-              )}
-
-              {contract ? (
-                <>
-                  <h3 className="h6 mt-3">Договор</h3>
-                  <dl className="summary-list">
-                    <dt>Номер</dt>
-                    <dd>{contract.contractNumber}</dd>
-                    <dt>Платёж</dt>
-                    <dd>{formatMoney(contract.monthlyPayment)}</dd>
-                    <dt>Первый платёж</dt>
-                    <dd>{formatDate(contract.firstPaymentDate)}</dd>
-                    <dt>Подписан</dt>
-                    <dd>{contract.signedAt ? formatDateTime(contract.signedAt) : "нет"}</dd>
-                  </dl>
-                </>
-              ) : null}
-
-              {canDownloadContract ? (
-                <Button
-                  variant="outline-primary"
-                  className="mb-3"
-                  onClick={() => void handleDownloadContract()}
-                  disabled={downloading}
-                >
-                  {downloading ? "Готовим PDF…" : "Скачать PDF"}
-                </Button>
-              ) : null}
-
-              {canDecide ? (
-                <form
-                  className="mt-2"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    setShowDecisionDialog(true);
-                  }}
-                >
-                  <div className="d-flex gap-2 mb-3">
-                    <Button
-                      type="button"
-                      variant={outcome === "APPROVED" ? "success" : "outline-success"}
-                      size="sm"
-                      onClick={() => setOutcome("APPROVED")}
-                    >
-                      Одобрить
-                    </Button>
-                    <Button
-                      type="button"
-                      variant={outcome === "REJECTED" ? "danger" : "outline-danger"}
-                      size="sm"
-                      onClick={() => setOutcome("REJECTED")}
-                    >
-                      Отказать
-                    </Button>
-                  </div>
-
-                  {outcome === "APPROVED" ? (
-                    <Row className="g-2 mb-2">
-                      <Col>
-                        <Form.Label className="small text-muted mb-1">Сумма</Form.Label>
-                        <AmountInput
-                          className="form-control"
-                          value={approvedAmount}
-                          onChange={setApprovedAmount}
-                        />
-                      </Col>
-                      <Col>
-                        <Form.Label className="small text-muted mb-1">Срок, мес.</Form.Label>
-                        <Form.Control
-                          value={approvedTermMonths}
-                          onChange={(event) => setApprovedTermMonths(event.target.value)}
-                          inputMode="numeric"
-                        />
-                      </Col>
-                    </Row>
-                  ) : null}
-
-                  {outcome === "APPROVED" && scoring ? (
-                    <p className="form-hint mb-2">
-                      Ставка по баллу {scoring.score} — {scoring.interestRate.toFixed(2)} %; её
-                      определяет справочник, специалист не переопределяет.
-                    </p>
-                  ) : null}
-
-                  <Form.Group className="mb-3" controlId="decisionReason">
-                    <Form.Label className="small text-muted mb-1">
-                      Причина решения (обязательно)
-                    </Form.Label>
-                    <Form.Control
-                      as="textarea"
-                      rows={3}
-                      value={decisionReason}
-                      onChange={(event) => setDecisionReason(event.target.value)}
-                      placeholder="Например, доход подтверждён справкой, нагрузка приемлема"
-                    />
-                  </Form.Group>
-
-                  <Button type="submit" variant="primary" disabled={!decisionValid}>
-                    Записать решение
-                  </Button>
-                </form>
-              ) : null}
-
-              {canIssue ? (
-                <Button
-                  variant="outline-secondary"
-                  className="mt-3"
-                  onClick={() => setShowIssueDialog(true)}
-                  disabled={issuing}
-                >
-                  {issuing ? "Выдаём…" : "Подтвердить выдачу"}
-                </Button>
-              ) : null}
-            </Card.Body>
-          </Card>
-        </Col>
-      </Row>
-
-      <Card className="form-card mt-4">
-        <Card.Body>
-          <h2 className="h4">История статусов</h2>
-          <ol className="timeline">
-            {application.history.map((change, index) => (
-              <li key={`${change.event}-${index}`} className="timeline__item">
-                <span className="timeline__dot" aria-hidden="true" />
-                <div>
-                  <strong>{EVENT_LABELS[change.event] ?? change.event}</strong>
-                  <div className="text-muted">
-                    {STATUS_LABELS[change.to]} · {formatDateTime(change.changedAt)} ·{" "}
-                    {change.changedBy ?? "система"}
-                  </div>
-                  {change.comment ? <p className="mb-0">{change.comment}</p> : null}
+                  {contractBadge}
                 </div>
-              </li>
-            ))}
-          </ol>
-        </Card.Body>
-      </Card>
+                {application.approvalExpiresAt && application.status === "APPROVED" ? (
+                  <div className="deadline" style={{ marginTop: "var(--space-3)" }}>
+                    <Icon name="clock" size="sm" />
+                    <div>
+                      Одобрено до <b>{formatDate(application.approvalExpiresAt)}</b>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
 
-      <Modal show={showRequestDialog} onHide={() => setShowRequestDialog(false)} centered>
-        <Modal.Header closeButton>
-          <Modal.Title>Запросить документы</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <p>
-            Клиент получит уведомление, а заявка перейдёт в «{STATUS_LABELS.NEEDS_DOCUMENTS}» до
-            загрузки нового пакета.
-          </p>
-          <Form.Group className="mb-3" controlId="requestComment">
-            <Form.Label>Комментарий клиенту</Form.Label>
-            <Form.Control
-              as="textarea"
+            {actionBlock}
+          </div>
+        </section>
+      </div>
+
+      <Dialog
+        open={showApproveDialog}
+        title="Одобрить заявку"
+        subtitle={`${application.number} · ${client.fullName}`}
+        onClose={() => setShowApproveDialog(false)}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={() => setShowApproveDialog(false)}
+            >
+              Отмена
+            </button>
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() => void handleApprove()}
+              disabled={approving}
+            >
+              {approving ? "Одобряем…" : "Одобрить"}
+            </button>
+          </>
+        }
+      >
+        <div className="form-grid">
+          <Field
+            id="approveAmount"
+            label="Сумма одобрения"
+            hint="Копейки через запятую"
+            error={approveAmountError}
+          >
+            <div className="input-affix">
+              <AmountInput
+                id="approveAmount"
+                value={approvedAmount}
+                onChange={(value) => {
+                  setApprovedAmount(value);
+                  setApproveAmountError(undefined);
+                }}
+                placeholder="600 000,00"
+              />
+              <span className="input-affix__unit">₽</span>
+            </div>
+          </Field>
+          <Field id="approveTerm" label="Срок" error={approveTermError}>
+            <div className="input-affix">
+              <input
+                className="input"
+                id="approveTerm"
+                type="number"
+                min={MIN_TERM_MONTHS}
+                max={MAX_TERM_MONTHS}
+                step={1}
+                value={approvedTermMonths}
+                onChange={(event) => {
+                  setApprovedTermMonths(event.target.value);
+                  setApproveTermError(undefined);
+                }}
+              />
+              <span className="input-affix__unit">мес.</span>
+            </div>
+          </Field>
+          <Field id="approveComment" label="Комментарий (необязательно)" className="span-2">
+            <textarea
+              className="textarea"
+              id="approveComment"
+              rows={2}
+              value={approveComment}
+              onChange={(event) => setApproveComment(event.target.value)}
+              placeholder="Например: пакет проверен, замечаний нет"
+            />
+          </Field>
+        </div>
+
+        <div className="summary-rows">
+          <div className="summary-row">
+            <span className="summary-row__label">Ставка по баллу</span>
+            <span className="summary-row__value">{formatPercent(rate)}</span>
+          </div>
+          <div className="summary-row">
+            <span className="summary-row__label">Ежемесячный платёж</span>
+            <span className="summary-row__value">{formatMoney(projectedPayment)}</span>
+          </div>
+        </div>
+
+        <div style={{ marginTop: "var(--space-4)" }}>
+          <Notice>
+            <p>
+              Ставка не редактируется. После одобрения договор сформируется сразу, а пакет
+              документов будет отмечен проверенным.
+            </p>
+          </Notice>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={showRejectDialog}
+        title="Отказать по заявке"
+        subtitle={`${application.number} · ${client.fullName}`}
+        onClose={() => setShowRejectDialog(false)}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={() => setShowRejectDialog(false)}
+            >
+              Отмена
+            </button>
+            <button
+              type="button"
+              className="btn btn--danger-solid"
+              onClick={() => void handleReject()}
+              disabled={rejecting}
+            >
+              {rejecting ? "Отказываем…" : "Отказать"}
+            </button>
+          </>
+        }
+      >
+        <Field
+          id="rejectReason"
+          label="Причина отказа"
+          required
+          hint="Формулируйте причину так, чтобы она была понятна клиенту."
+          error={rejectError}
+        >
+          <textarea
+            className="textarea"
+            id="rejectReason"
+            rows={4}
+            value={rejectReason}
+            onChange={(event) => {
+              setRejectReason(event.target.value);
+              setRejectError(undefined);
+            }}
+            placeholder="Причина попадёт в кредитное решение и уведомление клиенту"
+          />
+        </Field>
+      </Dialog>
+
+      <Dialog
+        open={showRequestDialog}
+        title="Запросить документы"
+        subtitle="Клиент получит уведомление и письмо со списком документов."
+        onClose={() => setShowRequestDialog(false)}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={() => setShowRequestDialog(false)}
+            >
+              Отмена
+            </button>
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() => void handleRequestDocuments()}
+              disabled={
+                requesting || requestComment.trim().length === 0 || requestedTypes.length === 0
+              }
+            >
+              {requesting ? "Отправляем…" : "Запросить"}
+            </button>
+          </>
+        }
+      >
+        <div className="stack">
+          <div className={`field${requestTypesError ? " is-invalid" : ""}`}>
+            <span className="field__label">Что нужно запросить</span>
+            <div className="stack stack--tight">
+              {REQUESTABLE_DOCUMENTS.map((type) => (
+                <label className="check" key={type}>
+                  <input
+                    type="checkbox"
+                    value={type}
+                    checked={requestedTypes.includes(type)}
+                    onChange={() => toggleRequestedType(type)}
+                  />
+                  <span>{DOCUMENT_TYPE_LABELS[type]}</span>
+                </label>
+              ))}
+            </div>
+            <div className="field__error">{requestTypesError}</div>
+          </div>
+          <Field
+            id="requestComment"
+            label="Комментарий клиенту"
+            required
+            error={requestCommentError}
+          >
+            <textarea
+              className="textarea"
+              id="requestComment"
               rows={3}
               value={requestComment}
-              onChange={(event) => setRequestComment(event.target.value)}
-              placeholder="Что именно нужно загрузить"
+              onChange={(event) => {
+                setRequestComment(event.target.value);
+                setRequestCommentError(undefined);
+              }}
+              placeholder="Например: не читается страница с пропиской"
             />
-          </Form.Group>
-          <Form.Label className="small text-muted">Какие документы нужны</Form.Label>
-          {DOCUMENT_TYPES.map((type) => (
-            <Form.Check
-              key={type}
-              type="checkbox"
-              id={`request-${type}`}
-              label={DOCUMENT_TYPE_LABELS[type]}
-              checked={requestedTypes.includes(type)}
-              onChange={() => toggleRequestedType(type)}
-            />
-          ))}
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="outline-secondary" onClick={() => setShowRequestDialog(false)}>
-            Отмена
-          </Button>
-          <Button
-            onClick={() => void handleRequestDocuments()}
-            disabled={
-              requesting || requestComment.trim().length === 0 || requestedTypes.length === 0
-            }
-          >
-            {requesting ? "Отправляем…" : "Запросить"}
-          </Button>
-        </Modal.Footer>
-      </Modal>
+          </Field>
+        </div>
+      </Dialog>
 
-      <Modal show={showIssueDialog} onHide={() => setShowIssueDialog(false)} centered>
-        <Modal.Header closeButton>
-          <Modal.Title>Подтвердите выдачу</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <p className="mb-0">
-            Выдать кредит по заявке <strong>{application.number}</strong>? Деньги будут перечислены
-            клиенту, отменить это нельзя.
-          </p>
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="outline-secondary" onClick={() => setShowIssueDialog(false)}>
-            Отмена
-          </Button>
-          <Button variant="primary" onClick={() => void handleIssue()} disabled={issuing}>
-            {issuing ? "Выдаём…" : "Выдать кредит"}
-          </Button>
-        </Modal.Footer>
-      </Modal>
-
-      <Modal show={showDecisionDialog} onHide={() => setShowDecisionDialog(false)} centered>
-        <Modal.Header closeButton>
-          <Modal.Title>Подтвердите решение</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          {outcome === "APPROVED" ? (
-            <p className="mb-0">
-              Одобрить <strong>{formatMoney(amountValue)}</strong> на{" "}
-              <strong>{termValue} мес.</strong>
-              {scoring ? (
-                <>
-                  {" "}
-                  под <strong>{scoring.interestRate.toFixed(2)} %</strong>?
-                </>
-              ) : (
-                "?"
-              )}{" "}
-              После одобрения договор сформируется автоматически.
-            </p>
-          ) : (
-            <p className="mb-0">
-              Отказать по заявке <strong>{application.number}</strong>? Это финальный отказ банка с
-              указанной причиной.
-            </p>
-          )}
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="outline-secondary" onClick={() => setShowDecisionDialog(false)}>
-            Отмена
-          </Button>
-          <Button
-            variant={outcome === "APPROVED" ? "success" : "danger"}
-            onClick={() => void handleDecision()}
-            disabled={deciding}
-          >
-            {deciding ? "Записываем…" : outcome === "APPROVED" ? "Одобрить" : "Отказать"}
-          </Button>
-        </Modal.Footer>
-      </Modal>
+      <Dialog
+        open={showIssueDialog}
+        title="Подтвердить выдачу?"
+        onClose={() => setShowIssueDialog(false)}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={() => setShowIssueDialog(false)}
+            >
+              Отмена
+            </button>
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() => void handleIssue()}
+              disabled={issuing}
+            >
+              {issuing ? "Выдаём…" : "Выдать кредит"}
+            </button>
+          </>
+        }
+      >
+        <p className="body">
+          Аварийный путь: кредит по заявке <strong>{application.number}</strong> будет выдан без
+          ожидания автоматической выдачи. Действие фиксируется в журнале аудита.
+        </p>
+      </Dialog>
     </>
   );
 }

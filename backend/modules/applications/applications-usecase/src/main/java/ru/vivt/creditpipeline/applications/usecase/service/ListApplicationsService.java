@@ -96,14 +96,19 @@ public class ListApplicationsService implements ListApplicationsUseCase {
         Map<Long, ClientProfile> profiles = clients.findAllByIds(clientIds);
         Set<Long> withProfile = borrowerProfiles.findApplicationIdsWithProfile(applicationIds);
         List<ApplicationListItem> content = rows.content().stream()
-                .map(application -> new ApplicationListItem(
-                        application, clientName(application, profiles), withProfile.contains(application.id())))
+                .map(application -> {
+                    ClientProfile client = profiles.get(application.clientId());
+                    return new ApplicationListItem(
+                            application,
+                            clientName(client),
+                            withProfile.contains(application.id()),
+                            client == null ? null : client.documentsVerifiedAt());
+                })
                 .toList();
         return new ApplicationPage(content, rows.page(), rows.size(), rows.totalElements(), rows.totalPages());
     }
 
-    private static String clientName(CreditApplication application, Map<Long, ClientProfile> profiles) {
-        ClientProfile client = profiles.get(application.clientId());
+    private static String clientName(ClientProfile client) {
         return client == null ? "" : client.fullName();
     }
 

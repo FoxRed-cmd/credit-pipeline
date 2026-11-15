@@ -58,6 +58,8 @@ public interface ApplicationsWebMapper {
     @Mapping(target = "pdn", source = "application.currentPdn")
     @Mapping(target = "purpose", source = "application.purpose")
     @Mapping(target = "hasBorrowerProfile", source = "hasBorrowerProfile")
+    @Mapping(target = "documentsVerifiedAt", source = "documentsVerifiedAt")
+    @Mapping(target = "decisionMode", source = "application.decisionMode")
     @Mapping(target = "createdAt", source = "application.createdAt")
     @Mapping(target = "updatedAt", source = "application.updatedAt")
     @Mapping(target = "decidedAt", source = "application.decidedAt")

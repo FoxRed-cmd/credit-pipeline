@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect } from "react";
+import { createContext } from "react";
+import { useDetailCrumb, type SetDetailCrumb } from "./useDetailCrumb";
 
-export type SetClientCrumb = (label: string | undefined) => void;
+export type SetClientCrumb = SetDetailCrumb;
 
 export const ClientCrumbContext = createContext<SetClientCrumb | null>(null);
 
@@ -9,12 +10,5 @@ export const ClientCrumbContext = createContext<SetClientCrumb | null>(null);
  * страница (например, номер открытой заявки).
  */
 export function useClientCrumb(label: string | undefined) {
-  const setLabel = useContext(ClientCrumbContext);
-  useEffect(() => {
-    if (!setLabel) {
-      return;
-    }
-    setLabel(label);
-    return () => setLabel(undefined);
-  }, [label, setLabel]);
+  useDetailCrumb(ClientCrumbContext, label);
 }

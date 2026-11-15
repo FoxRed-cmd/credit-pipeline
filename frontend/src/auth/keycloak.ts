@@ -29,7 +29,7 @@ export const ROLE_HOME: Record<AppRole, string> = {
 
 export const ROLE_LABEL: Record<AppRole, string> = {
   CLIENT: "Клиент",
-  OFFICER: "Специалист",
+  OFFICER: "Кредитный специалист",
   ADMIN: "Администратор",
 };
 
