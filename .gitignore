@@ -56,3 +56,5 @@ skills-lock.json
 # Сгенерированный клиент и артефакты TypeSpec
 frontend/src/api/generated/
 api/tsp-output/
+
+design-system/
