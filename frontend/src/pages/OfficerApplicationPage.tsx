@@ -13,11 +13,19 @@ import { readProblem, type ApiProblem } from "../api/errors";
 import type { ApplicationCardDto, DecisionOutcome, DocumentType } from "../api/generated";
 import { useApplication } from "../api/hooks";
 import { useProblem } from "../api/useProblem";
+import { AmountInput } from "../components/AmountInput";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
 import { PageHeader } from "../components/PageChrome";
 import { StatusBadge } from "../components/StatusBadge";
 import { EMPLOYMENT_LABELS, INCOME_CONFIRMATION_LABELS } from "../borrowerProfile";
-import { formatBytes, formatDate, formatDateTime, formatMoney } from "../format";
+import {
+  formatAmountTyping,
+  formatBytes,
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  parseAmount,
+} from "../format";
 import { MAX_AMOUNT, MAX_TERM_MONTHS, MIN_TERM_MONTHS } from "../applicationLimits";
 import {
   DECISION_LABELS,
@@ -79,7 +87,9 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
 
   const [outcome, setOutcome] = useState<DecisionOutcome>("APPROVED");
   const [decisionReason, setDecisionReason] = useState("");
-  const [approvedAmount, setApprovedAmount] = useState(() => String(application.amount));
+  const [approvedAmount, setApprovedAmount] = useState(
+    () => formatAmountTyping(String(application.amount)).value,
+  );
   const [approvedTermMonths, setApprovedTermMonths] = useState(() =>
     String(application.termMonths),
   );
@@ -125,7 +135,7 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
       ]
     : [];
 
-  const amountValue = Number(approvedAmount.replace(/\s/g, "").replace(",", "."));
+  const amountValue = parseAmount(approvedAmount);
   const termValue = Number(approvedTermMonths);
   const decisionValid =
     decisionReason.trim().length > 0 &&
@@ -526,10 +536,10 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
                     <Row className="g-2 mb-2">
                       <Col>
                         <Form.Label className="small text-muted mb-1">Сумма</Form.Label>
-                        <Form.Control
+                        <AmountInput
+                          className="form-control"
                           value={approvedAmount}
-                          onChange={(event) => setApprovedAmount(event.target.value)}
-                          inputMode="decimal"
+                          onChange={setApprovedAmount}
                         />
                       </Col>
                       <Col>

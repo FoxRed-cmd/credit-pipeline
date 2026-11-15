@@ -1272,27 +1272,45 @@
   line-height: 1.2;
 }
 .range-row {
-  display: flex;
+  /* Колонка слайдера, счётчик и шкала внизу делят одну ширину, поэтому
+     подписи стоят ровно под ползунком. */
+  --range-output-w: 84px;
+  --range-thumb-half: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--range-output-w);
+  column-gap: var(--space-3);
+  row-gap: 2px;
   align-items: center;
-  gap: var(--space-3);
 }
 .range-row input[type="range"] {
-  flex: 1;
+  width: 100%;
+  min-width: 0;
+  /* Сброс UA-отступа: иначе трек шире колонки и шкала съезжает на пару пикселей. */
+  margin: 0;
   accent-color: var(--accent);
 }
 .range-output {
-  min-width: 84px;
   text-align: right;
   font-family: var(--font-mono);
   font-size: var(--text-md);
 }
 .slider-ticks {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 2px;
+  position: relative;
+  grid-column: 1;
+  /* margin по половине ползунка: проценты в left считаются от хода ползунка,
+     а не от краёв трека. */
+  height: 1.25em;
+  margin-inline: var(--range-thumb-half);
   font-size: var(--text-2xs);
+  line-height: 1.25;
   color: var(--ink-500);
   font-family: var(--font-mono);
+}
+.slider-ticks span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
 }
 .summary-rows {
   display: flex;

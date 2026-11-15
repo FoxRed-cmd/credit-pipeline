@@ -8,7 +8,7 @@ import type {
   IncomeConfirmation,
   UpsertBorrowerProfileRequest,
 } from "./api/generated";
-import { parseAmount } from "./format";
+import { formatAmountInput, parseAmount } from "./format";
 
 export const EMPLOYMENT_LABELS: Record<EmploymentType, string> = {
   PERMANENT: "По трудовому договору, бессрочный",
@@ -77,11 +77,11 @@ const EMPTY: BorrowerFormValues = {
 
 function toFormValues(profile: BorrowerProfileDto): BorrowerFormValues {
   return {
-    monthlyIncome: String(profile.monthlyIncome),
+    monthlyIncome: formatAmountInput(profile.monthlyIncome),
     incomeConfirmation: profile.incomeConfirmation,
     employmentType: profile.employmentType,
     employmentStartDate: profile.employmentStartDate?.toISOString().slice(0, 10) ?? "",
-    existingMonthlyPayments: String(profile.existingMonthlyPayments),
+    existingMonthlyPayments: formatAmountInput(profile.existingMonthlyPayments),
   };
 }
 

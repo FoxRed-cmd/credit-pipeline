@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
 import {
@@ -20,6 +20,7 @@ import {
   useBorrowerProfileForm,
   type BorrowerFormValues,
 } from "../borrowerProfile";
+import { AmountInput } from "../components/AmountInput";
 import { BorrowerProfileFields } from "../components/BorrowerProfileFields";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
 import { Field } from "../components/Field";
@@ -29,7 +30,13 @@ import { PageHeader } from "../components/PageChrome";
 import { ProfileRequiredNotice } from "../components/ProfileRequiredNotice";
 import { ProfileDocumentLibrary } from "../components/ProfileDocumentLibrary";
 import { missingRequiredTypes } from "../documents";
-import { formatAmountInput, formatMoney, formatPercent, parseAmount } from "../format";
+import {
+  finalizeAmountInput,
+  formatAmountInput,
+  formatMoney,
+  formatPercent,
+  parseAmount,
+} from "../format";
 import { MAX_AMOUNT, MAX_TERM_MONTHS, MIN_TERM_MONTHS } from "../applicationLimits";
 import { annuityPayment, RATE_RANGE } from "../loan";
 import { DOCUMENT_TYPE_LABELS } from "../status";
@@ -66,6 +73,17 @@ const STEP_LABELS: Record<Step, string> = {
 };
 
 const RATE_TEXT = formatPercent(RATE_RANGE.min);
+
+const NEW_APPLICATION_DESCRIPTION =
+  "Заполните условия и анкету заёмщика — кредитное решение придёт после отправки.";
+
+/** Отметки на шкале срока: границы и круглые значения. */
+const TERM_TICK_MONTHS = [MIN_TERM_MONTHS, 24, 48, MAX_TERM_MONTHS];
+
+/** Положение отметки на шкале, в процентах от её ширины. */
+function termTickOffset(months: number): number {
+  return ((months - MIN_TERM_MONTHS) / (MAX_TERM_MONTHS - MIN_TERM_MONTHS)) * 100;
+}
 
 export function NewApplicationPage() {
   const { data: me, isPending, error, refetch } = useMe();
@@ -277,24 +295,17 @@ export function NewApplicationPage() {
   if (!me?.clientProfile || profileRequired) {
     return (
       <>
-        <PageHeader
-          title="Новая заявка"
-          description="Заполните условия и анкету заёмщика. Скоринг выполнится сразу после отправки."
-        />
+        <PageHeader title="Новая заявка" description={NEW_APPLICATION_DESCRIPTION} />
         <ProfileRequiredNotice />
       </>
     );
   }
 
-  const amountField = termsForm.register("amount");
   const backDisabled = savingBorrower || savingDraft || submitting;
 
   return (
     <>
-      <PageHeader
-        title="Новая заявка"
-        description="Заполните условия и анкету заёмщика. Скоринг выполнится сразу после отправки."
-      />
+      <PageHeader title="Новая заявка" description={NEW_APPLICATION_DESCRIPTION} />
 
       <Stepper step={step} />
 
@@ -340,23 +351,25 @@ export function NewApplicationPage() {
                     error={termsForm.formState.errors.amount?.message}
                   >
                     <div className="input-affix">
-                      <input
-                        id="amount"
-                        className="input"
-                        type="text"
-                        inputMode="decimal"
-                        autoComplete="off"
-                        placeholder="300 000,00"
-                        {...amountField}
-                        onBlur={(event) => {
-                          amountField.onBlur(event);
-                          const value = parseAmount(event.target.value);
-                          if (Number.isFinite(value) && value > 0) {
-                            termsForm.setValue("amount", formatAmountInput(value), {
-                              shouldValidate: true,
-                            });
-                          }
-                        }}
+                      <Controller
+                        control={termsForm.control}
+                        name="amount"
+                        render={({ field }) => (
+                          <AmountInput
+                            id="amount"
+                            name={field.name}
+                            ref={field.ref}
+                            placeholder="300 000,00"
+                            value={field.value}
+                            onChange={field.onChange}
+                            onBlur={() => {
+                              field.onBlur();
+                              termsForm.setValue("amount", finalizeAmountInput(field.value), {
+                                shouldValidate: true,
+                              });
+                            }}
+                          />
+                        )}
                       />
                       <span className="input-affix__unit">₽</span>
                     </div>
@@ -382,12 +395,13 @@ export function NewApplicationPage() {
                       <output className="range-output" htmlFor="termMonths">
                         {termsValues.termMonths} мес.
                       </output>
-                    </div>
-                    <div className="slider-ticks">
-                      <span>{MIN_TERM_MONTHS}</span>
-                      <span>24</span>
-                      <span>48</span>
-                      <span>{MAX_TERM_MONTHS}</span>
+                      <div className="slider-ticks" aria-hidden="true">
+                        {TERM_TICK_MONTHS.map((months) => (
+                          <span key={months} style={{ left: `${termTickOffset(months)}%` }}>
+                            {months}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   </Field>
 
@@ -433,7 +447,7 @@ export function NewApplicationPage() {
                   Анкета заёмщика
                 </h2>
                 <p className="meta" style={{ marginBottom: "var(--space-5)" }}>
-                  Данные нужны для расчёта скорингового балла и показателя долговой нагрузки.
+                  Доход и занятость попадут в анкету заёмщика.
                 </p>
                 <BorrowerProfileFields form={borrowerForm} />
 
@@ -558,7 +572,7 @@ export function NewApplicationPage() {
           </div>
           <div style={{ marginTop: "var(--space-5)" }}>
             <Notice>
-              Итоговая ставка зависит от скорингового балла и может отличаться от предварительной.
+              Расчёт предварительный: точные условия банк подтвердит при рассмотрении заявки.
             </Notice>
           </div>
         </aside>

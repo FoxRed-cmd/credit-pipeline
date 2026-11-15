@@ -51,6 +51,76 @@ export function formatAmountInput(value: number | null | undefined): string {
   });
 }
 
+/** Значение поля суммы и позиция каретки после форматирования. */
+export interface AmountTyping {
+  value: string;
+  caret: number;
+}
+
+/**
+ * Живое форматирование суммы при вводе: «87000» → «87 000», копейки — через запятую.
+ * Дробная часть после запятой ограничена двумя знаками; «,00» дописывает
+ * {@link finalizeAmountInput} при уходе из поля.
+ */
+export function formatAmountTyping(raw: string, caret = raw.length): AmountTyping {
+  const cleaned = raw.replace(/[^\d.,]/g, "");
+  const value = groupAmount(cleaned);
+  return { value, caret: amountCaret(value, countAmountSignificant(raw.slice(0, caret))) };
+}
+
+/** Дописывает копейки в сумму при уходе из поля; пустое поле остаётся пустым. */
+export function finalizeAmountInput(value: string): string {
+  return value.trim() === "" ? "" : formatAmountInput(parseAmount(value));
+}
+
+/** Сколько значащих символов (цифр и запятой) в строке: по ним возвращается каретка. */
+function countAmountSignificant(value: string): number {
+  return value.replace(/[^\d,]/g, "").length;
+}
+
+function amountCaret(formatted: string, significant: number): number {
+  if (significant <= 0) {
+    return 0;
+  }
+  let seen = 0;
+  for (let index = 0; index < formatted.length; index += 1) {
+    if (/[\d,]/.test(formatted.charAt(index))) {
+      seen += 1;
+      if (seen === significant) {
+        return index + 1;
+      }
+    }
+  }
+  return formatted.length;
+}
+
+/** Разбивает цифры по разрядам, сохраняя введённые копейки. */
+function groupAmount(cleaned: string): string {
+  const commaAt = cleaned.indexOf(",");
+  const dotAt = cleaned.indexOf(".");
+  let decimalAt = -1;
+  if (commaAt !== -1 && dotAt !== -1) {
+    // «87,000.50»: при обоих разделителях копейки идут после последнего.
+    decimalAt = Math.max(cleaned.lastIndexOf(","), cleaned.lastIndexOf("."));
+  } else if (commaAt !== -1 || dotAt !== -1) {
+    const mark = commaAt !== -1 ? "," : ".";
+    decimalAt = cleaned.includes(mark, cleaned.indexOf(mark) + 1) ? -1 : cleaned.indexOf(mark);
+  }
+
+  const integer = digitsOnly(decimalAt === -1 ? cleaned : cleaned.slice(0, decimalAt)).replace(
+    /^0+(?=\d)/,
+    "",
+  );
+  const fraction = decimalAt === -1 ? null : digitsOnly(cleaned.slice(decimalAt + 1)).slice(0, 2);
+  const head = integer || (fraction === null ? "" : "0");
+  const grouped = head.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return fraction === null ? grouped : `${grouped},${fraction}`;
+}
+
+function digitsOnly(value: string): string {
+  return value.replace(/\D/g, "");
+}
+
 /** Проценты в русской записи: «15,00 %». */
 export function formatPercent(value: number | null | undefined, fractionDigits = 2): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {

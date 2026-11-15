@@ -6,7 +6,8 @@ import {
   today,
   type BorrowerFormValues,
 } from "../borrowerProfile";
-import { formatAmountInput, parseAmount } from "../format";
+import { finalizeAmountInput } from "../format";
+import { AmountInput } from "./AmountInput";
 import { Field } from "./Field";
 import { Notice } from "./Notice";
 
@@ -15,9 +16,9 @@ interface BorrowerProfileFieldsProps {
 }
 
 const INCOME_CONFIRMATION_HINTS: Record<keyof typeof INCOME_CONFIRMATION_LABELS, string> = {
-  CERTIFICATE: "Максимальный коэффициент доверия к доходу",
-  BANK_STATEMENT: "Средний коэффициент доверия",
-  DECLARED: "Минимальный коэффициент: доход не подтверждён",
+  CERTIFICATE: "Справка с места работы о доходах",
+  BANK_STATEMENT: "Выписка банка о поступлениях на счёт",
+  DECLARED: "Без документов, по данным анкеты",
 };
 
 export function BorrowerProfileFields({ form }: BorrowerProfileFieldsProps) {
@@ -30,8 +31,6 @@ export function BorrowerProfileFields({ form }: BorrowerProfileFieldsProps) {
   } = form;
   const employmentType = watch("employmentType");
   const unemployed = employmentType === "UNEMPLOYED";
-  const incomeField = register("monthlyIncome");
-  const existingField = register("existingMonthlyPayments");
 
   return (
     <div className="form-grid">
@@ -43,22 +42,26 @@ export function BorrowerProfileFields({ form }: BorrowerProfileFieldsProps) {
         error={errors.monthlyIncome?.message}
       >
         <div className="input-affix">
-          <input
-            id="monthlyIncome"
-            className="input"
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="90 000,00"
-            aria-invalid={Boolean(errors.monthlyIncome)}
-            {...incomeField}
-            onBlur={(event) => {
-              incomeField.onBlur(event);
-              if (event.target.value.trim() !== "") {
-                setValue("monthlyIncome", formatAmountInput(parseAmount(event.target.value)), {
-                  shouldValidate: true,
-                });
-              }
-            }}
+          <Controller
+            control={control}
+            name="monthlyIncome"
+            render={({ field }) => (
+              <AmountInput
+                id="monthlyIncome"
+                name={field.name}
+                ref={field.ref}
+                placeholder="90 000,00"
+                invalid={Boolean(errors.monthlyIncome)}
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={() => {
+                  field.onBlur();
+                  setValue("monthlyIncome", finalizeAmountInput(field.value), {
+                    shouldValidate: true,
+                  });
+                }}
+              />
+            )}
           />
           <span className="input-affix__unit">₽</span>
         </div>
@@ -72,24 +75,26 @@ export function BorrowerProfileFields({ form }: BorrowerProfileFieldsProps) {
         error={errors.existingMonthlyPayments?.message}
       >
         <div className="input-affix">
-          <input
-            id="existingMonthlyPayments"
-            className="input"
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="0"
-            aria-invalid={Boolean(errors.existingMonthlyPayments)}
-            {...existingField}
-            onBlur={(event) => {
-              existingField.onBlur(event);
-              if (event.target.value.trim() !== "") {
-                setValue(
-                  "existingMonthlyPayments",
-                  formatAmountInput(parseAmount(event.target.value)),
-                  { shouldValidate: true },
-                );
-              }
-            }}
+          <Controller
+            control={control}
+            name="existingMonthlyPayments"
+            render={({ field }) => (
+              <AmountInput
+                id="existingMonthlyPayments"
+                name={field.name}
+                ref={field.ref}
+                placeholder="0"
+                invalid={Boolean(errors.existingMonthlyPayments)}
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={() => {
+                  field.onBlur();
+                  setValue("existingMonthlyPayments", finalizeAmountInput(field.value), {
+                    shouldValidate: true,
+                  });
+                }}
+              />
+            )}
           />
           <span className="input-affix__unit">₽</span>
         </div>
@@ -179,8 +184,8 @@ export function BorrowerProfileFields({ form }: BorrowerProfileFieldsProps) {
 
       {unemployed ? (
         <div className="span-2">
-          <Notice title="Стаж не учитывается">
-            <p>Для типа занятости «Не работает» дата начала занятости не требуется.</p>
+          <Notice title="Дата начала занятости не нужна">
+            <p>Для этого типа занятости поле не заполняется.</p>
           </Notice>
         </div>
       ) : null}
