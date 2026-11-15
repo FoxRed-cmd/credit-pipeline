@@ -279,7 +279,6 @@ export function AppShell({ nav }: AppShellProps) {
 
 const CLIENT_NAV: NavItem[] = [
   { to: "/my/applications", label: "Мои заявки", icon: "list", group: "Работа с заявками" },
-  { to: "/my/applications/new", label: "Новая заявка", icon: "plus", group: "Работа с заявками" },
   { to: "/profile", label: "Профиль", icon: "user", group: "Работа с заявками" },
   { to: "/notifications", label: "Уведомления", icon: "bell", group: "Сервис" },
 ];
