@@ -10,51 +10,103 @@ import {
   ROLE_LABEL,
   type AppRole,
 } from "../auth/keycloak";
+import { BrandMark } from "../components/BrandMark";
+import { Icon, type IconName } from "../components/Icon";
+import { formatInitials } from "../format";
 import { useNotificationsRealtime } from "../notifications/notificationsContext";
+import { ClientCrumbContext } from "./ClientCrumbContext";
 
 export interface NavItem {
   to: string;
   label: string;
+  icon?: IconName;
+  group?: string;
 }
 
 interface AppShellProps {
   nav: NavItem[];
 }
 
-function BrandMark() {
-  return (
-    <span className="brand-mark" aria-hidden="true">
-      <span />
-      <span />
-      <span />
-      <span />
-    </span>
-  );
+interface Claims {
+  email?: string;
+  name?: string;
+  given_name?: string;
+  family_name?: string;
 }
 
-function MenuIcon() {
-  return (
-    <svg className="od-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M4 6h16M4 12h16M4 18h16" />
-    </svg>
-  );
+function readClaims(): Claims {
+  return (keycloak.tokenParsed ?? {}) as Claims;
 }
 
-function BellIcon() {
-  return (
-    <svg className="od-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-      <path d="M13.7 21a2 2 0 0 1-3.4 0" />
-    </svg>
-  );
+function displayNameOf(claims: Claims): string {
+  const full = [claims.given_name, claims.family_name].filter(Boolean).join(" ");
+  return claims.name?.trim() || full || claims.email || "Гость";
 }
 
-function ExitIcon() {
+interface Crumb {
+  label: string;
+  to?: string;
+}
+
+/** Хлебные крошки клиента: раздел и текущая страница, как в прототипе. */
+function clientCrumbs(pathname: string, detail?: string): { section?: Crumb; current: string } {
+  const applications: Crumb = { label: "Мои заявки", to: "/my/applications" };
+  if (pathname === "/my/applications/new") {
+    return { section: applications, current: "Новая заявка" };
+  }
+  if (/^\/my\/applications\/[^/]+/.test(pathname)) {
+    return { section: applications, current: detail || "Заявка" };
+  }
+  if (pathname === "/my/applications") {
+    return { current: applications.label };
+  }
+  if (pathname.startsWith("/profile")) {
+    return { current: "Профиль" };
+  }
+  if (pathname.startsWith("/notifications")) {
+    return { current: "Уведомления" };
+  }
+  return { current: "" };
+}
+
+function groupedNav(nav: NavItem[]): Array<{ label: string; items: NavItem[] }> {
+  const groups: Array<{ label: string; items: NavItem[] }> = [];
+  for (const item of nav) {
+    const label = item.group ?? "Разделы";
+    const group = groups.find((candidate) => candidate.label === label);
+    if (group) {
+      group.items.push(item);
+    } else {
+      groups.push({ label, items: [item] });
+    }
+  }
+  return groups;
+}
+
+function NavItemLink({
+  item,
+  current,
+  unread,
+  onNavigate,
+}: {
+  item: NavItem;
+  current: boolean;
+  unread: number;
+  onNavigate: () => void;
+}) {
   return (
-    <svg className="od-icon od-icon--sm" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-      <path d="m16 17 5-5-5-5M21 12H9" />
-    </svg>
+    <NavLink
+      to={item.to}
+      className="nav-link"
+      aria-current={current ? "page" : undefined}
+      onClick={onNavigate}
+    >
+      {item.icon ? <Icon name={item.icon} /> : null}
+      <span className="grow">{item.label}</span>
+      {item.to === "/notifications" && unread > 0 ? (
+        <span className="counter">{unread}</span>
+      ) : null}
+    </NavLink>
   );
 }
 
@@ -63,14 +115,23 @@ export function AppShell({ nav }: AppShellProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const role = currentRole();
-  const email = (keycloak.tokenParsed as { email?: string } | undefined)?.email ?? "";
+  const claims = readClaims();
+  const email = claims.email ?? "";
   const home = role ? ROLE_HOME[role] : "/";
   const { data: notifications } = useNotifications();
   const { connectionState } = useNotificationsRealtime();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [clientDetail, setClientDetail] = useState<string | undefined>(undefined);
   const unread = notifications?.content.filter((item) => item.readAt == null).length ?? 0;
   const current = [...nav].reverse().find((item) => location.pathname.startsWith(item.to));
-  const initials = email ? email.slice(0, 2).toUpperCase() : "КП";
+  const isClient = role === "CLIENT";
+  const displayName = isClient ? displayNameOf(claims) : email || "Гость";
+  const initials = isClient
+    ? formatInitials(displayName)
+    : email
+      ? email.slice(0, 2).toUpperCase()
+      : "КП";
+  const trail = clientCrumbs(location.pathname, clientDetail);
 
   const handleLogout = async () => {
     queryClient.clear();
@@ -96,23 +157,20 @@ export function AppShell({ nav }: AppShellProps) {
         </Link>
 
         <nav className="sidebar__nav">
-          <div className="sidebar__group">
-            <div className="sidebar__group-label">Разделы</div>
-            {nav.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className="nav-link"
-                aria-current={current?.to === item.to ? "page" : undefined}
-                onClick={() => setMenuOpen(false)}
-              >
-                <span className="grow">{item.label}</span>
-                {item.to === "/notifications" && unread > 0 ? (
-                  <span className="counter">{unread}</span>
-                ) : null}
-              </NavLink>
-            ))}
-          </div>
+          {groupedNav(nav).map((group) => (
+            <div className="sidebar__group" key={group.label}>
+              <div className="sidebar__group-label">{group.label}</div>
+              {group.items.map((item) => (
+                <NavItemLink
+                  key={item.to}
+                  item={item}
+                  current={current?.to === item.to}
+                  unread={unread}
+                  onNavigate={() => setMenuOpen(false)}
+                />
+              ))}
+            </div>
+          ))}
         </nav>
 
         <div className="sidebar__foot">
@@ -121,8 +179,10 @@ export function AppShell({ nav }: AppShellProps) {
               {initials}
             </span>
             <span className="grow">
-              <span className="side-user__name">{email || "Гость"}</span>
-              <span className="side-user__mail">{role ? ROLE_LABEL[role] : "Без роли"}</span>
+              <span className="side-user__name">{displayName}</span>
+              <span className="side-user__mail">
+                {isClient ? email || ROLE_LABEL[role] : role ? ROLE_LABEL[role] : "Без роли"}
+              </span>
             </span>
             <button
               type="button"
@@ -131,7 +191,7 @@ export function AppShell({ nav }: AppShellProps) {
               title="Выйти"
               onClick={() => void handleLogout()}
             >
-              <ExitIcon />
+              <Icon name="logout" size={isClient ? undefined : "sm"} />
             </button>
           </div>
         </div>
@@ -152,17 +212,29 @@ export function AppShell({ nav }: AppShellProps) {
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((value) => !value)}
           >
-            <MenuIcon />
+            <Icon name="menu" />
           </button>
-          <div className="topbar__crumbs">
-            <Link to={home}>Кредитный конвейер</Link>
-            {current ? (
-              <>
-                <span aria-hidden="true">/</span>
-                <span className="topbar__current">{current.label}</span>
-              </>
-            ) : null}
-          </div>
+          {isClient ? (
+            <div className="topbar__crumbs">
+              {trail.section ? (
+                <>
+                  <Link to={trail.section.to ?? "/"}>{trail.section.label}</Link>
+                  <Icon name="chevron-right" size="sm" />
+                </>
+              ) : null}
+              <span className="topbar__current">{trail.current}</span>
+            </div>
+          ) : (
+            <div className="topbar__crumbs">
+              <Link to={home}>Кредитный конвейер</Link>
+              {current ? (
+                <>
+                  <span aria-hidden="true">/</span>
+                  <span className="topbar__current">{current.label}</span>
+                </>
+              ) : null}
+            </div>
+          )}
           <div className="topbar__right">
             <span
               className={`conn${connectionState === "online" ? "" : " conn--off"}`}
@@ -181,26 +253,35 @@ export function AppShell({ nav }: AppShellProps) {
               aria-label={`Уведомления${unread > 0 ? `: ${unread} новых` : ""}`}
               title="Уведомления"
             >
-              <BellIcon />
+              <Icon name="bell" />
               {unread > 0 ? <span className="topbar__badge">{unread}</span> : null}
             </Link>
           </div>
         </header>
 
         <main className="content">
-          <Outlet />
+          {isClient ? (
+            <ClientCrumbContext.Provider value={setClientDetail}>
+              <Outlet />
+            </ClientCrumbContext.Provider>
+          ) : (
+            <Outlet />
+          )}
         </main>
 
-        <footer className="app-footer">ВИВТ · курсовая работа · кредитный конвейер</footer>
+        {isClient ? null : (
+          <footer className="app-footer">ВИВТ · курсовая работа · кредитный конвейер</footer>
+        )}
       </div>
     </div>
   );
 }
 
 const CLIENT_NAV: NavItem[] = [
-  { to: "/my/applications", label: "Мои заявки" },
-  { to: "/profile", label: "Профиль" },
-  { to: "/notifications", label: "Уведомления" },
+  { to: "/my/applications", label: "Мои заявки", icon: "list", group: "Работа с заявками" },
+  { to: "/my/applications/new", label: "Новая заявка", icon: "plus", group: "Работа с заявками" },
+  { to: "/profile", label: "Профиль", icon: "user", group: "Работа с заявками" },
+  { to: "/notifications", label: "Уведомления", icon: "bell", group: "Сервис" },
 ];
 
 const OFFICER_NAV: NavItem[] = [

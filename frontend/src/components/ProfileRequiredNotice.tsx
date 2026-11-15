@@ -1,17 +1,18 @@
-import { Alert } from "react-bootstrap";
 import { Link } from "react-router-dom";
+import { Notice } from "./Notice";
 
 export function ProfileRequiredNotice() {
   return (
-    <Alert variant="warning" className="profile-required">
-      <Alert.Heading>Сначала заполните профиль</Alert.Heading>
-      <p className="mb-3">
+    <Notice variant="warn" title="Профиль не заполнен">
+      <p>
         Без профиля клиента нельзя создать заявку: паспортные данные и телефон нужны для проверки
         документов и подтверждения личности перед подписанием.
       </p>
-      <Link className="btn btn-warning" to="/profile">
-        Заполнить профиль
-      </Link>
-    </Alert>
+      <div style={{ marginTop: "var(--space-3)" }}>
+        <Link className="btn btn--primary btn--sm" to="/profile">
+          Заполнить профиль
+        </Link>
+      </div>
+    </Notice>
   );
 }

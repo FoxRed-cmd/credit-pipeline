@@ -40,6 +40,32 @@ export function formatMoneyCompact(value: number | null | undefined): string {
   return formatMoney(value);
 }
 
+/** Сумма для редактируемого поля: «450 000,00» без знака валюты. */
+export function formatAmountInput(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return "";
+  }
+  return value.toLocaleString("ru-RU", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+/** Проценты в русской записи: «15,00 %». */
+export function formatPercent(value: number | null | undefined, fractionDigits = 2): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return "—";
+  }
+  return `${value.toFixed(fractionDigits).replace(".", ",")} %`;
+}
+
+/** Инициалы для аватара: «Анна Соколова» → «АС». */
+export function formatInitials(value: string): string {
+  const parts = value.split(/[\s@._-]+/).filter(Boolean);
+  const letters = parts.slice(0, 2).map((part) => part.charAt(0));
+  return (letters.join("") || "КП").toUpperCase();
+}
+
 const TIME_PLURAL_FORMS = {
   minutes: ["минуту", "минуты", "минут"],
   hours: ["час", "часа", "часов"],

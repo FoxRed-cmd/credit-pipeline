@@ -1,9 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { Alert, Button, Card, Col, Form, Row } from "react-bootstrap";
+import { Fragment, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { z } from "zod";
 import {
   attachProfileDocuments,
@@ -23,11 +22,14 @@ import {
 } from "../borrowerProfile";
 import { BorrowerProfileFields } from "../components/BorrowerProfileFields";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
+import { Field } from "../components/Field";
+import { Icon } from "../components/Icon";
+import { Notice } from "../components/Notice";
 import { PageHeader } from "../components/PageChrome";
 import { ProfileRequiredNotice } from "../components/ProfileRequiredNotice";
 import { ProfileDocumentLibrary } from "../components/ProfileDocumentLibrary";
 import { missingRequiredTypes } from "../documents";
-import { formatMoney, parseAmount } from "../format";
+import { formatAmountInput, formatMoney, formatPercent, parseAmount } from "../format";
 import { MAX_AMOUNT, MAX_TERM_MONTHS, MIN_TERM_MONTHS } from "../applicationLimits";
 import { annuityPayment, RATE_RANGE } from "../loan";
 import { DOCUMENT_TYPE_LABELS } from "../status";
@@ -63,6 +65,8 @@ const STEP_LABELS: Record<Step, string> = {
   3: "Документы",
 };
 
+const RATE_TEXT = formatPercent(RATE_RANGE.min);
+
 export function NewApplicationPage() {
   const { data: me, isPending, error, refetch } = useMe();
   const loadProblem = useProblem(error);
@@ -72,7 +76,6 @@ export function NewApplicationPage() {
 
   const [step, setStep] = useState<Step>(1);
   const [applicationId, setApplicationId] = useState<number | null>(null);
-  const [applicationNumber, setApplicationNumber] = useState<string | null>(null);
   const [selectedDocumentIds, setSelectedDocumentIds] = useState<number[] | null>(null);
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [profileRequired, setProfileRequired] = useState(false);
@@ -82,7 +85,11 @@ export function NewApplicationPage() {
 
   const termsForm = useForm<ApplicationFormValues>({
     resolver: zodResolver(applicationSchema),
-    defaultValues: { amount: "450000", termMonths: "36", purpose: "" },
+    defaultValues: {
+      amount: formatAmountInput(450000),
+      termMonths: "36",
+      purpose: "",
+    },
   });
   const borrowerForm = useBorrowerProfileForm();
   const termsValues = useWatch({ control: termsForm.control }) as ApplicationFormValues;
@@ -91,8 +98,9 @@ export function NewApplicationPage() {
 
   const amount = parseAmount(termsValues.amount);
   const months = Number(termsValues.termMonths);
-  const minPayment = annuityPayment(amount, months, RATE_RANGE.min);
-  const maxPayment = annuityPayment(amount, months, RATE_RANGE.max);
+  const validTerms = Number.isFinite(amount) && amount > 0 && Number.isFinite(months) && months > 0;
+  const monthlyPayment = validTerms ? annuityPayment(amount, months, RATE_RANGE.min) : NaN;
+  const totalPayment = Number.isFinite(monthlyPayment) ? monthlyPayment * months : NaN;
 
   // Все документы профиля отмечены заранее: клиенту не нужно выбирать файлы вручную.
   const effectiveSelectedDocumentIds =
@@ -135,7 +143,6 @@ export function NewApplicationPage() {
       setProblem(null);
       setProfileRequired(false);
       setApplicationId(application.id);
-      setApplicationNumber(application.number);
       setStep(2);
     },
     onError: async (mutationError) => {
@@ -171,7 +178,41 @@ export function NewApplicationPage() {
     }
   };
 
+  const saveDraftFromTerms = (values: ApplicationFormValues) => {
+    setSavingDraft(true);
+    setProblem(null);
+    const request = {
+      amount: parseAmount(values.amount),
+      termMonths: Number(values.termMonths),
+      purpose: values.purpose.trim(),
+    };
+    const pending =
+      applicationId === null
+        ? createApplication(request)
+        : updateApplication(applicationId, request);
+    pending
+      .then((application) => {
+        setApplicationId(application.id);
+        refresh();
+        navigate(`/my/applications/${application.id}`);
+      })
+      .catch(async (mutationError) => {
+        const parsed = await readProblem(mutationError);
+        if (parsed.type === "/errors/profile-required") {
+          setProfileRequired(true);
+          return;
+        }
+        setProblem(parsed);
+        applyFieldErrors(parsed, termsForm.setError);
+      })
+      .finally(() => setSavingDraft(false));
+  };
+
   const handleSaveDraft = () => {
+    if (step === 1) {
+      void termsForm.handleSubmit(saveDraftFromTerms)();
+      return;
+    }
     if (applicationId === null) {
       setSavingDraft(false);
       return;
@@ -236,208 +277,292 @@ export function NewApplicationPage() {
   if (!me?.clientProfile || profileRequired) {
     return (
       <>
-        <PageHeader eyebrow="Новая заявка" title="Нужен профиль" />
+        <PageHeader
+          title="Новая заявка"
+          description="Заполните условия и анкету заёмщика. Скоринг выполнится сразу после отправки."
+        />
         <ProfileRequiredNotice />
       </>
     );
   }
 
+  const amountField = termsForm.register("amount");
+  const backDisabled = savingBorrower || savingDraft || submitting;
+
   return (
     <>
       <PageHeader
-        eyebrow={`Шаг ${step} из 3`}
-        title={STEP_LABELS[step]}
-        description={
-          step === 1
-            ? "Сумма, срок и цель. Платёж и ставка уточнятся после скоринга."
-            : step === 2
-              ? applicationNumber
-                ? `Заявка ${applicationNumber}. Без анкеты скоринг и ПДН не считаются.`
-                : "Без анкеты скоринг и ПДН не считаются."
-              : "Проверьте пакет документов. Он собирается до отправки заявки — догружать после не придётся."
-        }
-        actions={
-          <Link className="btn btn-outline-secondary" to="/my/applications">
-            К моим заявкам
-          </Link>
-        }
+        title="Новая заявка"
+        description="Заполните условия и анкету заёмщика. Скоринг выполнится сразу после отправки."
       />
 
       <Stepper step={step} />
 
       {problem ? (
-        <Alert variant="danger">
-          <strong>{problem.title}.</strong> {problem.detail}
-          {problem.missingDocuments?.length ? (
-            <div className="mt-2">
-              Не хватает:{" "}
-              <strong>
-                {problem.missingDocuments
-                  .map((type) => DOCUMENT_TYPE_LABELS[type] ?? type)
-                  .join(", ")}
-              </strong>
-              .
-            </div>
-          ) : null}
-        </Alert>
-      ) : null}
-
-      {step === 1 ? (
-        <Row className="g-4">
-          <Col lg={7}>
-            <Card className="form-card">
-              <Card.Body>
-                <Form
-                  noValidate
-                  onSubmit={termsForm.handleSubmit((values) => saveTerms.mutate(values))}
-                >
-                  <Form.Group controlId="amount" className="mb-3">
-                    <Form.Label>Сумма, ₽</Form.Label>
-                    <Form.Control
-                      inputMode="decimal"
-                      isInvalid={Boolean(termsForm.formState.errors.amount)}
-                      {...termsForm.register("amount")}
-                    />
-                    <Form.Control.Feedback type="invalid">
-                      {termsForm.formState.errors.amount?.message}
-                    </Form.Control.Feedback>
-                  </Form.Group>
-
-                  <Form.Group controlId="termMonths" className="mb-3">
-                    <div className="d-flex justify-content-between">
-                      <Form.Label>Срок</Form.Label>
-                      <strong className="mono">{termsValues.termMonths} мес.</strong>
-                    </div>
-                    <Form.Range min={6} max={84} step={1} {...termsForm.register("termMonths")} />
-                    <Form.Control.Feedback type="invalid">
-                      {termsForm.formState.errors.termMonths?.message}
-                    </Form.Control.Feedback>
-                  </Form.Group>
-
-                  <Form.Group controlId="purpose">
-                    <Form.Label>Цель кредита</Form.Label>
-                    <Form.Control
-                      as="textarea"
-                      rows={3}
-                      isInvalid={Boolean(termsForm.formState.errors.purpose)}
-                      placeholder="Например, ремонт квартиры"
-                      {...termsForm.register("purpose")}
-                    />
-                    <Form.Control.Feedback type="invalid">
-                      {termsForm.formState.errors.purpose?.message}
-                    </Form.Control.Feedback>
-                  </Form.Group>
-
-                  <div className="form-actions">
-                    <Button type="submit" disabled={saveTerms.isPending}>
-                      {saveTerms.isPending ? "Сохраняем…" : "Далее — анкета"}
-                    </Button>
-                    <Link className="btn btn-outline-secondary" to="/my/applications">
-                      Отмена
-                    </Link>
-                  </div>
-                </Form>
-              </Card.Body>
-            </Card>
-          </Col>
-          <Col lg={5}>
-            <CalculationCard
-              minPayment={minPayment}
-              maxPayment={maxPayment}
-              amount={amount}
-              months={months}
-            />
-          </Col>
-        </Row>
-      ) : null}
-
-      {step === 2 ? (
-        <Card className="form-card">
-          <Card.Body>
-            <BorrowerProfileFields form={borrowerForm} />
-            <div className="form-actions">
-              <Button
-                variant="outline-secondary"
-                onClick={() => setStep(1)}
-                disabled={savingBorrower || savingDraft || submitting}
-              >
-                Назад
-              </Button>
-              <Button
-                variant="outline-primary"
-                onClick={handleSaveDraft}
-                disabled={savingBorrower || savingDraft || submitting}
-              >
-                {savingDraft ? "Сохраняем…" : "Сохранить черновик"}
-              </Button>
-              <Button
-                onClick={() => void borrowerForm.handleSubmit(continueToDocuments)()}
-                disabled={!borrowerReady || savingBorrower || savingDraft || submitting}
-              >
-                {savingBorrower ? "Сохраняем анкету…" : "Далее — документы"}
-              </Button>
-            </div>
-            {!borrowerReady ? (
-              <p className="form-hint mt-3 mb-0">Заполните анкету, чтобы перейти к документам.</p>
-            ) : null}
-          </Card.Body>
-        </Card>
-      ) : null}
-
-      {step === 3 ? (
-        <Card className="form-card">
-          <Card.Body>
-            <div className="ds-row ds-row--between ds-row--top mb-4">
-              <div>
-                <h2 className="h4">Пакет документов</h2>
-                <p className="meta mb-0">
-                  Отмечены документы из профиля — они подтянутся в заявку автоматически. Можно снять
-                  отметку или добавить новый файл.
-                </p>
-              </div>
-              <span className={`badge badge--${documentsReady ? "ok" : "warn"}`}>
-                <span className="badge__dot" aria-hidden="true" />
-                {documentsReady ? "Пакет полон" : "Пакет неполный"}
-              </span>
-            </div>
-
-            <ProfileDocumentLibrary
-              selectable
-              selectedIds={effectiveSelectedDocumentIds}
-              onSelectionChange={setSelectedDocumentIds}
-            />
-
-            <div className="form-actions">
-              <Button
-                variant="outline-secondary"
-                onClick={() => setStep(2)}
-                disabled={savingDraft || submitting}
-              >
-                Назад
-              </Button>
-              <Button
-                variant="outline-primary"
-                onClick={handleSaveDraft}
-                disabled={savingDraft || submitting}
-              >
-                {savingDraft ? "Сохраняем…" : "Сохранить черновик"}
-              </Button>
-              <Button
-                onClick={() => void submitDraft()}
-                disabled={!documentsReady || submitting || savingDraft}
-              >
-                {submitting ? "Отправляем…" : "Отправить заявку"}
-              </Button>
-            </div>
-            {!documentsReady ? (
-              <p className="form-hint mt-3 mb-0">
-                Отметьте или загрузите:{" "}
-                {missingDocuments.map((type) => DOCUMENT_TYPE_LABELS[type]).join(", ")}.
+        <div className="mb-4">
+          <Notice variant="danger" title={problem.title}>
+            <p>{problem.detail}</p>
+            {problem.missingDocuments?.length ? (
+              <p>
+                Не хватает:{" "}
+                <strong>
+                  {problem.missingDocuments
+                    .map((type) => DOCUMENT_TYPE_LABELS[type] ?? type)
+                    .join(", ")}
+                </strong>
+                .
               </p>
             ) : null}
-          </Card.Body>
-        </Card>
+          </Notice>
+        </div>
       ) : null}
+
+      <div className="split split--wide-aside">
+        <div className="panel">
+          <div className="panel__body">
+            {step === 1 ? (
+              <form
+                noValidate
+                onSubmit={termsForm.handleSubmit((values) => saveTerms.mutate(values))}
+              >
+                <h2 className="title-lg" style={{ marginBottom: "var(--space-1)" }}>
+                  Параметры кредита
+                </h2>
+                <p className="meta" style={{ marginBottom: "var(--space-5)" }}>
+                  Сумма, срок и цель попадут в кредитное решение и договор.
+                </p>
+                <div className="form-grid">
+                  <Field
+                    id="amount"
+                    label="Сумма кредита"
+                    required
+                    hint={`До ${MAX_AMOUNT.toLocaleString("ru-RU")} ₽ · копейки через запятую`}
+                    error={termsForm.formState.errors.amount?.message}
+                  >
+                    <div className="input-affix">
+                      <input
+                        id="amount"
+                        className="input"
+                        type="text"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        placeholder="300 000,00"
+                        {...amountField}
+                        onBlur={(event) => {
+                          amountField.onBlur(event);
+                          const value = parseAmount(event.target.value);
+                          if (Number.isFinite(value) && value > 0) {
+                            termsForm.setValue("amount", formatAmountInput(value), {
+                              shouldValidate: true,
+                            });
+                          }
+                        }}
+                      />
+                      <span className="input-affix__unit">₽</span>
+                    </div>
+                  </Field>
+
+                  <Field
+                    id="termMonths"
+                    label="Срок"
+                    required
+                    hint="От 6 до 84 месяцев"
+                    error={termsForm.formState.errors.termMonths?.message}
+                  >
+                    <div className="range-row">
+                      <input
+                        type="range"
+                        id="termMonths"
+                        min={MIN_TERM_MONTHS}
+                        max={MAX_TERM_MONTHS}
+                        step={1}
+                        aria-label="Срок кредита в месяцах"
+                        {...termsForm.register("termMonths")}
+                      />
+                      <output className="range-output" htmlFor="termMonths">
+                        {termsValues.termMonths} мес.
+                      </output>
+                    </div>
+                    <div className="slider-ticks">
+                      <span>{MIN_TERM_MONTHS}</span>
+                      <span>24</span>
+                      <span>48</span>
+                      <span>{MAX_TERM_MONTHS}</span>
+                    </div>
+                  </Field>
+
+                  <div className="span-2">
+                    <Field
+                      id="purpose"
+                      label="Цель кредита"
+                      required
+                      hint="Коротко опишите назначение, 5–255 символов"
+                      error={termsForm.formState.errors.purpose?.message}
+                    >
+                      <textarea
+                        className="textarea"
+                        id="purpose"
+                        rows={3}
+                        placeholder="Например, ремонт квартиры"
+                        {...termsForm.register("purpose")}
+                      />
+                    </Field>
+                  </div>
+                </div>
+
+                <div className="form-actions">
+                  <button
+                    type="button"
+                    className="btn btn--secondary"
+                    onClick={handleSaveDraft}
+                    disabled={backDisabled}
+                  >
+                    {savingDraft ? "Сохраняем…" : "Сохранить черновик"}
+                  </button>
+                  <button type="submit" className="btn btn--primary" disabled={saveTerms.isPending}>
+                    Далее
+                    <Icon name="arrow-right" size="sm" />
+                  </button>
+                </div>
+              </form>
+            ) : null}
+
+            {step === 2 ? (
+              <form noValidate onSubmit={borrowerForm.handleSubmit(continueToDocuments)}>
+                <h2 className="title-lg" style={{ marginBottom: "var(--space-1)" }}>
+                  Анкета заёмщика
+                </h2>
+                <p className="meta" style={{ marginBottom: "var(--space-5)" }}>
+                  Данные нужны для расчёта скорингового балла и показателя долговой нагрузки.
+                </p>
+                <BorrowerProfileFields form={borrowerForm} />
+
+                <div className="form-actions">
+                  <div className="ds-row ds-row--wrap">
+                    <button
+                      type="button"
+                      className="btn btn--ghost"
+                      onClick={() => setStep(1)}
+                      disabled={backDisabled}
+                    >
+                      <Icon name="arrow-left" size="sm" />
+                      Назад
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--secondary"
+                      onClick={handleSaveDraft}
+                      disabled={backDisabled}
+                    >
+                      {savingDraft ? "Сохраняем…" : "Сохранить черновик"}
+                    </button>
+                  </div>
+                  <button
+                    type="submit"
+                    className="btn btn--primary"
+                    disabled={!borrowerReady || backDisabled}
+                  >
+                    {savingBorrower ? "Сохраняем анкету…" : "Далее"}
+                    <Icon name="arrow-right" size="sm" />
+                  </button>
+                </div>
+                {!borrowerReady ? (
+                  <p className="field__hint" style={{ marginTop: "var(--space-3)" }}>
+                    Заполните анкету, чтобы перейти к документам.
+                  </p>
+                ) : null}
+              </form>
+            ) : null}
+
+            {step === 3 ? (
+              <div>
+                <h2 className="title-lg" style={{ marginBottom: "var(--space-1)" }}>
+                  Документы
+                </h2>
+                <p className="meta" style={{ marginBottom: "var(--space-5)" }}>
+                  Выберите документы из профиля или загрузите новые. Всё, что загрузите здесь,
+                  сохранится в профиле и пригодится в следующих заявках.
+                </p>
+
+                <ProfileDocumentLibrary
+                  selectable
+                  selectedIds={effectiveSelectedDocumentIds}
+                  onSelectionChange={setSelectedDocumentIds}
+                />
+
+                <div className="form-actions">
+                  <div className="ds-row ds-row--wrap">
+                    <button
+                      type="button"
+                      className="btn btn--ghost"
+                      onClick={() => setStep(2)}
+                      disabled={savingDraft || submitting}
+                    >
+                      <Icon name="arrow-left" size="sm" />
+                      Назад
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--secondary"
+                      onClick={handleSaveDraft}
+                      disabled={savingDraft || submitting}
+                    >
+                      {savingDraft ? "Сохраняем…" : "Сохранить черновик"}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    onClick={() => void submitDraft()}
+                    disabled={!documentsReady || submitting || savingDraft}
+                  >
+                    {submitting ? "Отправляем…" : "Отправить заявку"}
+                  </button>
+                </div>
+                {!documentsReady ? (
+                  <p className="field__hint" style={{ marginTop: "var(--space-3)" }}>
+                    Отметьте или загрузите:{" "}
+                    {missingDocuments.map((type) => DOCUMENT_TYPE_LABELS[type]).join(", ")}.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        <aside className="calc-panel">
+          <div className="eyebrow">Предварительный расчёт</div>
+          <div className="calc-panel__amount">{formatMoney(validTerms ? amount : 0)}</div>
+          <div className="meta" style={{ marginTop: 2 }}>
+            Срок {Number.isFinite(months) ? months : 0} мес. · ставка от {RATE_TEXT}
+          </div>
+          <div className="summary-rows">
+            <div className="summary-row">
+              <span className="summary-row__label">Ежемесячный платёж</span>
+              <span className="summary-row__value">
+                {Number.isFinite(monthlyPayment) ? formatMoney(monthlyPayment) : "—"}
+              </span>
+            </div>
+            <div className="summary-row">
+              <span className="summary-row__label">Проценты за срок</span>
+              <span className="summary-row__value">
+                {Number.isFinite(totalPayment) ? formatMoney(totalPayment - amount) : "—"}
+              </span>
+            </div>
+            <div className="summary-row summary-row--total">
+              <span className="summary-row__label">Всего к возврату</span>
+              <span className="summary-row__value">
+                {Number.isFinite(totalPayment) ? formatMoney(totalPayment) : "—"}
+              </span>
+            </div>
+          </div>
+          <div style={{ marginTop: "var(--space-5)" }}>
+            <Notice>
+              Итоговая ставка зависит от скорингового балла и может отличаться от предварительной.
+            </Notice>
+          </div>
+        </aside>
+      </div>
     </>
   );
 }
@@ -447,51 +572,14 @@ function Stepper({ step }: { step: Step }) {
   return (
     <div className="stepper" aria-label="Шаги заявки">
       {steps.map((value, index) => (
-        <span key={value} className="stepper__part">
-          <span
-            className={`step${value === step ? " is-current" : value < step ? " is-done" : ""}`}
-          >
+        <Fragment key={value}>
+          <div className={`step${value === step ? " is-current" : value < step ? " is-done" : ""}`}>
             <span className="step__num">{value}</span>
             <span>{STEP_LABELS[value]}</span>
-          </span>
+          </div>
           {index < steps.length - 1 ? <span className="step-line" aria-hidden="true" /> : null}
-        </span>
+        </Fragment>
       ))}
     </div>
-  );
-}
-
-interface CalculationCardProps {
-  minPayment: number;
-  maxPayment: number;
-  amount: number;
-  months: number;
-}
-
-function CalculationCard({ minPayment, maxPayment, amount, months }: CalculationCardProps) {
-  const valid = Number.isFinite(minPayment) && Number.isFinite(maxPayment);
-  return (
-    <Card className="form-card calculation-card">
-      <Card.Body>
-        <p className="eyebrow">Предварительный расчёт</p>
-        <h2 className="calculation-card__payment">
-          {valid ? `${formatMoney(minPayment)} — ${formatMoney(maxPayment)}` : "—"}
-        </h2>
-        <p className="text-muted mb-3">
-          в месяц при ставке от {RATE_RANGE.min},00 % до {RATE_RANGE.max},00 % годовых
-        </p>
-        <dl className="calculation-list">
-          <dt>Сумма</dt>
-          <dd>{formatMoney(amount)}</dd>
-          <dt>Срок</dt>
-          <dd>{Number.isFinite(months) ? `${months} мес.` : "—"}</dd>
-          <dt>Ставка</dt>
-          <dd>зависит от скорингового балла</dd>
-        </dl>
-        <p className="text-muted mb-0">
-          Точные сумма, срок и ставка фиксируются в кредитном решении.
-        </p>
-      </Card.Body>
-    </Card>
   );
 }

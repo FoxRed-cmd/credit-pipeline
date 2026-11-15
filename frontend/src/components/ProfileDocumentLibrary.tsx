@@ -1,16 +1,25 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
-import { Alert, Button, Form } from "react-bootstrap";
+import { useState } from "react";
 import { deleteMyDocument, uploadMyDocument } from "../api/client";
 import { readProblem, type ApiProblem } from "../api/errors";
 import type { DocumentDto, DocumentType } from "../api/generated";
 import { useProfileDocuments } from "../api/hooks";
-import { formatBytes, formatDateTime } from "../format";
-import { missingRequiredTypes } from "../documents";
+import {
+  DOCUMENT_ACCEPT,
+  DOCUMENT_TYPES,
+  DOCUMENT_UPLOAD_HINT,
+  MAX_DOCUMENT_BYTES,
+  guessDocumentType,
+  missingRequiredTypes,
+  sortDocumentsByType,
+} from "../documents";
+import { formatBytes, formatDate } from "../format";
 import { DOCUMENT_TYPE_LABELS } from "../status";
-
-const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
-const DOCUMENT_TYPES: DocumentType[] = ["PASSPORT", "INCOME_PROOF", "EMPLOYMENT_PROOF", "OTHER"];
+import { ConfirmDialog } from "./ConfirmDialog";
+import { DocumentChecklist } from "./DocumentChecklist";
+import { Field } from "./Field";
+import { Icon } from "./Icon";
+import { Notice } from "./Notice";
 
 interface ProfileDocumentLibraryProps {
   selectable?: boolean;
@@ -26,30 +35,29 @@ export function ProfileDocumentLibrary({
   const queryClient = useQueryClient();
   const documentsQuery = useProfileDocuments();
   const [docType, setDocType] = useState<DocumentType>("PASSPORT");
-  const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [inputKey, setInputKey] = useState(0);
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const selection = selectedIds ?? [];
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["profile-documents"] });
 
   const upload = useMutation({
-    mutationFn: () => {
-      if (!file) {
-        throw new Error("file-required");
-      }
-      return uploadMyDocument(file, docType);
-    },
+    mutationFn: ({ files, type }: { files: File[]; type: DocumentType }) =>
+      Promise.all(files.map((file) => uploadMyDocument(file, guessDocumentType(file.name, type)))),
     onSuccess: async (uploaded) => {
-      setFile(null);
-      setInputKey((key) => key + 1);
       setProblem(null);
-      setNotice("Документ добавлен в профиль.");
+      setNotice(
+        uploaded.length === 1
+          ? "Документ добавлен в профиль."
+          : `Добавлено файлов: ${uploaded.length}.`,
+      );
       if (selectable) {
-        onSelectionChange?.([...new Set([...selection, uploaded.id])]);
+        onSelectionChange?.([
+          ...new Set([...selection, ...uploaded.map((document) => document.id)]),
+        ]);
       }
       await refresh();
     },
@@ -77,196 +85,211 @@ export function ProfileDocumentLibrary({
     },
   });
 
-  const handleUpload = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!file) {
-      return;
-    }
-    if (file.size > MAX_DOCUMENT_BYTES) {
+  const startUpload = (files: File[]) => {
+    const tooLarge = files.find((file) => file.size > MAX_DOCUMENT_BYTES);
+    if (tooLarge) {
+      setNotice(null);
       setProblem({
         type: "/errors/document-too-large",
         title: "Файл слишком большой",
         status: 413,
-        detail: "Максимальный размер документа — 10 МБ.",
+        detail: `«${tooLarge.name}» больше 10 МБ.`,
       });
       return;
     }
-    upload.mutate();
+    if (files.length === 0) {
+      return;
+    }
+    setNotice(null);
+    setProblem(null);
+    upload.mutate({ files, type: docType });
   };
 
-  const documents = documentsQuery.data ?? [];
-  const missing = missingRequiredTypes(documents);
-
-  const toggle = (document: DocumentDto) => {
+  const toggle = (id: number) => {
     if (!selectable) {
       return;
     }
     onSelectionChange?.(
-      selection.includes(document.id)
-        ? selection.filter((value) => value !== document.id)
-        : [...selection, document.id],
+      selection.includes(id) ? selection.filter((value) => value !== id) : [...selection, id],
     );
   };
 
+  const documents = documentsQuery.data ?? [];
+  const sortedDocuments = sortDocumentsByType(documents);
+  const missing = missingRequiredTypes(documents);
+
+  const fileMeta = (document: DocumentDto) => (
+    <>
+      {document.fileName} · {formatBytes(document.sizeBytes)} · {formatDate(document.uploadedAt)}
+    </>
+  );
+
+  const statusNotice =
+    missing.length > 0 ? (
+      <Notice variant="warn" title="Не хватает документов">
+        <p>{missing.map((type) => DOCUMENT_TYPE_LABELS[type]).join(", ")}</p>
+      </Notice>
+    ) : (
+      <Notice variant="ok" title="Комплект готов">
+        <p>Все обязательные документы выбраны.</p>
+      </Notice>
+    );
+
+  const list =
+    documents.length === 0 ? (
+      <div className="empty" style={{ padding: "var(--space-6) var(--space-4)" }}>
+        <span className="empty__icon" aria-hidden="true">
+          <Icon name="file" size="lg" />
+        </span>
+        <div className="empty__title">В профиле пока нет документов</div>
+        <p className="empty__text">
+          Загрузите паспорт, справку о доходах и подтверждение занятости — они сохранятся в профиле
+          и пригодятся в следующих заявках.
+        </p>
+      </div>
+    ) : selectable ? (
+      <DocumentChecklist
+        documents={documents}
+        selectedIds={selection}
+        onToggle={toggle}
+        idPrefix="profile-picker"
+      />
+    ) : (
+      <div className="doc-list">
+        {sortedDocuments.map((document) => (
+          <div className="doc-item" key={document.id}>
+            <span className="doc-item__icon" aria-hidden="true">
+              <Icon name="file" />
+            </span>
+            <span className="grow">
+              <span className="doc-item__name">
+                {DOCUMENT_TYPE_LABELS[document.docType] ?? document.docType}
+              </span>
+              <span className="doc-item__meta">{fileMeta(document)}</span>
+            </span>
+            <span className="doc-item__actions">
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                disabled={deletingId === document.id}
+                onClick={() => setPendingDeleteId(document.id)}
+              >
+                <Icon name="trash" size="sm" />
+                {deletingId === document.id ? "Удаляем…" : "Удалить"}
+              </button>
+            </span>
+          </div>
+        ))}
+      </div>
+    );
+
   return (
-    <div className="stack">
+    <div className="stack stack--loose">
       {problem ? (
-        <Alert variant="danger">
-          <strong>{problem.title}.</strong> {problem.detail}
-        </Alert>
+        <Notice variant="danger" title={problem.title}>
+          {problem.detail ? <p>{problem.detail}</p> : null}
+        </Notice>
       ) : null}
       {notice ? (
-        <Alert variant="success" dismissible onClose={() => setNotice(null)}>
-          {notice}
-        </Alert>
+        <Notice variant="ok">
+          <p>{notice}</p>
+        </Notice>
       ) : null}
 
       {documentsQuery.isPending ? (
         <p className="meta">Загружаем документы профиля…</p>
       ) : documentsQuery.error ? (
-        <Alert variant="warning">
+        <Notice variant="warn">
           Не удалось загрузить документы профиля.{" "}
           <button type="button" className="link-btn" onClick={() => void documentsQuery.refetch()}>
             Повторить
           </button>
-        </Alert>
-      ) : documents.length === 0 ? (
-        <div className="empty">
-          <div className="empty__icon" aria-hidden="true">
-            +
-          </div>
-          <p className="empty__title">В профиле пока нет документов</p>
-          <p className="empty__text">
-            Загрузите паспорт, подтверждение дохода и занятости один раз — они подтянутся в
-            следующую заявку автоматически.
-          </p>
-        </div>
+        </Notice>
       ) : (
         <>
-          {missing.length > 0 ? (
-            <Alert variant="warning" className="mb-0">
-              Для заявки не хватает:{" "}
-              <strong>{missing.map((type) => DOCUMENT_TYPE_LABELS[type]).join(", ")}</strong>.
-            </Alert>
+          {selectable ? (
+            <div>
+              <div className="section-label">Документы в профиле</div>
+              {list}
+              {documents.length === 0 ? statusNotice : null}
+            </div>
           ) : (
-            <Alert variant="success" className="mb-0">
-              Полный пакет: паспорт, подтверждение дохода и занятости.
-            </Alert>
+            <>
+              {statusNotice}
+              {list}
+            </>
           )}
 
-          <div className="doc-list">
-            {documents.map((document) => {
-              const checked = selectable && selection.includes(document.id);
-              const content = (
-                <>
-                  {selectable ? (
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggle(document)}
-                      aria-label={`Приложить ${DOCUMENT_TYPE_LABELS[document.docType]}`}
-                    />
-                  ) : (
-                    <span className="doc-item__icon" aria-hidden="true">
-                      {document.mimeType === "application/pdf" ? "PDF" : "IMG"}
-                    </span>
-                  )}
-                  <span className="grow">
-                    <span className="doc-choice__title">
-                      {DOCUMENT_TYPE_LABELS[document.docType] ?? document.docType}
-                    </span>
-                    <span className="doc-choice__meta">
-                      <a href={document.downloadUrl} target="_blank" rel="noreferrer">
-                        {document.fileName}
-                      </a>{" "}
-                      · {formatBytes(document.sizeBytes)} · {formatDateTime(document.uploadedAt)}
-                    </span>
-                  </span>
-                  {!selectable ? (
-                    <span className="doc-item__actions">
-                      <Button
-                        variant="outline-danger"
-                        size="sm"
-                        disabled={deletingId === document.id}
-                        onClick={() => {
-                          setDeletingId(document.id);
-                          remove.mutate(document.id);
-                        }}
-                      >
-                        {deletingId === document.id ? "Удаляем…" : "Удалить"}
-                      </Button>
-                    </span>
-                  ) : null}
-                </>
-              );
-
-              return selectable ? (
-                <label key={document.id} className="doc-choice">
-                  {content}
-                </label>
-              ) : (
-                <div key={document.id} className="doc-item">
-                  {content}
-                </div>
-              );
-            })}
+          <div>
+            <div className="section-label">Добавить документ</div>
+            <div className="stack stack--tight">
+              <Field id="profileDocumentType" label="Тип документа">
+                <select
+                  id="profileDocumentType"
+                  className="select"
+                  value={docType}
+                  onChange={(event) => setDocType(event.target.value as DocumentType)}
+                >
+                  {DOCUMENT_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {DOCUMENT_TYPE_LABELS[type]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <label
+                className={`dropzone${dragging ? " is-over" : ""}`}
+                htmlFor="profileDocumentFile"
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setDragging(false);
+                  startUpload(Array.from(event.dataTransfer.files ?? []));
+                }}
+              >
+                <Icon name="upload" size="lg" />
+                <span className="dropzone__title">
+                  {upload.isPending
+                    ? "Загружаем файлы…"
+                    : "Перетащите файл или нажмите, чтобы выбрать"}
+                </span>
+                <span className="dropzone__hint">{DOCUMENT_UPLOAD_HINT}</span>
+                <input
+                  id="profileDocumentFile"
+                  type="file"
+                  accept={DOCUMENT_ACCEPT}
+                  disabled={upload.isPending}
+                  multiple
+                  onChange={(event) => {
+                    startUpload(Array.from(event.target.files ?? []));
+                    event.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
           </div>
         </>
       )}
 
-      <form className="mt-2" onSubmit={handleUpload}>
-        <div className="ds-row ds-row--wrap ds-row--top document-upload-row">
-          <div className="field document-upload-row__type">
-            <label className="field__label" htmlFor="profileDocumentType">
-              Тип документа
-            </label>
-            <Form.Select
-              id="profileDocumentType"
-              value={docType}
-              onChange={(event) => setDocType(event.target.value as DocumentType)}
-            >
-              {DOCUMENT_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {DOCUMENT_TYPE_LABELS[type]}
-                </option>
-              ))}
-            </Form.Select>
-          </div>
-          <div className="grow">
-            <div
-              className={`dropzone${dragging ? " is-over" : ""}`}
-              onDragOver={(event) => {
-                event.preventDefault();
-                setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(event) => {
-                event.preventDefault();
-                setDragging(false);
-                const dropped = event.dataTransfer.files?.[0];
-                if (dropped) {
-                  setFile(dropped);
-                }
-              }}
-            >
-              <label htmlFor="profileDocumentFile" className="dropzone__title">
-                {file ? file.name : "Перетащите файл или нажмите, чтобы выбрать"}
-              </label>
-              <span className="dropzone__hint">PDF, JPG или PNG до 10 МБ</span>
-              <input
-                key={inputKey}
-                id="profileDocumentFile"
-                type="file"
-                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                onChange={(event) => setFile((event.target as HTMLInputElement).files?.[0] ?? null)}
-              />
-            </div>
-          </div>
-          <Button type="submit" disabled={!file || upload.isPending}>
-            {upload.isPending ? "Загружаем…" : "Добавить в профиль"}
-          </Button>
-        </div>
-      </form>
+      <ConfirmDialog
+        open={pendingDeleteId !== null}
+        title="Удалить документ из профиля?"
+        text="Он останется в уже поданных заявках, но станет недоступен для выбора в новых."
+        confirmLabel="Удалить"
+        danger
+        onCancel={() => setPendingDeleteId(null)}
+        onConfirm={() => {
+          if (pendingDeleteId !== null) {
+            setDeletingId(pendingDeleteId);
+            remove.mutate(pendingDeleteId);
+            setPendingDeleteId(null);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useApplications, useMe } from "../api/hooks";
 import { useProblem } from "../api/useProblem";
 import { MAX_AMOUNT } from "../applicationLimits";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
+import { Icon } from "../components/Icon";
 import { EmptyState, PageHeader } from "../components/PageChrome";
 import { ProfileRequiredNotice } from "../components/ProfileRequiredNotice";
 import { StatusBadge } from "../components/StatusBadge";
@@ -42,33 +43,6 @@ function actionLabel(application: ApplicationListItemDto): string {
     default:
       return "Открыть";
   }
-}
-
-function PlusIcon() {
-  return (
-    <svg className="od-icon od-icon--sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M12 5v14M5 12h14" />
-    </svg>
-  );
-}
-
-function ArrowRightIcon() {
-  return (
-    <svg className="od-icon od-icon--sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M5 12h14" />
-      <path d="m12 5 7 7-7 7" />
-    </svg>
-  );
-}
-
-function FileIcon() {
-  return (
-    <svg className="od-icon od-icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-      <path d="M14 3v5h5" />
-      <path d="M9 13h6M9 17h4" />
-    </svg>
-  );
 }
 
 interface StatCardProps {
@@ -117,7 +91,7 @@ function ApplicationRow({ application }: { application: ApplicationListItemDto }
         <span className="my-app__date">{formatRelativeTime(application.updatedAt)}</span>
         <span className="my-app__cta">
           {actionLabel(application)}
-          <ArrowRightIcon />
+          <Icon name="arrow-right" size="sm" />
         </span>
       </div>
     </Link>
@@ -145,7 +119,16 @@ export function MyApplicationsPage() {
   if (!me?.clientProfile) {
     return (
       <>
-        <PageHeader eyebrow="Мои заявки" title="Профиль не заполнен" />
+        <PageHeader
+          title="Мои заявки"
+          description="Здесь собраны все заявки на потребительский кредит и их текущее состояние."
+          actions={
+            <Link className="btn btn--primary" to="/my/applications/new">
+              <Icon name="plus" size="sm" />
+              Новая заявка
+            </Link>
+          }
+        />
         <ProfileRequiredNotice />
       </>
     );
@@ -174,7 +157,7 @@ export function MyApplicationsPage() {
         description="Здесь собраны все заявки на потребительский кредит и их текущее состояние."
         actions={
           <Link className="btn btn-primary" to="/my/applications/new">
-            <PlusIcon />
+            <Icon name="plus" size="sm" />
             Новая заявка
           </Link>
         }
@@ -215,12 +198,12 @@ export function MyApplicationsPage() {
             ))
           ) : (
             <EmptyState
-              icon={<FileIcon />}
+              icon={<Icon name="file" size="lg" />}
               title="Заявок пока нет"
               description="Создайте первую заявку: укажите сумму, срок и цель, затем заполните анкету заёмщика."
               action={
                 <Link className="btn btn-primary" to="/my/applications/new">
-                  <PlusIcon />
+                  <Icon name="plus" size="sm" />
                   Новая заявка
                 </Link>
               }

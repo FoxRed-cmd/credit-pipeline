@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Alert, Button, Card, Col, Form, Modal, Row, Table } from "react-bootstrap";
+import { Modal } from "react-bootstrap";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   attachProfileDocuments,
@@ -28,21 +28,102 @@ import {
   type BorrowerFormValues,
 } from "../borrowerProfile";
 import { BorrowerProfileFields } from "../components/BorrowerProfileFields";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { DocumentChecklist } from "../components/DocumentChecklist";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
-import { PageHeader } from "../components/PageChrome";
+import { Field } from "../components/Field";
+import { Icon } from "../components/Icon";
+import { Notice } from "../components/Notice";
 import { StatusBadge } from "../components/StatusBadge";
-import { REQUIRED_DOCUMENT_TYPES, missingRequiredTypes } from "../documents";
-import { formatDate, formatDateTime, formatBytes, formatMoney } from "../format";
+import {
+  DOCUMENT_ACCEPT,
+  DOCUMENT_TYPES,
+  DOCUMENT_UPLOAD_HINT,
+  MAX_DOCUMENT_BYTES,
+  REQUIRED_DOCUMENT_TYPES,
+  guessDocumentType,
+  missingRequiredTypes,
+} from "../documents";
+import {
+  formatBytes,
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  formatPercent,
+  formatPlural,
+} from "../format";
+import { annuityPayment } from "../loan";
+import { useClientCrumb } from "../layouts/ClientCrumbContext";
 import { useNotificationsRealtime } from "../notifications/notificationsContext";
-import { DOCUMENT_TYPE_LABELS, EVENT_LABELS, STATUS_LABELS } from "../status";
+import { DOCUMENT_TYPE_LABELS, EVENT_LABELS } from "../status";
 
-const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
-const DOCUMENT_TYPES: DocumentType[] = ["PASSPORT", "INCOME_PROOF", "EMPLOYMENT_PROOF", "OTHER"];
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function formatSeconds(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+interface OtpInputProps {
+  digits: string[];
+  onChange: (digits: string[]) => void;
+  disabled?: boolean;
+  invalid?: boolean;
+}
+
+function OtpInput({ digits, onChange, disabled, invalid }: OtpInputProps) {
+  const refs = useRef<Array<HTMLInputElement | null>>([]);
+
+  const setDigit = (index: number, value: string) => {
+    const next = [...digits];
+    next[index] = value;
+    onChange(next);
+  };
+
+  return (
+    <div className={`otp${invalid ? " is-invalid" : ""}`} role="group" aria-label="Шесть цифр кода">
+      {digits.map((digit, index) => (
+        <input
+          key={index}
+          ref={(element) => {
+            refs.current[index] = element;
+          }}
+          inputMode="numeric"
+          maxLength={1}
+          autoComplete="one-time-code"
+          aria-label={`Цифра ${index + 1}`}
+          value={digit}
+          disabled={disabled}
+          onChange={(event) => {
+            const value = event.target.value.replace(/\D/g, "").slice(-1);
+            setDigit(index, value);
+            if (value && index < digits.length - 1) {
+              refs.current[index + 1]?.focus();
+            }
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Backspace" && !digit && index > 0) {
+              refs.current[index - 1]?.focus();
+            }
+          }}
+          onPaste={(event) => {
+            const text = event.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+            if (!text) {
+              return;
+            }
+            event.preventDefault();
+            const next = ["", "", "", "", "", ""];
+            text.split("").forEach((value, position) => {
+              next[position] = value;
+            });
+            onChange(next);
+            refs.current[Math.min(text.length, 5)]?.focus();
+          }}
+        />
+      ))}
+    </div>
+  );
 }
 
 export function ApplicationCardPage() {
@@ -55,6 +136,7 @@ export function ApplicationCardPage() {
   const borrowerForm = useBorrowerProfileForm(application?.profile);
   const profileDocuments = useProfileDocuments();
   const [searchParams, setSearchParams] = useSearchParams();
+  useClientCrumb(application?.number);
 
   const [editing, setEditing] = useState(false);
   const [actionProblem, setActionProblem] = useState<ApiProblem | null>(null);
@@ -62,14 +144,17 @@ export function ApplicationCardPage() {
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [docType, setDocType] = useState<DocumentType>("PASSPORT");
-  const [documentFile, setDocumentFile] = useState<File | null>(null);
   const [draggingDocument, setDraggingDocument] = useState(false);
-  const [fileInputKey, setFileInputKey] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [deletingDocumentId, setDeletingDocumentId] = useState<number | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
+  const [attachingProfile, setAttachingProfile] = useState(false);
+  const [showPickerDialog, setShowPickerDialog] = useState(false);
+  const [pickerIds, setPickerIds] = useState<number[]>([]);
 
   const [challenge, setChallenge] = useState<IdentityChallengeDto | null>(null);
-  const [otpCode, setOtpCode] = useState("");
+  const [otpDigits, setOtpDigits] = useState(["", "", "", "", "", ""]);
+  const [otpError, setOtpError] = useState<string | null>(null);
   const [otpNow, setOtpNow] = useState(() => Date.now());
   const [startingVerification, setStartingVerification] = useState(false);
   const [confirmingCode, setConfirmingCode] = useState(false);
@@ -82,6 +167,10 @@ export function ApplicationCardPage() {
   const [now, setNow] = useState(() => Date.now());
   const autoStarted = useRef(false);
   const profileAttached = useRef(false);
+  const borrowerPanel = useRef<HTMLDivElement | null>(null);
+  const documentsPanel = useRef<HTMLDivElement | null>(null);
+
+  const otpCode = otpDigits.join("");
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -157,9 +246,10 @@ export function ApplicationCardPage() {
     }
     setStartingVerification(true);
     setActionProblem(null);
+    setOtpError(null);
     try {
       setChallenge(await startIdentityVerification(id));
-      setOtpCode("");
+      setOtpDigits(["", "", "", "", "", ""]);
     } catch (mutationError) {
       setActionProblem(await readProblem(mutationError));
     } finally {
@@ -189,10 +279,18 @@ export function ApplicationCardPage() {
   if (!Number.isFinite(id)) {
     return (
       <>
-        <PageHeader eyebrow="Моя заявка" title="Заявка не найдена" />
-        <Link className="btn btn-outline-secondary" to="/my/applications">
-          К моим заявкам
+        <Link className="back-link" to="/my/applications">
+          <Icon name="arrow-left" size="sm" />
+          Мои заявки
         </Link>
+        <div className="state-page">
+          <div className="state-page__code">404</div>
+          <div className="page-head__title">Заявка не найдена</div>
+          <p className="muted">Проверьте адрес или вернитесь к списку заявок.</p>
+          <Link className="btn btn--primary" to="/my/applications">
+            К моим заявкам
+          </Link>
+        </div>
       </>
     );
   }
@@ -225,16 +323,35 @@ export function ApplicationCardPage() {
   const isTerminal = ["ISSUED", "REJECTED", "CANCELLED", "EXPIRED"].includes(application.status);
   const missingDocuments = missingRequiredTypes(application.documents);
   const contract = application.contract;
+  const decision = application.decision;
   const offerExpired =
     application.status === "APPROVED" &&
     !!application.approvalExpiresAt &&
     new Date(application.approvalExpiresAt).getTime() <= now;
+  const showSign = canSign && !offerExpired;
+  const showDecline = canDecline && !offerExpired;
+  const canPickDocuments =
+    (isDraft || application.status === "NEEDS_DOCUMENTS") &&
+    (profileDocuments.data?.length ?? 0) > 0;
   const resendIn = challenge
     ? Math.max(0, Math.ceil((new Date(challenge.resendAvailableAt).getTime() - otpNow) / 1000))
     : 0;
   const codeIn = challenge
     ? Math.max(0, Math.ceil((new Date(challenge.expiresAt).getTime() - otpNow) / 1000))
     : 0;
+  const daysLeft = application.approvalExpiresAt
+    ? Math.ceil((new Date(application.approvalExpiresAt).getTime() - now) / DAY_MS)
+    : null;
+  const firstChange = application.history[0];
+  const submittedChange = application.history.find((change) => change.event === "submit");
+  const decisionPayment =
+    decision?.decision === "APPROVED" &&
+    decision.approvedAmount &&
+    decision.approvedTermMonths &&
+    decision.interestRate
+      ? annuityPayment(decision.approvedAmount, decision.approvedTermMonths, decision.interestRate)
+      : undefined;
+  const timelineLast = application.history.length - 1;
 
   const saveProfile = async (values: BorrowerFormValues) => {
     setSaving(true);
@@ -267,19 +384,42 @@ export function ApplicationCardPage() {
     }
   };
 
+  const handleSubmitAction = () => {
+    if (missingDocuments.length > 0) {
+      setActionProblem({
+        type: "/errors/documents-required",
+        title: "Не хватает документов",
+        status: 0,
+        detail: `Приложите: ${missingDocuments
+          .map((type) => DOCUMENT_TYPE_LABELS[type])
+          .join(", ")}. Документы собираются до отправки заявки.`,
+      });
+      documentsPanel.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    void handleSubmit();
+  };
+
   const handleConfirmCode = async () => {
     setConfirmingCode(true);
     setActionProblem(null);
+    setOtpError(null);
     try {
       await confirmIdentityVerification(id, otpCode);
       setChallenge(null);
-      setOtpCode("");
+      setOtpDigits(["", "", "", "", "", ""]);
       setNotice("Личность подтверждена. Подтверждение действует 15 минут.");
       refresh();
       setShowSignDialog(true);
     } catch (mutationError) {
       const parsed = await readProblem(mutationError);
       setActionProblem(parsed);
+      setOtpError(
+        parsed.type === "/errors/otp-invalid"
+          ? (parsed.detail ?? "Неверный код подтверждения.")
+          : parsed.title,
+      );
+      setOtpDigits(["", "", "", "", "", ""]);
       if (parsed.type !== "/errors/otp-invalid") {
         setChallenge(null);
       }
@@ -346,27 +486,31 @@ export function ApplicationCardPage() {
     }
   };
 
-  const handleUploadDocument = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!documentFile) {
-      return;
-    }
-    if (documentFile.size > MAX_DOCUMENT_BYTES) {
+  const uploadFiles = async (files: File[]) => {
+    const tooLarge = files.find((file) => file.size > MAX_DOCUMENT_BYTES);
+    if (tooLarge) {
       setActionProblem({
         type: "/errors/document-too-large",
         title: "Файл слишком большой",
         status: 413,
-        detail: "Максимальный размер документа — 10 МБ.",
+        detail: `«${tooLarge.name}» больше 10 МБ.`,
       });
+      return;
+    }
+    if (files.length === 0) {
       return;
     }
     setUploading(true);
     setActionProblem(null);
     try {
-      await uploadDocument(id, documentFile, docType);
-      setDocumentFile(null);
-      setFileInputKey((key) => key + 1);
-      setNotice("Документ загружен. Если пакет стал полным, заявка продолжится автоматически.");
+      await Promise.all(
+        files.map((file) => uploadDocument(id, file, guessDocumentType(file.name, docType))),
+      );
+      setNotice(
+        files.length === 1
+          ? "Документ загружен. Если пакет стал полным, заявка продолжится автоматически."
+          : `Загружено файлов: ${files.length}. Если пакет стал полным, заявка продолжится автоматически.`,
+      );
       refresh();
     } catch (mutationError) {
       setActionProblem(await readProblem(mutationError));
@@ -375,7 +519,16 @@ export function ApplicationCardPage() {
     }
   };
 
+  const handleUploadDocument = (event: FormEvent<HTMLInputElement>) => {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    if (files.length > 0) {
+      void uploadFiles(files);
+    }
+  };
+
   const handleDeleteDocument = async (documentId: number) => {
+    setPendingDeleteId(null);
     setDeletingDocumentId(documentId);
     setActionProblem(null);
     try {
@@ -389,532 +542,854 @@ export function ApplicationCardPage() {
     }
   };
 
-  const handleAttachFromProfile = async () => {
+  const openProfilePicker = () => {
     const library = profileDocuments.data ?? [];
     if (library.length === 0) {
       return;
     }
+    const sourceIds = new Set(
+      application.documents
+        .map((document) => document.sourceProfileDocumentId)
+        .filter((value): value is number => value !== undefined),
+    );
+    setPickerIds(
+      sourceIds.size > 0
+        ? library.filter((document) => sourceIds.has(document.id)).map((document) => document.id)
+        : library.map((document) => document.id),
+    );
+    setShowPickerDialog(true);
+  };
+
+  const handleAttachSelected = async () => {
+    setAttachingProfile(true);
     setActionProblem(null);
     try {
-      const attached = await attachProfileDocuments(
-        id,
-        library.map((document) => document.id),
-      );
+      const attached = await attachProfileDocuments(id, pickerIds);
+      setShowPickerDialog(false);
       setNotice(
         attached.length > 0
           ? "Документы из профиля приложены к заявке."
-          : "Все документы профиля уже приложены.",
+          : "Выбранные документы уже приложены к заявке.",
       );
       refresh();
     } catch (mutationError) {
       setActionProblem(await readProblem(mutationError));
+    } finally {
+      setAttachingProfile(false);
     }
   };
 
-  const firstChange = application.history[0];
+  const focusBorrower = () => {
+    setEditing(true);
+    window.setTimeout(() => {
+      borrowerPanel.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 0);
+  };
+
+  const contractBadge = contract
+    ? contract.signedAt
+      ? { variant: "ok", label: `Подписан ${formatDate(contract.signedAt)}` }
+      : application.status === "CANCELLED"
+        ? { variant: "neutral", label: "Отказ клиента" }
+        : application.status === "EXPIRED"
+          ? { variant: "neutral", label: "Срок истёк" }
+          : { variant: "warn", label: "Ждёт подписания" }
+    : null;
 
   return (
     <>
-      <PageHeader
-        eyebrow={`Заявка ${application.number}`}
-        title={application.purpose}
-        description={`Создана ${formatDate(firstChange?.changedAt)} · ${application.termMonths} мес.`}
-        actions={
-          <div className="d-flex align-items-center gap-2">
-            <StatusBadge status={application.status} />
-            <Link className="btn btn-outline-secondary" to="/my/applications">
-              К списку
-            </Link>
-          </div>
-        }
-      />
+      <Link className="back-link" to="/my/applications">
+        <Icon name="arrow-left" size="sm" />
+        Мои заявки
+      </Link>
 
-      {notice ? <Alert variant="success">{notice}</Alert> : null}
-      {actionProblem ? (
-        <Alert variant="danger">
-          <strong>{actionProblem.title}.</strong> {actionProblem.detail}
-          {actionProblem.attemptsLeft !== undefined ? (
-            <> Осталось попыток: {actionProblem.attemptsLeft}.</>
-          ) : null}
-        </Alert>
+      <div className="app-hero">
+        <div className="app-hero__top">
+          <div>
+            <div className="app-hero__status">
+              <StatusBadge status={application.status} />
+              <span className="app-hero__number">{application.number}</span>
+            </div>
+            <div className="app-hero__amount">{formatMoney(application.amount)}</div>
+            <div className="app-hero__meta">
+              <span>
+                Срок <b>{application.termMonths} мес.</b>
+              </span>
+              <span>
+                Цель <b>{application.purpose}</b>
+              </span>
+              <span>
+                Создана <b>{formatDate(firstChange?.changedAt)}</b>
+              </span>
+            </div>
+          </div>
+          <div className="app-hero__actions">
+            {isDraft && canEditProfile ? (
+              <button type="button" className="btn btn--secondary" onClick={focusBorrower}>
+                {application.profile ? "Изменить анкету" : "Заполнить анкету"}
+              </button>
+            ) : null}
+            {isDraft && canSubmit ? (
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={handleSubmitAction}
+                disabled={submitting}
+              >
+                {submitting ? "Отправляем…" : "Отправить заявку"}
+              </button>
+            ) : null}
+            {application.status === "NEEDS_DOCUMENTS" && canUploadDocuments ? (
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() =>
+                  documentsPanel.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+                }
+              >
+                Загрузить документы
+              </button>
+            ) : null}
+            {showDecline ? (
+              <button
+                type="button"
+                className="btn btn--secondary"
+                onClick={() => setShowDeclineDialog(true)}
+              >
+                Отказаться
+              </button>
+            ) : null}
+            {showSign ? (
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => setShowSignDialog(true)}
+              >
+                Подписать договор
+              </button>
+            ) : null}
+            {canVerifyIdentity && !showSign ? (
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => void startVerification()}
+                disabled={startingVerification}
+              >
+                {startingVerification ? "Отправляем код…" : "Подтвердить личность и подписать"}
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        {["SUBMITTED", "DOCUMENT_CHECK", "SCORING"].includes(application.status) ? (
+          <div className="deadline deadline--calm" role="status">
+            <Icon name="refresh" />
+            <div>
+              Заявка проходит автоматические шаги: проверка документов, скоринг, решение. Статус
+              обновится сам.
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {notice ? (
+        <div style={{ marginTop: "var(--space-4)" }}>
+          <Notice variant="ok">
+            <p>{notice}</p>
+          </Notice>
+        </div>
       ) : null}
 
-      <Row className="g-4">
-        <Col lg={8}>
-          <Card className="form-card mb-4">
-            <Card.Body>
-              <h2 className="h4">Условия</h2>
-              <dl className="summary-list">
-                <dt>Сумма</dt>
-                <dd>{formatMoney(application.amount)}</dd>
-                <dt>Срок</dt>
-                <dd>{application.termMonths} мес.</dd>
-                <dt>Статус</dt>
-                <dd>{STATUS_LABELS[application.status]}</dd>
-                <dt>Клиент</dt>
-                <dd>
-                  {application.client.fullName}
-                  <span className="text-muted"> · {application.client.phone}</span>
-                </dd>
-              </dl>
-              {application.status === "APPROVED" && application.approvalExpiresAt ? (
-                <Alert variant={offerExpired ? "warning" : "success"} className="mb-0">
-                  {offerExpired
-                    ? "Срок действия одобрения истёк. Подайте новую заявку."
-                    : `Одобрено до ${formatDate(application.approvalExpiresAt)}. В этот срок можно подписать договор или отказаться.`}
-                </Alert>
-              ) : null}
-              {application.status === "EXPIRED" ? (
-                <Alert variant="warning" className="mb-0">
-                  Срок действия одобрения истёк. Подайте новую заявку.
-                </Alert>
-              ) : null}
-              {application.status === "CANCELLED" ? (
-                <Alert variant="secondary" className="mb-0">
-                  Заявка закрыта отказом клиента. Для новой попытки подайте новую заявку.
-                </Alert>
-              ) : null}
-            </Card.Body>
-          </Card>
+      {actionProblem ? (
+        <div style={{ marginTop: "var(--space-4)" }}>
+          <Notice variant="danger" title={actionProblem.title}>
+            <p>{actionProblem.detail}</p>
+            {actionProblem.attemptsLeft !== undefined ? (
+              <p>Осталось попыток: {actionProblem.attemptsLeft}.</p>
+            ) : null}
+          </Notice>
+        </div>
+      ) : null}
 
-          {contract ? (
-            <Card className="form-card mb-4">
-              <Card.Body>
-                <div className="d-flex justify-content-between align-items-start gap-3">
-                  <h2 className="h4">Договор</h2>
-                  <Button
-                    variant="outline-primary"
-                    size="sm"
-                    onClick={() => void handleDownloadContract()}
-                    disabled={downloading}
-                  >
-                    {downloading ? "Готовим PDF…" : "Скачать PDF"}
-                  </Button>
-                </div>
-                <dl className="summary-list">
-                  <dt>Номер</dt>
-                  <dd>{contract.contractNumber}</dd>
-                  <dt>Сумма</dt>
-                  <dd>{formatMoney(contract.amount)}</dd>
-                  <dt>Срок</dt>
-                  <dd>{contract.termMonths} мес.</dd>
-                  <dt>Ставка</dt>
-                  <dd>{contract.interestRate} % годовых</dd>
-                  <dt>Ежемесячный платёж</dt>
-                  <dd>{formatMoney(contract.monthlyPayment)}</dd>
-                  <dt>Первый платёж</dt>
-                  <dd>{formatDate(contract.firstPaymentDate)}</dd>
-                  <dt>Сформирован</dt>
-                  <dd>{formatDateTime(contract.createdAt)}</dd>
-                  {contract.signedAt ? (
-                    <>
-                      <dt>Подписан</dt>
-                      <dd>{formatDateTime(contract.signedAt)}</dd>
-                    </>
-                  ) : null}
-                </dl>
-                {contract.signedAt ? (
-                  <Alert variant="success" className="mb-0">
-                    Договор подписан. Кредит выдаётся автоматически, без ожидания сотрудника.
-                  </Alert>
-                ) : null}
-              </Card.Body>
-            </Card>
-          ) : null}
-
-          <Card className="form-card mb-4">
-            <Card.Body>
-              <div className="d-flex justify-content-between align-items-start gap-3">
-                <h2 className="h4">Анкета заёмщика</h2>
-                {canEditProfile && !editing ? (
-                  <Button variant="outline-primary" size="sm" onClick={() => setEditing(true)}>
-                    {application.profile ? "Изменить анкету" : "Заполнить анкету"}
-                  </Button>
-                ) : null}
-              </div>
-
-              {!application.profile ? (
-                <p className="text-muted mb-0">
-                  Анкета не заполнена. Без неё скоринг и ПДН не считаются, а заявку нельзя
-                  отправить.
-                </p>
+      <div className="split" style={{ marginTop: "var(--space-6)" }}>
+        <div className="stack stack--loose">
+          <section className="panel timeline-panel">
+            <div className="panel__head">
+              <div className="panel__title">Хронология</div>
+              <span className="meta">
+                {application.history.length}{" "}
+                {formatPlural(application.history.length, ["событие", "события", "событий"])}
+              </span>
+            </div>
+            <div className="panel__body">
+              {application.history.length === 0 ? (
+                <p className="muted body-sm">Событий пока нет.</p>
               ) : (
-                <dl className="summary-list">
-                  <dt>Месячный доход</dt>
-                  <dd>{formatMoney(application.profile.monthlyIncome)}</dd>
-                  <dt>Подтверждение дохода</dt>
-                  <dd>{INCOME_CONFIRMATION_LABELS[application.profile.incomeConfirmation]}</dd>
-                  <dt>Занятость</dt>
-                  <dd>{EMPLOYMENT_LABELS[application.profile.employmentType]}</dd>
-                  <dt>Начало занятости</dt>
-                  <dd>{formatDate(application.profile.employmentStartDate)}</dd>
-                  <dt>Существующие платежи</dt>
-                  <dd>{formatMoney(application.profile.existingMonthlyPayments)}</dd>
-                </dl>
+                <ol className="timeline">
+                  {application.history.map((change, index) => {
+                    const tone =
+                      change.to === "REJECTED"
+                        ? " timeline__item--danger"
+                        : ["ISSUED", "APPROVED", "CONTRACT_SIGNED"].includes(change.to)
+                          ? " timeline__item--ok"
+                          : index === timelineLast
+                            ? " timeline__item--current"
+                            : "";
+                    return (
+                      <li className={`timeline__item${tone}`} key={`${change.event}-${index}`}>
+                        <div className="timeline__head">
+                          <span className="timeline__title">
+                            {EVENT_LABELS[change.event] ?? change.event}
+                          </span>
+                          <span className="timeline__time">{formatDateTime(change.changedAt)}</span>
+                          {!change.changedBy ? (
+                            <span className="tag tag--system">система</span>
+                          ) : null}
+                        </div>
+                        {change.changedBy ? <div className="meta">{change.changedBy}</div> : null}
+                        {change.comment ? (
+                          <div className="timeline__comment">{change.comment}</div>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ol>
               )}
+            </div>
+          </section>
 
+          <section className="panel" ref={borrowerPanel}>
+            <div className="panel__head">
+              <div>
+                <div className="panel__title">Анкета заёмщика</div>
+                <div className="panel__sub">Данные, на которых считаются балл и ПДН</div>
+              </div>
+              {canEditProfile && !editing ? (
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={() => setEditing(true)}
+                >
+                  {application.profile ? "Изменить" : "Заполнить"}
+                </button>
+              ) : null}
+            </div>
+            <div className="panel__body">
               {editing ? (
-                <form className="mt-3" noValidate onSubmit={borrowerForm.handleSubmit(saveProfile)}>
+                <form noValidate onSubmit={borrowerForm.handleSubmit(saveProfile)}>
                   <BorrowerProfileFields form={borrowerForm} />
                   <div className="form-actions">
-                    <Button type="submit" disabled={saving}>
-                      {saving ? "Сохраняем…" : "Сохранить анкету"}
-                    </Button>
-                    <Button
-                      variant="outline-secondary"
+                    <button
                       type="button"
+                      className="btn btn--secondary"
                       onClick={() => {
                         borrowerForm.reset(borrowerProfileFormValues(application.profile));
                         setEditing(false);
                       }}
                     >
                       Отмена
-                    </Button>
+                    </button>
+                    <button type="submit" className="btn btn--primary" disabled={saving}>
+                      {saving ? "Сохраняем…" : "Сохранить анкету"}
+                    </button>
                   </div>
                 </form>
-              ) : null}
-            </Card.Body>
-          </Card>
-
-          <Card className="form-card mb-4">
-            <Card.Body>
-              <div className="d-flex justify-content-between align-items-start gap-3">
-                <h2 className="h4">Документы</h2>
-                <span className="text-muted small">{application.documents.length} шт.</span>
-              </div>
-
-              {!isTerminal &&
-              application.status !== "NEEDS_DOCUMENTS" &&
-              missingDocuments.length > 0 ? (
-                <Alert variant="warning">
-                  <div>
-                    Для отправки не хватает:{" "}
-                    <strong>
-                      {missingDocuments.map((type) => DOCUMENT_TYPE_LABELS[type]).join(", ")}
-                    </strong>
-                    . Документы собираются до отправки заявки.
-                  </div>
-                  <div className="d-flex flex-wrap gap-2 mt-3">
-                    {profileDocuments.data && profileDocuments.data.length > 0 ? (
-                      <Button
-                        size="sm"
-                        variant="outline-primary"
-                        onClick={() => void handleAttachFromProfile()}
-                      >
-                        Подтянуть из профиля
-                      </Button>
-                    ) : null}
-                    <Link className="btn btn-outline-secondary btn-sm" to="/profile">
-                      Управлять документами профиля
-                    </Link>
-                  </div>
-                </Alert>
-              ) : null}
-
-              {application.status === "NEEDS_DOCUMENTS" ? (
-                <Alert variant="warning">
-                  Банк запросил документы. Загрузите паспорт, подтверждение дохода и подтверждение
-                  занятости — после последнего файла заявка продолжится автоматически.
-                </Alert>
-              ) : null}
-
-              {application.documents.length === 0 ? (
-                <p className="text-muted">
-                  Документов пока нет. Пакет полон, когда приложены паспорт, подтверждение дохода и
-                  занятости.
+              ) : !application.profile ? (
+                <p className="muted body-sm">
+                  Анкета не заполнена. Скоринг и ПДН без неё не рассчитываются.
                 </p>
               ) : (
-                <div className="table-responsive">
-                  <Table size="sm" className="align-middle mb-3">
-                    <thead>
-                      <tr>
-                        <th>Тип</th>
-                        <th>Файл</th>
-                        <th>Размер</th>
-                        <th>Загружен</th>
-                        <th />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {application.documents.map((document) => (
-                        <tr key={document.id}>
-                          <td>{DOCUMENT_TYPE_LABELS[document.docType] ?? document.docType}</td>
-                          <td>
-                            <a href={document.downloadUrl} target="_blank" rel="noreferrer">
-                              {document.fileName}
-                            </a>
-                          </td>
-                          <td>{formatBytes(document.sizeBytes)}</td>
-                          <td>{formatDateTime(document.uploadedAt)}</td>
-                          <td className="text-end">
-                            {canDeleteDocuments ? (
-                              <Button
-                                variant="outline-danger"
-                                size="sm"
-                                disabled={deletingDocumentId === document.id}
-                                onClick={() => void handleDeleteDocument(document.id)}
-                              >
-                                {deletingDocumentId === document.id ? "Удаляем…" : "Удалить"}
-                              </Button>
-                            ) : null}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </Table>
+                <dl className="dl">
+                  <dt>Доход</dt>
+                  <dd>{formatMoney(application.profile.monthlyIncome)}</dd>
+                  <dt>Подтверждение</dt>
+                  <dd>{INCOME_CONFIRMATION_LABELS[application.profile.incomeConfirmation]}</dd>
+                  <dt>Занятость</dt>
+                  <dd>{EMPLOYMENT_LABELS[application.profile.employmentType]}</dd>
+                  <dt>Начало занятости</dt>
+                  <dd>
+                    {application.profile.employmentStartDate
+                      ? formatDate(application.profile.employmentStartDate)
+                      : "не работает"}
+                  </dd>
+                  <dt>Платежи по кредитам</dt>
+                  <dd>{formatMoney(application.profile.existingMonthlyPayments)}</dd>
+                </dl>
+              )}
+            </div>
+          </section>
+
+          <section className="panel" ref={documentsPanel}>
+            <div className="panel__head">
+              <div>
+                <div className="panel__title">Документы</div>
+                <div className="panel__sub">Пакет проверяется перед скорингом</div>
+              </div>
+              <div className="ds-row" style={{ gap: "var(--space-2)", flexWrap: "wrap" }}>
+                {canPickDocuments ? (
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    onClick={openProfilePicker}
+                    disabled={attachingProfile}
+                  >
+                    <Icon name="file" size="sm" />
+                    {attachingProfile ? "Прикладываем…" : "Выбрать из загруженных"}
+                  </button>
+                ) : null}
+                <span className="meta">
+                  {application.documents.length}{" "}
+                  {formatPlural(application.documents.length, ["файл", "файла", "файлов"])}
+                </span>
+              </div>
+            </div>
+            <div className="panel__body">
+              {application.documents.length === 0 ? (
+                <p className="muted body-sm">Документы не загружены.</p>
+              ) : (
+                <div className="doc-list">
+                  {application.documents.map((document) => (
+                    <div className="doc-item" key={document.id}>
+                      <span className="doc-item__icon" aria-hidden="true">
+                        <Icon name="file" />
+                      </span>
+                      <span className="grow">
+                        <span className="doc-item__name">
+                          {DOCUMENT_TYPE_LABELS[document.docType] ?? document.docType}
+                        </span>
+                        <span className="doc-item__meta">
+                          <a href={document.downloadUrl} target="_blank" rel="noreferrer">
+                            {document.fileName}
+                          </a>{" "}
+                          · {formatBytes(document.sizeBytes)} · {formatDate(document.uploadedAt)}
+                        </span>
+                      </span>
+                      {canDeleteDocuments ? (
+                        <span className="doc-item__actions">
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--sm"
+                            disabled={deletingDocumentId === document.id}
+                            onClick={() => setPendingDeleteId(document.id)}
+                          >
+                            <Icon name="trash" size="sm" />
+                            {deletingDocumentId === document.id ? "Удаляем…" : "Удалить"}
+                          </button>
+                        </span>
+                      ) : null}
+                    </div>
+                  ))}
                 </div>
               )}
 
-              {canUploadDocuments ? (
-                <form onSubmit={handleUploadDocument}>
-                  <Row className="g-2 align-items-end">
-                    <Col sm={4}>
-                      <Form.Label className="small text-muted mb-1">Тип документа</Form.Label>
-                      <Form.Select
-                        value={docType}
-                        onChange={(event) => setDocType(event.target.value as DocumentType)}
-                      >
-                        {DOCUMENT_TYPES.map((type) => (
-                          <option key={type} value={type}>
-                            {DOCUMENT_TYPE_LABELS[type]}
-                          </option>
-                        ))}
-                      </Form.Select>
-                    </Col>
-                    <Col sm={6}>
-                      <Form.Label className="small text-muted mb-1">Файл</Form.Label>
-                      <label
-                        htmlFor="documentFile"
-                        className={`dropzone${draggingDocument ? " is-over" : ""}`}
-                        onDragOver={(event) => {
-                          event.preventDefault();
-                          setDraggingDocument(true);
-                        }}
-                        onDragLeave={() => setDraggingDocument(false)}
-                        onDrop={(event) => {
-                          event.preventDefault();
-                          setDraggingDocument(false);
-                          const dropped = event.dataTransfer.files?.[0];
-                          if (dropped) {
-                            setDocumentFile(dropped);
-                          }
-                        }}
-                      >
-                        <span className="dropzone__title">
-                          {documentFile
-                            ? documentFile.name
-                            : "Перетащите файл или нажмите, чтобы выбрать"}
-                        </span>
-                        <span className="dropzone__hint">PDF, JPEG или PNG до 10 МБ</span>
-                        <Form.Control
-                          id="documentFile"
-                          key={fileInputKey}
-                          className="visually-hidden"
-                          type="file"
-                          accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                          onChange={(event) =>
-                            setDocumentFile((event.target as HTMLInputElement).files?.[0] ?? null)
-                          }
-                        />
-                      </label>
-                    </Col>
-                    <Col sm={2}>
-                      <Button type="submit" className="w-100" disabled={!documentFile || uploading}>
-                        {uploading ? "Загружаем…" : "Загрузить"}
-                      </Button>
-                    </Col>
-                  </Row>
-                </form>
-              ) : null}
-            </Card.Body>
-          </Card>
-
-          <Card className="form-card">
-            <Card.Body>
-              <h2 className="h4">Хронология</h2>
-              <ol className="timeline">
-                {application.history.map((change, index) => (
-                  <li key={`${change.event}-${index}`} className="timeline__item">
-                    <span className="timeline__dot" aria-hidden="true" />
-                    <div>
-                      <strong>{EVENT_LABELS[change.event] ?? change.event}</strong>
-                      <div className="text-muted">
-                        {STATUS_LABELS[change.to]} · {formatDateTime(change.changedAt)} ·{" "}
-                        {change.changedBy ?? "система"}
-                      </div>
-                      {change.comment ? <p className="mb-0">{change.comment}</p> : null}
+              {missingDocuments.length > 0 && !isTerminal ? (
+                <div style={{ marginTop: "var(--space-3)" }}>
+                  <Notice variant="warn" title="Не хватает документов">
+                    <p>{missingDocuments.map((type) => DOCUMENT_TYPE_LABELS[type]).join(", ")}</p>
+                    {!isDraft && application.status !== "NEEDS_DOCUMENTS" ? (
+                      <p>Документы собираются до отправки заявки.</p>
+                    ) : null}
+                    <div className="ds-row ds-row--wrap" style={{ marginTop: "var(--space-2)" }}>
+                      {(profileDocuments.data?.length ?? 0) > 0 ? (
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--sm"
+                          onClick={openProfilePicker}
+                          disabled={attachingProfile}
+                        >
+                          Подтянуть из профиля
+                        </button>
+                      ) : null}
+                      <Link className="link-btn" to="/profile">
+                        Управлять документами профиля
+                      </Link>
                     </div>
-                  </li>
-                ))}
-              </ol>
-            </Card.Body>
-          </Card>
-        </Col>
+                  </Notice>
+                </div>
+              ) : null}
 
-        <Col lg={4}>
-          <Card className="form-card">
-            <Card.Body>
-              <h2 className="h4">Действия</h2>
-              <div className="d-grid gap-2">
-                {canSubmit && missingDocuments.length === 0 ? (
-                  <Button
-                    variant="success"
-                    onClick={() => void handleSubmit()}
-                    disabled={submitting}
+              {application.status === "NEEDS_DOCUMENTS" ? (
+                <div style={{ marginTop: "var(--space-3)" }}>
+                  <Notice variant="warn" title="Банк запросил документы">
+                    <p>
+                      Загрузите подтверждение дохода и занятости — после последнего файла заявка
+                      продолжится автоматически.
+                    </p>
+                  </Notice>
+                </div>
+              ) : null}
+
+              {canUploadDocuments ? (
+                <div className="stack stack--tight" style={{ marginTop: "var(--space-4)" }}>
+                  <Field id="docType" label="Тип документа">
+                    <select
+                      id="docType"
+                      className="select"
+                      value={docType}
+                      onChange={(event) => setDocType(event.target.value as DocumentType)}
+                    >
+                      {DOCUMENT_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                          {DOCUMENT_TYPE_LABELS[type]}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <label
+                    className={`dropzone${draggingDocument ? " is-over" : ""}`}
+                    htmlFor="fileInput"
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      setDraggingDocument(true);
+                    }}
+                    onDragLeave={() => setDraggingDocument(false)}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      setDraggingDocument(false);
+                      void uploadFiles(Array.from(event.dataTransfer.files ?? []));
+                    }}
                   >
-                    {submitting ? "Отправляем…" : "Отправить заявку"}
-                  </Button>
-                ) : null}
-                {isDraft && canSubmit && missingDocuments.length > 0 ? (
-                  <Alert variant="warning" className="mb-0">
-                    Приложите полный пакет документов — после этого заявку можно отправить.
-                  </Alert>
-                ) : null}
-                {canVerifyIdentity ? (
-                  <Button
-                    variant="primary"
-                    onClick={() => void startVerification()}
-                    disabled={startingVerification}
-                  >
-                    {startingVerification ? "Отправляем код…" : "Подтвердить личность и подписать"}
-                  </Button>
-                ) : null}
-                {canSign ? (
-                  <Button variant="success" onClick={() => setShowSignDialog(true)}>
-                    Подписать договор
-                  </Button>
-                ) : null}
-                {requestedAction === "sign" && canSign ? (
-                  <Alert variant="info" className="mb-0">
-                    Договор готов к подписанию — подтвердите условия в окне.
-                  </Alert>
-                ) : null}
-                {canDecline ? (
-                  <Button variant="outline-danger" onClick={() => setShowDeclineDialog(true)}>
-                    Отказаться
-                  </Button>
-                ) : null}
-                {offerExpired ? (
-                  <Alert variant="warning" className="mb-0">
-                    Срок действия одобрения истёк — подписание и отказ недоступны. Подайте новую
-                    заявку.
-                  </Alert>
-                ) : null}
-                {isDraft && !canSubmit ? (
-                  <Alert variant="info" className="mb-0">
-                    Заполните анкету, чтобы отправить заявку.
-                  </Alert>
-                ) : null}
-                {!isDraft &&
-                !isTerminal &&
-                !canVerifyIdentity &&
-                !canSign &&
-                !canDecline &&
-                !offerExpired &&
-                application.status !== "APPROVED" ? (
-                  <p className="text-muted mb-0">Дальнейшие шаги выполняет конвейер банка.</p>
+                    <Icon name="upload" size="lg" />
+                    <span className="dropzone__title">
+                      {uploading
+                        ? "Загружаем файлы…"
+                        : "Перетащите файл или нажмите, чтобы выбрать"}
+                    </span>
+                    <span className="dropzone__hint">{DOCUMENT_UPLOAD_HINT}</span>
+                    <input
+                      type="file"
+                      id="fileInput"
+                      accept={DOCUMENT_ACCEPT}
+                      multiple
+                      disabled={uploading}
+                      onChange={handleUploadDocument}
+                    />
+                  </label>
+                </div>
+              ) : null}
+            </div>
+          </section>
+
+          {decision ? (
+            <section className="section">
+              <div className="section__head">
+                <h2 className="section__title">Кредитное решение</h2>
+                <span className="meta">
+                  {decision.mode === "AUTO" ? "автоматически" : "специалистом"} ·{" "}
+                  {formatDateTime(decision.createdAt)}
+                </span>
+              </div>
+              <div
+                className={`decision-card ${
+                  decision.decision === "APPROVED" ? "decision-card--ok" : "decision-card--danger"
+                }`}
+              >
+                <div className="decision-card__head">
+                  <StatusBadge
+                    status={decision.decision === "APPROVED" ? "APPROVED" : "REJECTED"}
+                  />
+                </div>
+                <p className="body-sm" style={{ marginTop: "var(--space-2)" }}>
+                  {decision.reason}
+                </p>
+                {decision.decision === "APPROVED" ? (
+                  <div className="summary-rows">
+                    <div className="summary-row">
+                      <span className="summary-row__label">Сумма</span>
+                      <span className="summary-row__value">
+                        {formatMoney(decision.approvedAmount ?? application.amount)}
+                      </span>
+                    </div>
+                    <div className="summary-row">
+                      <span className="summary-row__label">Срок</span>
+                      <span className="summary-row__value">
+                        {decision.approvedTermMonths ?? application.termMonths} мес.
+                      </span>
+                    </div>
+                    {decision.interestRate ? (
+                      <div className="summary-row">
+                        <span className="summary-row__label">Ставка</span>
+                        <span className="summary-row__value">
+                          {formatPercent(decision.interestRate)}
+                        </span>
+                      </div>
+                    ) : null}
+                    {decisionPayment ? (
+                      <div className="summary-row">
+                        <span className="summary-row__label">Платёж</span>
+                        <span className="summary-row__value">{formatMoney(decisionPayment)}</span>
+                      </div>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
-            </Card.Body>
-          </Card>
-        </Col>
-      </Row>
+            </section>
+          ) : null}
+
+          {contract ? (
+            <section className="section">
+              <div className="section__head">
+                <h2 className="section__title">Договор</h2>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={() => void handleDownloadContract()}
+                  disabled={downloading}
+                >
+                  <Icon name="download" size="sm" />
+                  {downloading ? "Готовим PDF…" : "Скачать PDF"}
+                </button>
+              </div>
+              <div className="contract-preview">
+                <div className="ds-row ds-row--between ds-row--wrap">
+                  <div>
+                    <div className="mono body-sm muted">{contract.contractNumber}</div>
+                    <div className="title-md" style={{ marginTop: 2 }}>
+                      Договор потребительского кредита
+                    </div>
+                    <div className="meta">от {formatDate(contract.createdAt)}</div>
+                  </div>
+                  {contractBadge ? (
+                    <span className={`badge badge--${contractBadge.variant}`}>
+                      <span className="badge__dot" aria-hidden="true" />
+                      {contractBadge.label}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="summary-rows">
+                  <div className="summary-row">
+                    <span className="summary-row__label">Сумма</span>
+                    <span className="summary-row__value">{formatMoney(contract.amount)}</span>
+                  </div>
+                  <div className="summary-row">
+                    <span className="summary-row__label">Срок</span>
+                    <span className="summary-row__value">{contract.termMonths} мес.</span>
+                  </div>
+                  <div className="summary-row">
+                    <span className="summary-row__label">Ставка</span>
+                    <span className="summary-row__value">
+                      {formatPercent(contract.interestRate)}
+                    </span>
+                  </div>
+                  <div className="summary-row">
+                    <span className="summary-row__label">Ежемесячный платёж</span>
+                    <span className="summary-row__value">
+                      {formatMoney(contract.monthlyPayment)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          ) : null}
+        </div>
+
+        <aside className="stack">
+          <div className="panel">
+            <div className="panel__head">
+              <div className="panel__title">Сводка</div>
+              <StatusBadge status={application.status} />
+            </div>
+            <div className="panel__body">
+              <div className="summary-rows" style={{ marginTop: 0, paddingTop: 0, borderTop: 0 }}>
+                <div className="summary-row">
+                  <span className="summary-row__label">Номер заявки</span>
+                  <span className="summary-row__value">
+                    <span className="mono">{application.number}</span>
+                  </span>
+                </div>
+                <div className="summary-row">
+                  <span className="summary-row__label">Создана</span>
+                  <span className="summary-row__value">
+                    {formatDateTime(firstChange?.changedAt)}
+                  </span>
+                </div>
+                {submittedChange ? (
+                  <div className="summary-row">
+                    <span className="summary-row__label">Отправлена</span>
+                    <span className="summary-row__value">
+                      {formatDateTime(submittedChange.changedAt)}
+                    </span>
+                  </div>
+                ) : null}
+                <div className="summary-row">
+                  <span className="summary-row__label">Срок</span>
+                  <span className="summary-row__value">{application.termMonths} мес.</span>
+                </div>
+                {decision?.interestRate ? (
+                  <div className="summary-row">
+                    <span className="summary-row__label">Ставка</span>
+                    <span className="summary-row__value">
+                      {formatPercent(decision.interestRate)}
+                    </span>
+                  </div>
+                ) : null}
+                {(contract?.monthlyPayment ?? decisionPayment) ? (
+                  <div className="summary-row">
+                    <span className="summary-row__label">Платёж</span>
+                    <span className="summary-row__value">
+                      {formatMoney(contract?.monthlyPayment ?? decisionPayment)}
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </div>
+
+          {application.status === "APPROVED" && application.approvalExpiresAt ? (
+            <div className="panel">
+              <div className="panel__body">
+                <div className="deadline" style={{ marginTop: 0 }}>
+                  <Icon name="clock" />
+                  <div>
+                    Одобрено до <b>{formatDate(application.approvalExpiresAt)}</b>
+                    <br />
+                    <span className="meta">
+                      {daysLeft !== null && daysLeft > 0
+                        ? `осталось ${daysLeft} ${formatPlural(daysLeft, ["день", "дня", "дней"])}`
+                        : "срок истёк"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {application.status === "EXPIRED" ? (
+            <Notice variant="warn" title="Срок одобрения истёк">
+              <p>Подайте новую заявку — условия будут пересчитаны.</p>
+            </Notice>
+          ) : null}
+
+          {application.status === "NEEDS_DOCUMENTS" ? (
+            <Notice variant="warn" title="Нужны документы">
+              <p>Загрузите недостающие файлы — заявка вернётся в конвейер автоматически.</p>
+            </Notice>
+          ) : null}
+
+          {application.status === "CANCELLED" ? (
+            <Notice title="Заявка закрыта">
+              <p>Отказ клиента. Для новой попытки подайте новую заявку.</p>
+            </Notice>
+          ) : null}
+
+          {application.status === "ISSUED" ? (
+            <Notice variant="ok" title="Кредит выдан">
+              <p>Договор подписан, деньги перечислены на счёт клиента.</p>
+            </Notice>
+          ) : null}
+        </aside>
+      </div>
+
+      <ConfirmDialog
+        open={pendingDeleteId !== null}
+        title="Удалить документ?"
+        text="Документ будет удалён из пакета. При необходимости его можно загрузить снова."
+        confirmLabel="Удалить"
+        danger
+        busy={deletingDocumentId !== null}
+        onCancel={() => setPendingDeleteId(null)}
+        onConfirm={() => {
+          if (pendingDeleteId !== null) {
+            void handleDeleteDocument(pendingDeleteId);
+          }
+        }}
+      />
+
+      <Modal show={showPickerDialog} onHide={() => setShowPickerDialog(false)} centered size="lg">
+        <Modal.Header closeButton>
+          <Modal.Title>Документы из профиля</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p className="meta" style={{ marginBottom: "var(--space-4)" }}>
+            Отметьте документы, которые войдут в заявку. Новые файлы можно загрузить в профиле или в
+            карточке заявки.
+          </p>
+          <DocumentChecklist
+            documents={profileDocuments.data ?? []}
+            selectedIds={pickerIds}
+            onToggle={(documentId) =>
+              setPickerIds((current) =>
+                current.includes(documentId)
+                  ? current.filter((value) => value !== documentId)
+                  : [...current, documentId],
+              )
+            }
+            idPrefix="card-picker"
+          />
+        </Modal.Body>
+        <Modal.Footer>
+          <button
+            type="button"
+            className="btn btn--secondary"
+            onClick={() => setShowPickerDialog(false)}
+          >
+            Отмена
+          </button>
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={() => void handleAttachSelected()}
+            disabled={attachingProfile || pickerIds.length === 0}
+          >
+            {attachingProfile ? "Прикладываем…" : "Применить"}
+          </button>
+        </Modal.Footer>
+      </Modal>
 
       <Modal show={challenge !== null} onHide={() => setChallenge(null)} centered>
         <Modal.Header closeButton>
           <Modal.Title>Подтверждение личности</Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          <p>
-            Код отправлен на номер <strong>{challenge?.phoneMasked}</strong>. Он действует 5 минут,
-            ввести можно 5 раз.
-          </p>
-          {challenge?.debugCode ? (
-            <Alert variant="secondary">
-              Демо-режим: код <strong>{challenge.debugCode}</strong>
-            </Alert>
-          ) : null}
-          <Form.Control
-            value={otpCode}
-            onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder="Шесть цифр"
-            maxLength={6}
-          />
-          <div className="d-flex justify-content-between text-muted small mt-2">
-            <span>Код действует {formatSeconds(codeIn)}</span>
-            <span>Новый код — через {formatSeconds(resendIn)}</span>
+          <div className="stack stack--tight">
+            <div className="field">
+              <span className="field__label">Телефон из профиля</span>
+              <div className="body mono">{challenge?.phoneMasked}</div>
+            </div>
+            <p className="body-sm muted">
+              Код отправлен на этот номер. Он действует 5 минут, ввести можно{" "}
+              {challenge?.attemptsLeft ?? 5} раз.
+            </p>
+            <OtpInput
+              digits={otpDigits}
+              onChange={setOtpDigits}
+              disabled={confirmingCode}
+              invalid={Boolean(otpError)}
+            />
+            <div className="otp-timer">Код действует {formatSeconds(codeIn)}</div>
+            {otpError ? (
+              <div className="field__error" style={{ display: "block", textAlign: "center" }}>
+                {otpError}
+              </div>
+            ) : null}
+            {challenge?.debugCode ? (
+              <div className="demo-code">
+                Демо-режим: код <b>{challenge.debugCode}</b>
+              </div>
+            ) : null}
+            <div style={{ textAlign: "center", marginTop: "var(--space-3)" }}>
+              <button
+                type="button"
+                className="link-btn"
+                disabled={resendIn > 0 || startingVerification}
+                onClick={() => void startVerification()}
+              >
+                {startingVerification
+                  ? "Отправляем…"
+                  : resendIn > 0
+                    ? `Отправить повторно через ${formatSeconds(resendIn)}`
+                    : "Отправить повторно"}
+              </button>
+            </div>
           </div>
         </Modal.Body>
         <Modal.Footer>
-          <Button
-            variant="outline-secondary"
-            onClick={() => void startVerification()}
-            disabled={resendIn > 0 || startingVerification}
-          >
-            {startingVerification ? "Отправляем…" : "Отправить повторно"}
-          </Button>
-          <Button
+          <button type="button" className="btn btn--secondary" onClick={() => setChallenge(null)}>
+            Отмена
+          </button>
+          <button
+            type="button"
+            className="btn btn--primary"
             onClick={() => void handleConfirmCode()}
             disabled={otpCode.length !== 6 || confirmingCode}
           >
             {confirmingCode ? "Проверяем…" : "Подтвердить"}
-          </Button>
+          </button>
         </Modal.Footer>
       </Modal>
 
       <Modal show={showSignDialog} onHide={() => setShowSignDialog(false)} centered>
         <Modal.Header closeButton>
-          <Modal.Title>Подписать договор</Modal.Title>
+          <Modal.Title>Подписать договор?</Modal.Title>
         </Modal.Header>
         <Modal.Body>
           {contract ? (
-            <p className="mb-0">
-              Подписать договор <strong>{contract.contractNumber}</strong> на{" "}
-              <strong>{formatMoney(contract.amount)}</strong> под{" "}
-              <strong>{contract.interestRate} %</strong> годовых? Ежемесячный платёж —{" "}
-              {formatMoney(contract.monthlyPayment)}.
-            </p>
+            <>
+              <p className="body">
+                Подписать договор <b className="mono">{contract.contractNumber}</b> на{" "}
+                <b>{formatMoney(contract.amount)}</b> под{" "}
+                <b>{formatPercent(contract.interestRate)}</b>?
+              </p>
+              <div className="summary-rows">
+                <div className="summary-row">
+                  <span className="summary-row__label">Срок</span>
+                  <span className="summary-row__value">{contract.termMonths} мес.</span>
+                </div>
+                <div className="summary-row">
+                  <span className="summary-row__label">Ежемесячный платёж</span>
+                  <span className="summary-row__value">{formatMoney(contract.monthlyPayment)}</span>
+                </div>
+              </div>
+              <div style={{ marginTop: "var(--space-4)" }}>
+                <Notice>
+                  Подпись подтверждается одноразовым кодом. После подписания кредит будет выдан
+                  автоматически.
+                </Notice>
+              </div>
+            </>
           ) : (
-            <p className="mb-0">Подписать договор по одобренным условиям?</p>
+            <p className="body">Подписать договор по одобренным условиям?</p>
           )}
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="outline-secondary" onClick={() => setShowSignDialog(false)}>
+          <button
+            type="button"
+            className="btn btn--secondary"
+            onClick={() => setShowSignDialog(false)}
+          >
             Отмена
-          </Button>
-          <Button variant="success" onClick={() => void handleSign()} disabled={signing}>
+          </button>
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={() => void handleSign()}
+            disabled={signing}
+          >
             {signing ? "Подписываем…" : "Подписать"}
-          </Button>
+          </button>
         </Modal.Footer>
       </Modal>
 
       <Modal show={showDeclineDialog} onHide={() => setShowDeclineDialog(false)} centered>
         <Modal.Header closeButton>
-          <Modal.Title>Отказаться от предложения</Modal.Title>
+          <Modal.Title>Отказаться от предложения?</Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          <p>Заявка закроется, выдача не произойдёт. Для новой попытки потребуется новая заявка.</p>
-          <Form.Group controlId="declineReason">
-            <Form.Label>Причина (необязательно)</Form.Label>
-            <Form.Control
-              as="textarea"
+          <p className="body-sm muted">
+            Заявка перейдёт в статус «Отказ клиента» и не будет учитываться как отказ банка.
+          </p>
+          <Field
+            id="declineReason"
+            label="Причина отказа"
+            hint="Необязательно: например, выбрал другое предложение"
+          >
+            <textarea
+              className="textarea"
+              id="declineReason"
               rows={3}
               maxLength={500}
               value={declineReason}
               onChange={(event) => setDeclineReason(event.target.value)}
               placeholder="Например, не устраивает ставка"
             />
-          </Form.Group>
+          </Field>
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="outline-secondary" onClick={() => setShowDeclineDialog(false)}>
-            Отмена
-          </Button>
-          <Button variant="danger" onClick={() => void handleDecline()} disabled={declining}>
+          <button
+            type="button"
+            className="btn btn--secondary"
+            onClick={() => setShowDeclineDialog(false)}
+          >
+            Вернуться
+          </button>
+          <button
+            type="button"
+            className="btn btn--danger"
+            onClick={() => void handleDecline()}
+            disabled={declining}
+          >
             {declining ? "Закрываем…" : "Отказаться"}
-          </Button>
+          </button>
         </Modal.Footer>
       </Modal>
     </>

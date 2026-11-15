@@ -1,17 +1,19 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { Alert, Button, Card, Col, Form, Row } from "react-bootstrap";
-import { useForm } from "react-hook-form";
+import { useEffect, useRef, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { saveProfile } from "../api/client";
 import { applyFieldErrors, readProblem, type ApiProblem } from "../api/errors";
-import { useMe } from "../api/hooks";
+import { useMe, useProfileDocuments } from "../api/hooks";
 import { useProblem } from "../api/useProblem";
+import type { ClientProfileDto, MeDto } from "../api/generated";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
+import { Field } from "../components/Field";
+import { Notice } from "../components/Notice";
 import { PageHeader } from "../components/PageChrome";
 import { ProfileDocumentLibrary } from "../components/ProfileDocumentLibrary";
-import type { ClientProfileDto, MeDto } from "../api/generated";
+import { formatDate, formatInitials, formatPlural } from "../format";
 
 const profileSchema = z.object({
   lastName: z.string().trim().min(1, "Укажите фамилию").max(100, "Не длиннее 100 символов"),
@@ -36,15 +38,17 @@ const profileSchema = z.object({
   phone: z
     .string()
     .trim()
-    .regex(/^\+7\d{10}$/, "Телефон в формате +7XXXXXXXXXX"),
-  passportSeries: z
+    .refine(
+      (value) => /^\+7\d{10}$/.test(value.replace(/[\s()-]/g, "")),
+      "Введите телефон полностью: +7 916 204-45-67",
+    ),
+  passport: z
     .string()
     .trim()
-    .regex(/^\d{4}$/, "Серия паспорта — 4 цифры"),
-  passportNumber: z
-    .string()
-    .trim()
-    .regex(/^\d{6}$/, "Номер паспорта — 6 цифр"),
+    .refine(
+      (value) => value.replace(/\D/g, "").length === 10,
+      "Введите серию (4 цифры) и номер (6 цифр)",
+    ),
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
@@ -55,9 +59,114 @@ const EMPTY_FORM: ProfileFormValues = {
   middleName: "",
   birthDate: "",
   phone: "+7",
-  passportSeries: "",
-  passportNumber: "",
+  passport: "",
 };
+
+function formatPhone(value: string): string {
+  let digits = value.replace(/\D/g, "");
+  if (digits.startsWith("8")) {
+    digits = `7${digits.slice(1)}`;
+  }
+  if (!digits.startsWith("7")) {
+    digits = `7${digits}`;
+  }
+  const rest = digits.slice(1, 11);
+  let formatted = "+7";
+  if (rest.length > 0) {
+    formatted += ` ${rest.slice(0, 3)}`;
+  }
+  if (rest.length > 3) {
+    formatted += ` ${rest.slice(3, 6)}`;
+  }
+  if (rest.length > 6) {
+    formatted += `-${rest.slice(6, 8)}`;
+  }
+  if (rest.length > 8) {
+    formatted += `-${rest.slice(8, 10)}`;
+  }
+  return formatted;
+}
+
+function formatPassport(value: string): string {
+  const digits = value.replace(/\D/g, "").slice(0, 10);
+  return digits.length > 4 ? `${digits.slice(0, 4)} ${digits.slice(4)}` : digits;
+}
+
+function caretForDigits(formatted: string, digitCount: number): number {
+  if (digitCount <= 0) {
+    return 0;
+  }
+  let seen = 0;
+  for (let index = 0; index < formatted.length; index += 1) {
+    if (/\d/.test(formatted.charAt(index))) {
+      seen += 1;
+      if (seen === digitCount) {
+        return index + 1;
+      }
+    }
+  }
+  return formatted.length;
+}
+
+interface MaskedInputProps {
+  id: string;
+  value: string;
+  format: (value: string) => string;
+  onChange: (value: string) => void;
+  onBlur: () => void;
+  type?: string;
+  inputMode?: "text" | "tel" | "numeric";
+  autoComplete?: string;
+  placeholder?: string;
+  invalid?: boolean;
+}
+
+/** Маска телефона и паспорта с сохранением позиции каретки. */
+function MaskedInput({
+  id,
+  value,
+  format,
+  onChange,
+  onBlur,
+  type = "text",
+  inputMode,
+  autoComplete,
+  placeholder,
+  invalid,
+}: MaskedInputProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const pendingDigits = useRef<number | null>(null);
+
+  useEffect(() => {
+    const input = inputRef.current;
+    if (pendingDigits.current === null || !input) {
+      return;
+    }
+    const position = caretForDigits(input.value, pendingDigits.current);
+    input.setSelectionRange(position, position);
+    pendingDigits.current = null;
+  }, [value]);
+
+  return (
+    <input
+      ref={inputRef}
+      id={id}
+      className="input"
+      type={type}
+      inputMode={inputMode}
+      autoComplete={autoComplete}
+      placeholder={placeholder}
+      aria-invalid={invalid}
+      value={value}
+      onBlur={onBlur}
+      onChange={(event) => {
+        const caret = event.target.selectionStart ?? 0;
+        pendingDigits.current = event.target.value.slice(0, caret).replace(/\D/g, "").length;
+        onChange(format(event.target.value));
+      }}
+    />
+  );
+}
 
 function toFormValues(profile: ClientProfileDto): ProfileFormValues {
   return {
@@ -65,9 +174,8 @@ function toFormValues(profile: ClientProfileDto): ProfileFormValues {
     firstName: profile.firstName,
     middleName: profile.middleName ?? "",
     birthDate: profile.birthDate.toISOString().slice(0, 10),
-    phone: profile.phone,
-    passportSeries: profile.passportSeries,
-    passportNumber: profile.passportNumber,
+    phone: formatPhone(profile.phone),
+    passport: formatPassport(`${profile.passportSeries}${profile.passportNumber}`),
   };
 }
 
@@ -77,16 +185,16 @@ function isoDateYearsAgo(years: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-const dateFormatter = new Intl.DateTimeFormat("ru-RU");
-
 export function ProfilePage() {
   const { data: me, isPending, error, refetch } = useMe();
   const loadProblem = useProblem(error);
   const queryClient = useQueryClient();
+  const profileDocuments = useProfileDocuments();
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [saved, setSaved] = useState(false);
 
   const {
+    control,
     register,
     handleSubmit,
     reset,
@@ -105,10 +213,15 @@ export function ProfilePage() {
 
   const mutation = useMutation({
     mutationFn: (values: ProfileFormValues) => {
+      const digits = values.passport.replace(/\D/g, "");
       const payload: ClientProfileDto = {
-        ...values,
-        birthDate: new Date(`${values.birthDate}T00:00:00Z`),
+        lastName: values.lastName,
+        firstName: values.firstName,
         middleName: values.middleName?.trim() ? values.middleName.trim() : undefined,
+        birthDate: new Date(`${values.birthDate}T00:00:00Z`),
+        phone: values.phone.replace(/[\s()-]/g, ""),
+        passportSeries: digits.slice(0, 4),
+        passportNumber: digits.slice(4),
       };
       return saveProfile(payload);
     },
@@ -139,175 +252,257 @@ export function ProfilePage() {
     );
   }
 
+  const verifiedAt = profile?.documentsVerifiedAt;
+
   return (
     <>
       <PageHeader
-        eyebrow="Профиль клиента"
-        title={profile ? "Личные данные" : "Заполните профиль"}
-        description={
-          profile
-            ? "Данные нужны для заявки и подтверждения личности перед подписанием."
-            : "Профиль создаётся один раз. После этого можно подавать заявки."
-        }
+        title="Профиль"
+        description="Данные профиля используются в заявках и договоре. Изменения вступают в силу после сохранения."
       />
 
-      {profile?.documentsVerifiedAt ? (
-        <Alert variant="success">
-          Документы проверены: {dateFormatter.format(new Date(profile.documentsVerifiedAt))}
-        </Alert>
+      {saved ? (
+        <div className="mb-4">
+          <Notice variant="ok" title="Профиль сохранён">
+            <p>Новые данные уже подставятся в следующую заявку и договор.</p>
+          </Notice>
+        </div>
       ) : null}
 
       {!profile ? (
-        <Alert variant="info">
-          Профиль ещё не заполнен. Заполните данные паспорта и телефон — после этого станут доступны
-          заявки.
-        </Alert>
-      ) : null}
-
-      {saved ? (
-        <Alert variant="success" onClose={() => setSaved(false)} dismissible>
-          Профиль сохранён.
-        </Alert>
+        <div className="mb-4">
+          <Notice variant="warn" title="Профиль ещё не заполнен">
+            <p>
+              Заполните паспортные данные и телефон — после этого станут доступны заявки на кредит.
+            </p>
+          </Notice>
+        </div>
       ) : null}
 
       {problem && problem.type !== "/errors/validation-failed" ? (
-        <Alert variant="danger">
-          <strong>{problem.title}.</strong> {problem.detail}
-        </Alert>
+        <div className="mb-4">
+          <Notice variant="danger" title={problem.title}>
+            {problem.detail ? <p>{problem.detail}</p> : null}
+          </Notice>
+        </div>
       ) : null}
 
-      <Card className="form-card">
-        <Card.Body>
-          <Form noValidate onSubmit={handleSubmit((values) => mutation.mutate(values))}>
-            <Row className="g-3">
-              <Col md={4}>
-                <Form.Group controlId="lastName">
-                  <Form.Label>Фамилия</Form.Label>
-                  <Form.Control
-                    isInvalid={Boolean(errors.lastName)}
+      <div className="split">
+        <div className="panel">
+          <div className="panel__head">
+            <div>
+              <div className="panel__title">Личные данные</div>
+              <div className="panel__sub">Поля с отметкой * обязательны</div>
+            </div>
+          </div>
+          <div className="panel__body">
+            {profile ? (
+              <div className="profile-head" style={{ marginBottom: "var(--space-5)" }}>
+                <span className="avatar avatar--accent">
+                  {formatInitials(`${profile.firstName} ${profile.lastName}`)}
+                </span>
+                <div>
+                  <div className="title-md">
+                    {[profile.lastName, profile.firstName, profile.middleName]
+                      .filter(Boolean)
+                      .join(" ")}
+                  </div>
+                  <div className="meta">Клиент банка</div>
+                </div>
+              </div>
+            ) : null}
+
+            <form noValidate onSubmit={handleSubmit((values) => mutation.mutate(values))}>
+              <div className="form-grid">
+                <Field id="lastName" label="Фамилия" required error={errors.lastName?.message}>
+                  <input
+                    id="lastName"
+                    className="input"
                     autoComplete="family-name"
+                    aria-invalid={Boolean(errors.lastName)}
                     {...register("lastName")}
                   />
-                  <Form.Control.Feedback type="invalid">
-                    {errors.lastName?.message}
-                  </Form.Control.Feedback>
-                </Form.Group>
-              </Col>
-              <Col md={4}>
-                <Form.Group controlId="firstName">
-                  <Form.Label>Имя</Form.Label>
-                  <Form.Control
-                    isInvalid={Boolean(errors.firstName)}
+                </Field>
+
+                <Field id="firstName" label="Имя" required error={errors.firstName?.message}>
+                  <input
+                    id="firstName"
+                    className="input"
                     autoComplete="given-name"
+                    aria-invalid={Boolean(errors.firstName)}
                     {...register("firstName")}
                   />
-                  <Form.Control.Feedback type="invalid">
-                    {errors.firstName?.message}
-                  </Form.Control.Feedback>
-                </Form.Group>
-              </Col>
-              <Col md={4}>
-                <Form.Group controlId="middleName">
-                  <Form.Label>Отчество</Form.Label>
-                  <Form.Control
-                    isInvalid={Boolean(errors.middleName)}
+                </Field>
+
+                <Field id="middleName" label="Отчество" error={errors.middleName?.message}>
+                  <input
+                    id="middleName"
+                    className="input"
                     autoComplete="additional-name"
+                    aria-invalid={Boolean(errors.middleName)}
                     {...register("middleName")}
                   />
-                  <Form.Control.Feedback type="invalid">
-                    {errors.middleName?.message}
-                  </Form.Control.Feedback>
-                </Form.Group>
-              </Col>
+                </Field>
 
-              <Col md={6}>
-                <Form.Group controlId="birthDate">
-                  <Form.Label>Дата рождения</Form.Label>
-                  <Form.Control
+                <Field
+                  id="birthDate"
+                  label="Дата рождения"
+                  required
+                  hint="Возраст от 18 до 70 лет"
+                  error={errors.birthDate?.message}
+                >
+                  <input
+                    id="birthDate"
+                    className="input"
                     type="date"
                     min={isoDateYearsAgo(70)}
                     max={isoDateYearsAgo(18)}
-                    isInvalid={Boolean(errors.birthDate)}
+                    aria-invalid={Boolean(errors.birthDate)}
                     {...register("birthDate")}
                   />
-                  <Form.Control.Feedback type="invalid">
-                    {errors.birthDate?.message}
-                  </Form.Control.Feedback>
-                </Form.Group>
-              </Col>
-              <Col md={6}>
-                <Form.Group controlId="phone">
-                  <Form.Label>Телефон</Form.Label>
-                  <Form.Control
-                    isInvalid={Boolean(errors.phone)}
-                    autoComplete="tel"
-                    placeholder="+79001234567"
-                    {...register("phone")}
-                  />
-                  <Form.Control.Feedback type="invalid">
-                    {errors.phone?.message}
-                  </Form.Control.Feedback>
-                  <Form.Text>На этот номер придёт код подтверждения при подписании.</Form.Text>
-                </Form.Group>
-              </Col>
+                </Field>
 
-              <Col md={6}>
-                <Form.Group controlId="passportSeries">
-                  <Form.Label>Серия паспорта</Form.Label>
-                  <Form.Control
-                    inputMode="numeric"
-                    maxLength={4}
-                    isInvalid={Boolean(errors.passportSeries)}
-                    {...register("passportSeries")}
-                  />
-                  <Form.Control.Feedback type="invalid">
-                    {errors.passportSeries?.message}
-                  </Form.Control.Feedback>
-                </Form.Group>
-              </Col>
-              <Col md={6}>
-                <Form.Group controlId="passportNumber">
-                  <Form.Label>Номер паспорта</Form.Label>
-                  <Form.Control
-                    inputMode="numeric"
-                    maxLength={6}
-                    isInvalid={Boolean(errors.passportNumber)}
-                    {...register("passportNumber")}
-                  />
-                  <Form.Control.Feedback type="invalid">
-                    {errors.passportNumber?.message}
-                  </Form.Control.Feedback>
-                </Form.Group>
-              </Col>
-            </Row>
+                <Controller
+                  control={control}
+                  name="phone"
+                  render={({ field }) => (
+                    <Field
+                      id="phone"
+                      label="Телефон"
+                      required
+                      hint="Формат +7 916 204-45-67 подставляется автоматически"
+                      error={errors.phone?.message}
+                    >
+                      <MaskedInput
+                        id="phone"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        placeholder="+7 916 000-00-00"
+                        invalid={Boolean(errors.phone)}
+                        value={field.value}
+                        onBlur={field.onBlur}
+                        onChange={field.onChange}
+                        format={formatPhone}
+                      />
+                    </Field>
+                  )}
+                />
 
-            <div className="form-actions">
-              <Button type="submit" disabled={isSubmitting || mutation.isPending}>
-                {mutation.isPending ? "Сохраняем…" : "Сохранить профиль"}
-              </Button>
-            </div>
-          </Form>
-        </Card.Body>
-      </Card>
-
-      {profile ? (
-        <Card className="form-card mt-4">
-          <Card.Body>
-            <div className="ds-row ds-row--between ds-row--top">
-              <div>
-                <h2 className="h4">Документы профиля</h2>
-                <p className="meta mb-0">
-                  Загрузите паспорт, подтверждение дохода и занятости один раз. В новой заявке они
-                  подтянутся автоматически — повторно загружать не нужно.
-                </p>
+                <Controller
+                  control={control}
+                  name="passport"
+                  render={({ field }) => (
+                    <Field
+                      id="passport"
+                      label="Паспорт"
+                      required
+                      hint="Серия и номер: 4 цифры, пробел, 6 цифр"
+                      error={errors.passport?.message}
+                    >
+                      <MaskedInput
+                        id="passport"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        placeholder="4508 123456"
+                        invalid={Boolean(errors.passport)}
+                        value={field.value}
+                        onBlur={field.onBlur}
+                        onChange={field.onChange}
+                        format={formatPassport}
+                      />
+                    </Field>
+                  )}
+                />
               </div>
+
+              <div className="form-actions">
+                <span className="meta">
+                  Данные защищены и видны только вам и сотрудникам банка.
+                </span>
+                <button
+                  type="submit"
+                  className="btn btn--primary"
+                  disabled={isSubmitting || mutation.isPending}
+                >
+                  {mutation.isPending ? "Сохраняем…" : "Сохранить профиль"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <aside className="stack">
+          <div className="panel">
+            <div className="panel__head">
+              <div className="panel__title">Статус документов</div>
             </div>
-            <div className="mt-4">
-              <ProfileDocumentLibrary />
+            <div className="panel__body">
+              {verifiedAt ? (
+                <>
+                  <div className="ds-row">
+                    <span className="badge badge--ok">
+                      <span className="badge__dot" aria-hidden="true" />
+                      Проверены
+                    </span>
+                    <span className="meta">{formatDate(verifiedAt)}</span>
+                  </div>
+                  <p className="meta" style={{ marginTop: "var(--space-3)" }}>
+                    Проверка действует 12 месяцев и открывает автоматическое одобрение следующих
+                    заявок.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="ds-row">
+                    <span className="badge badge--neutral">
+                      <span className="badge__dot" aria-hidden="true" />
+                      Не проверены
+                    </span>
+                  </div>
+                  <p className="meta" style={{ marginTop: "var(--space-3)" }}>
+                    Пакет документов проверит кредитный специалист при рассмотрении заявки.
+                  </p>
+                </>
+              )}
             </div>
-          </Card.Body>
-        </Card>
-      ) : null}
+          </div>
+
+          <div className="panel">
+            <div className="panel__body">
+              <div className="eyebrow">Безопасность</div>
+              <p className="body-sm" style={{ marginTop: "var(--space-2)" }}>
+                Вход в продуктивную систему выполняется через Keycloak. Перед подписанием договора
+                личность подтверждается повторным входом и кодом из SMS.
+              </p>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <section className="panel" style={{ marginTop: "var(--space-6)" }}>
+        <div className="panel__head">
+          <div>
+            <div className="panel__title">Документы</div>
+            <div className="panel__sub">
+              Загрузите один раз — при подаче заявки их можно выбрать, а не загружать заново
+            </div>
+          </div>
+          <span className="badge badge--neutral">
+            {profileDocuments.data?.length ?? 0}{" "}
+            {formatPlural(profileDocuments.data?.length ?? 0, ["файл", "файла", "файлов"])}
+          </span>
+        </div>
+        <div className="panel__body">
+          {profile ? (
+            <ProfileDocumentLibrary />
+          ) : (
+            <Notice title="Сначала сохраните профиль">
+              <p>После сохранения личных данных здесь появится личная библиотека документов.</p>
+            </Notice>
+          )}
+        </div>
+      </section>
     </>
   );
 }
