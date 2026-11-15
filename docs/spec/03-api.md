@@ -277,10 +277,9 @@ UTC, включительно), `actorEmail` и `action` из CHECK-списка
 
 | Событие                | Кто инициирует   | Из → в                               | Как вызывается                               |
 | ---------------------- | ---------------- | ------------------------------------ | -------------------------------------------- |
-| `submit`               | клиент           | `DRAFT` → `SUBMITTED`                | `POST …/submit`, профиль и анкета заполнены  |
+| `submit`               | клиент           | `DRAFT` → `SUBMITTED`                | `POST …/submit`, профиль, анкета и полный пакет |
 | `autoCheck`            | система          | `SUBMITTED` → `DOCUMENT_CHECK`       | сразу после `submit`                         |
-| `requestDocuments`     | система          | `DOCUMENT_CHECK` → `NEEDS_DOCUMENTS` | автоматически при неполном пакете            |
-| `requestDocuments`     | специалист       | `UNDER_REVIEW` → `NEEDS_DOCUMENTS`   | `POST …/request-documents`                   |
+| `requestDocuments`     | специалист       | `UNDER_REVIEW` → `NEEDS_DOCUMENTS`   | `POST …/request-documents`, вручную         |
 | `resubmit`             | система          | `NEEDS_DOCUMENTS` → `SUBMITTED`      | автоматически после загрузки полного пакета  |
 | `startScoring`         | система          | `DOCUMENT_CHECK` → `SCORING`         | сразу после проверки документов              |
 | `approveAutomatically` | система          | `SCORING` → `APPROVED`               | правила §3.2 спеки 01                        |

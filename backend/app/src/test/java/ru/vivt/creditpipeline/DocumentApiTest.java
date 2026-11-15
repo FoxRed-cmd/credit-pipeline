@@ -219,9 +219,12 @@ class DocumentApiTest extends ApiIntegrationTest {
                         .statusCode())
                 .isEqualTo(404);
 
-        long needsDocuments = needsDocuments(token);
-        long requestedDocument = uploadId(token, needsDocuments, "PASSPORT", pdfBytes("паспорт"));
-        assertThat(delete("/api/v1/applications/" + needsDocuments + "/documents/" + requestedDocument, token)
+        long applicationIdNeedingDocuments = needsDocuments(token);
+        long requestedDocument = uploadId(token, applicationIdNeedingDocuments, "PASSPORT", pdfBytes("паспорт"));
+        assertThat(delete(
+                                "/api/v1/applications/" + applicationIdNeedingDocuments + "/documents/"
+                                        + requestedDocument,
+                                token)
                         .statusCode())
                 .isEqualTo(204);
 
@@ -299,6 +302,72 @@ class DocumentApiTest extends ApiIntegrationTest {
         assertThat(again.statusCode()).isEqualTo(201);
         assertThat((List<?>) JsonPath.read(again.body(), "$")).isEmpty();
         assertThat(countDocuments(applicationId)).isEqualTo(2);
+    }
+
+    @Test
+    void profileUploadUsesTheSameMimeAndSizeChecks() throws Exception {
+        String token = clientWithProfile();
+
+        var unsupported = postMultipart(
+                "/api/v1/me/documents",
+                token,
+                "PASSPORT",
+                "notes.txt",
+                "text/plain",
+                "просто текст".getBytes(StandardCharsets.UTF_8));
+        assertThat(unsupported.statusCode()).isEqualTo(415);
+        assertThat((String) JsonPath.read(unsupported.body(), "$.type")).isEqualTo("/errors/unsupported-media-type");
+
+        byte[] tooLarge = new byte[10 * 1024 * 1024 + 1];
+        System.arraycopy("%PDF-".getBytes(StandardCharsets.US_ASCII), 0, tooLarge, 0, 5);
+        var large = postMultipart("/api/v1/me/documents", token, "PASSPORT", "big.pdf", "application/pdf", tooLarge);
+        assertThat(large.statusCode()).isEqualTo(413);
+        assertThat((String) JsonPath.read(large.body(), "$.type")).isEqualTo("/errors/document-too-large");
+
+        assertThat((List<?>) JsonPath.read(get("/api/v1/me/documents", token).body(), "$"))
+                .isEmpty();
+    }
+
+    @Test
+    void deletedProfileDocumentDoesNotBreakAnAttachedCopy() throws Exception {
+        String token = clientWithProfile();
+        long profileDocumentId = uploadProfile(token, "PASSPORT", pdfBytes("паспорт профиля"));
+        String downloadUrl = JsonPath.read(get("/api/v1/me/documents", token).body(), "$[0].downloadUrl");
+
+        long applicationId = draft(token);
+        assertThat(post(
+                                "/api/v1/applications/" + applicationId + "/documents/from-profile",
+                                token,
+                                "{\"documentIds\":[" + profileDocumentId + "]}")
+                        .statusCode())
+                .isEqualTo(201);
+
+        assertThat(delete("/api/v1/me/documents/" + profileDocumentId, token).statusCode())
+                .isEqualTo(204);
+        assertThat((List<?>) JsonPath.read(get("/api/v1/me/documents", token).body(), "$"))
+                .isEmpty();
+
+        var card = get("/api/v1/applications/" + applicationId, token);
+        assertThat((List<?>) JsonPath.read(card.body(), "$.documents")).hasSize(1);
+        String copyUrl = JsonPath.read(card.body(), "$.documents[0].downloadUrl");
+        assertThat(copyUrl).isNotEqualTo(downloadUrl);
+        var downloaded = download(copyUrl);
+        assertThat(downloaded.statusCode()).isEqualTo(200);
+        assertThat(downloaded.body()).isEqualTo(pdfBytes("паспорт профиля"));
+    }
+
+    @Test
+    void attachingUnknownProfileDocumentReturnsNotFound() throws Exception {
+        String token = clientWithProfile();
+        long applicationId = draft(token);
+
+        var response = post(
+                "/api/v1/applications/" + applicationId + "/documents/from-profile",
+                token,
+                "{\"documentIds\":[999999]}");
+        assertThat(response.statusCode()).isEqualTo(404);
+        assertThat((String) JsonPath.read(response.body(), "$.type")).isEqualTo("/errors/not-found");
+        assertThat(countDocuments(applicationId)).isZero();
     }
 
     @Test

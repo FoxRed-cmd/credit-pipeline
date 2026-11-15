@@ -2,11 +2,11 @@ package ru.vivt.creditpipeline.documents.usecase.service;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.vivt.creditpipeline.applications.api.port.ApplicationDocumentFlow;
 import ru.vivt.creditpipeline.documents.domain.model.Document;
+import ru.vivt.creditpipeline.documents.domain.model.DocumentStorageKeys;
 import ru.vivt.creditpipeline.documents.domain.service.DocumentPackagePolicy;
 import ru.vivt.creditpipeline.documents.usecase.command.UploadDocumentCommand;
 import ru.vivt.creditpipeline.documents.usecase.port.in.UploadDocument;
@@ -46,7 +46,7 @@ public class UploadDocumentService implements UploadDocument {
         long applicationId = command.applicationId();
         long uploadedBy = flow.requireUploadAllowed(applicationId);
         ValidatedFile file = validator.validate(command.originalFileName(), command.content());
-        String storageKey = "applications/%d/%s.%s".formatted(applicationId, UUID.randomUUID(), file.extension());
+        String storageKey = DocumentStorageKeys.application(applicationId, file.extension());
 
         storage.put(storageKey, command.content(), file.mimeType());
         Document saved = documents.save(new Document(

@@ -125,8 +125,7 @@ DRAFT ─submit→ SUBMITTED ─system→ DOCUMENT_CHECK ─system→ SCORING �
 |---|---|---|---|
 | `submit` | `DRAFT` | `SUBMITTED` | клиент |
 | `autoCheck` | `SUBMITTED` | `DOCUMENT_CHECK` | система |
-| `requestDocuments` | `DOCUMENT_CHECK` | `NEEDS_DOCUMENTS` | система (неполный пакет) |
-| `requestDocuments` | `UNDER_REVIEW` | `NEEDS_DOCUMENTS` | специалист |
+| `requestDocuments` | `UNDER_REVIEW` | `NEEDS_DOCUMENTS` | специалист (ручной запрос) |
 | `resubmit` | `NEEDS_DOCUMENTS` | `SUBMITTED` | система (после загрузки полного пакета клиентом) |
 | `startScoring` | `DOCUMENT_CHECK` | `SCORING` | система |
 | `approveAutomatically` | `SCORING` | `APPROVED` | система |
@@ -143,8 +142,8 @@ DRAFT ─submit→ SUBMITTED ─system→ DOCUMENT_CHECK ─system→ SCORING �
 | `issue` | `CONTRACT_SIGNED` | `ISSUED` | система |
 | `issueManually` | `CONTRACT_SIGNED` | `ISSUED` | специалист или администратор |
 
-`submit` доступен только владельцу в `DRAFT` и требует заполненные профиль клиента и анкету
-заёмщика. `resubmit` не имеет отдельного REST-метода: его инициирует система после загрузки
+`submit` доступен только владельцу в `DRAFT` и требует заполненные профиль клиента, анкету
+заёмщика и полный пакет документов (паспорт, подтверждение дохода и занятости). `resubmit` не имеет отдельного REST-метода: его инициирует система после загрузки
 клиентом последнего недостающего документа, когда автопроверка снова видит полный пакет.
 
 `escalate` — системный переход после исчерпания попыток шага (сбой внешнего вызова,

@@ -33,6 +33,16 @@ public class DocumentFileValidator {
         return new ValidatedFile(fileName, type.mimeType, type.extension, content.length);
     }
 
+    /** Расширение по сохранённому MIME: нужно при копировании документа профиля. */
+    public static String extensionForMimeType(String mimeType) {
+        return switch (mimeType) {
+            case "application/pdf" -> "pdf";
+            case "image/jpeg" -> "jpg";
+            case "image/png" -> "png";
+            default -> "bin";
+        };
+    }
+
     private static ImageType detect(byte[] content) {
         if (startsWith(content, PDF)) {
             return new ImageType("application/pdf", "pdf");

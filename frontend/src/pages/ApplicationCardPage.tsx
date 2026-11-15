@@ -31,7 +31,7 @@ import { BorrowerProfileFields } from "../components/BorrowerProfileFields";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
 import { PageHeader } from "../components/PageChrome";
 import { StatusBadge } from "../components/StatusBadge";
-import { missingRequiredTypes } from "../documents";
+import { REQUIRED_DOCUMENT_TYPES, missingRequiredTypes } from "../documents";
 import { formatDate, formatDateTime, formatBytes, formatMoney } from "../format";
 import { useNotificationsRealtime } from "../notifications/notificationsContext";
 import { DOCUMENT_TYPE_LABELS, EVENT_LABELS, STATUS_LABELS } from "../status";
@@ -121,19 +121,26 @@ export function ApplicationCardPage() {
     if (!application || profileAttached.current) {
       return;
     }
-    const canAttachFromProfile =
-      application.status === "DRAFT" || application.status === "NEEDS_DOCUMENTS";
-    const library = profileDocuments.data ?? [];
-    if (!canAttachFromProfile || library.length === 0) {
+    if (application.status !== "DRAFT") {
       return;
     }
-    if (application.documents.length > 0) {
+    const library = profileDocuments.data ?? [];
+    if (library.length === 0) {
+      return;
+    }
+    const present = new Set(application.documents.map((document) => document.docType));
+    // Подтягиваем только недостающие обязательные типы: дополнительные файлы клиент выбирает сам.
+    const toAttach = library.filter(
+      (document) =>
+        REQUIRED_DOCUMENT_TYPES.includes(document.docType) && !present.has(document.docType),
+    );
+    if (toAttach.length === 0) {
       return;
     }
     profileAttached.current = true;
     void attachProfileDocuments(
       id,
-      library.map((document) => document.id),
+      toAttach.map((document) => document.id),
     )
       .then(() => {
         queryClient.invalidateQueries({ queryKey: ["application", id] });

@@ -141,7 +141,8 @@ export function DashboardPage() {
                             innerRadius="52%"
                             outerRadius="80%"
                             paddingAngle={2}
-                            stroke="var(--surface)"
+                            isAnimationActive={false}
+                            stroke="#ffffff"
                             strokeWidth={2}
                           >
                             {statusData.map((item) => (
@@ -185,8 +186,9 @@ export function DashboardPage() {
                           type="monotone"
                           dataKey="submitted"
                           name="Подано"
-                          stroke="#0f6b5c"
+                          stroke="#2547e0"
                           strokeWidth={2.5}
+                          isAnimationActive={false}
                           dot={{ r: 3 }}
                           activeDot={{ r: 5 }}
                         />
@@ -194,8 +196,9 @@ export function DashboardPage() {
                           type="monotone"
                           dataKey="issued"
                           name="Выдано"
-                          stroke="#c9a227"
+                          stroke="#a56100"
                           strokeWidth={2.5}
+                          isAnimationActive={false}
                           dot={{ r: 3 }}
                           activeDot={{ r: 5 }}
                         />
@@ -223,14 +226,16 @@ export function DashboardPage() {
                         <Bar
                           dataKey="autoDecisions"
                           name="Авто"
-                          fill="#0f6b5c"
+                          fill="#2547e0"
                           radius={[6, 6, 0, 0]}
+                          isAnimationActive={false}
                         />
                         <Bar
                           dataKey="manualDecisions"
                           name="Вручную"
-                          fill="#c9a227"
+                          fill="#a56100"
                           radius={[6, 6, 0, 0]}
+                          isAnimationActive={false}
                         />
                       </BarChart>
                     </ResponsiveContainer>

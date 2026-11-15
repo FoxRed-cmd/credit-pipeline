@@ -433,6 +433,10 @@ SHA-256 здесь недостаточен: у шестизначного ко�
 
 Миграции лежат в `<module>-adapter-persistence/src/main/resources/db/migration/<module>/`
 и подключены в `app/src/main/resources/application.yml` списком `spring.flyway.locations`.
+Диапазоны версий закреплены за модулями (ADR 0017), поэтому миграция модуля может оказаться
+ниже уже применённой миграции соседнего. Такие аддитивные миграции применяются благодаря
+`spring.flyway.out-of-order: true`; изменяющие или удаляющие миграции задним числом
+запрещены.
 
 | Миграция                                  | Модуль                  | Схема                   | Содержимое                                                                                                                             |
 | ----------------------------------------- | ----------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -450,7 +454,7 @@ SHA-256 здесь недостаточен: у шестизначного ко�
 | `V8000__audit_schema.sql`                 | `audit`                 | `audit`                 | `CREATE SCHEMA`; `audit_log`                                                                                                           |
 | `V9000__identity_verification_schema.sql` | `identity-verification` | `identity_verification` | `CREATE SCHEMA`; `identity_verifications` без cross-schema FK                                                                          |
 | `V10000__workflow_commands.sql`           | `pipeline`              | `pipeline`              | `CREATE SCHEMA`; `workflow_commands` — outbox команд Temporal; `application_id` без FK                                                 |
-| `V10001__profile_documents.sql`           | `documents`             | `documents`             | `profile_documents`; `application_documents.source_profile_document_id` + частичный UNIQUE                                             |
+| `V4001__profile_documents.sql`           | `documents`             | `documents`             | `profile_documents`; `application_documents.source_profile_document_id` + частичный UNIQUE                                             |
 
 Правила:
 

@@ -20,7 +20,7 @@
 
 2026-11-15: реализовано.
 
-- Миграция `V10001` добавляет `documents.profile_documents` и
+- Миграция `V4001` добавляет `documents.profile_documents` и
   `application_documents.source_profile_document_id` с частичным UNIQUE-индексом.
   Копия объекта в MinIO делает заявку независимой от последующих изменений профиля.
 - Модуль документов получил `ProfileDocuments`, `AttachProfileDocuments` и
@@ -29,5 +29,5 @@
 - Фронтенд: токены и компоненты прототипа в `src/styles`, боковая навигация, шаги мастера,
   библиотека документов в профиле и на шаге документов. Пакет собирается до отправки,
   ручной запрос специалиста по-прежнему возможен в ходе рассмотрения.
-- Проверки: `scripts/test-backend.sh -B clean test` (180 тестов), `npm run lint`,
+- Проверки: `scripts/test-backend.sh -B clean test` (183 теста), `npm run lint`,
   `npm --prefix frontend run build`, ручной прогон стенда.

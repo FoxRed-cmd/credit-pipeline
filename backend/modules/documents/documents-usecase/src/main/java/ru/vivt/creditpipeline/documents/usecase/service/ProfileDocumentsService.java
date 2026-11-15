@@ -3,11 +3,11 @@ package ru.vivt.creditpipeline.documents.usecase.service;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.vivt.creditpipeline.accounts.api.port.CurrentUserQuery;
 import ru.vivt.creditpipeline.documents.api.error.DocumentNotFoundException;
+import ru.vivt.creditpipeline.documents.domain.model.DocumentStorageKeys;
 import ru.vivt.creditpipeline.documents.domain.model.ProfileDocument;
 import ru.vivt.creditpipeline.documents.usecase.command.UploadProfileDocumentCommand;
 import ru.vivt.creditpipeline.documents.usecase.port.in.ProfileDocuments;
@@ -47,7 +47,7 @@ public class ProfileDocumentsService implements ProfileDocuments {
     public ProfileDocumentWithLink upload(UploadProfileDocumentCommand command) {
         long userId = currentUserQuery.requireCurrentUser().id();
         ValidatedFile file = validator.validate(command.originalFileName(), command.content());
-        String storageKey = "profiles/%d/%s.%s".formatted(userId, UUID.randomUUID(), file.extension());
+        String storageKey = DocumentStorageKeys.profile(userId, file.extension());
 
         storage.put(storageKey, command.content(), file.mimeType());
         ProfileDocument saved = documents.save(new ProfileDocument(

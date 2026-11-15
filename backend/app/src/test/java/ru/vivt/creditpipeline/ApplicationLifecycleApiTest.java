@@ -90,6 +90,13 @@ class ApplicationLifecycleApiTest extends ApiIntegrationTest {
         assertThat(((Number) JsonPath.read(card.body(), "$.profile.monthlyIncome")).doubleValue())
                 .isEqualTo(85000.00);
         assertThat((List<String>) JsonPath.read(card.body(), "$.allowedOperations"))
+                .contains("editProfile")
+                .doesNotContain("submit");
+
+        uploadRequiredDocuments(token, id);
+
+        var cardWithDocuments = get("/api/v1/applications/" + id, token);
+        assertThat((List<String>) JsonPath.read(cardWithDocuments.body(), "$.allowedOperations"))
                 .contains("editProfile", "submit");
     }
 

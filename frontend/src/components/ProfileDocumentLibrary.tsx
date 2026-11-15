@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Alert, Button, Form } from "react-bootstrap";
 import { deleteMyDocument, uploadMyDocument } from "../api/client";
 import { readProblem, type ApiProblem } from "../api/errors";
@@ -16,14 +16,12 @@ interface ProfileDocumentLibraryProps {
   selectable?: boolean;
   selectedIds?: number[];
   onSelectionChange?: (ids: number[]) => void;
-  compact?: boolean;
 }
 
 export function ProfileDocumentLibrary({
   selectable = false,
   selectedIds,
   onSelectionChange,
-  compact = false,
 }: ProfileDocumentLibraryProps) {
   const queryClient = useQueryClient();
   const documentsQuery = useProfileDocuments();
@@ -35,7 +33,6 @@ export function ProfileDocumentLibrary({
   const [notice, setNotice] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const selection = selectedIds ?? [];
-  const dropRef = useRef<HTMLDivElement>(null);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["profile-documents"] });
 
@@ -217,64 +214,59 @@ export function ProfileDocumentLibrary({
         </>
       )}
 
-      {!compact || selectable ? (
-        <form className="mt-2" onSubmit={handleUpload}>
-          <div className="ds-row ds-row--wrap ds-row--top" style={{ alignItems: "flex-end" }}>
-            <div className="field" style={{ minWidth: 220 }}>
-              <label className="field__label" htmlFor="profileDocumentType">
-                Тип документа
-              </label>
-              <Form.Select
-                id="profileDocumentType"
-                value={docType}
-                onChange={(event) => setDocType(event.target.value as DocumentType)}
-              >
-                {DOCUMENT_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {DOCUMENT_TYPE_LABELS[type]}
-                  </option>
-                ))}
-              </Form.Select>
-            </div>
-            <div className="grow">
-              <div
-                ref={dropRef}
-                className={`dropzone${dragging ? " is-over" : ""}`}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  setDragging(false);
-                  const dropped = event.dataTransfer.files?.[0];
-                  if (dropped) {
-                    setFile(dropped);
-                  }
-                }}
-              >
-                <label htmlFor="profileDocumentFile" className="dropzone__title">
-                  {file ? file.name : "Перетащите файл или нажмите, чтобы выбрать"}
-                </label>
-                <span className="dropzone__hint">PDF, JPG или PNG до 10 МБ</span>
-                <input
-                  key={inputKey}
-                  id="profileDocumentFile"
-                  type="file"
-                  accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                  onChange={(event) =>
-                    setFile((event.target as HTMLInputElement).files?.[0] ?? null)
-                  }
-                />
-              </div>
-            </div>
-            <Button type="submit" disabled={!file || upload.isPending}>
-              {upload.isPending ? "Загружаем…" : "Добавить в профиль"}
-            </Button>
+      <form className="mt-2" onSubmit={handleUpload}>
+        <div className="ds-row ds-row--wrap ds-row--top document-upload-row">
+          <div className="field document-upload-row__type">
+            <label className="field__label" htmlFor="profileDocumentType">
+              Тип документа
+            </label>
+            <Form.Select
+              id="profileDocumentType"
+              value={docType}
+              onChange={(event) => setDocType(event.target.value as DocumentType)}
+            >
+              {DOCUMENT_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {DOCUMENT_TYPE_LABELS[type]}
+                </option>
+              ))}
+            </Form.Select>
           </div>
-        </form>
-      ) : null}
+          <div className="grow">
+            <div
+              className={`dropzone${dragging ? " is-over" : ""}`}
+              onDragOver={(event) => {
+                event.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(event) => {
+                event.preventDefault();
+                setDragging(false);
+                const dropped = event.dataTransfer.files?.[0];
+                if (dropped) {
+                  setFile(dropped);
+                }
+              }}
+            >
+              <label htmlFor="profileDocumentFile" className="dropzone__title">
+                {file ? file.name : "Перетащите файл или нажмите, чтобы выбрать"}
+              </label>
+              <span className="dropzone__hint">PDF, JPG или PNG до 10 МБ</span>
+              <input
+                key={inputKey}
+                id="profileDocumentFile"
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                onChange={(event) => setFile((event.target as HTMLInputElement).files?.[0] ?? null)}
+              />
+            </div>
+          </div>
+          <Button type="submit" disabled={!file || upload.isPending}>
+            {upload.isPending ? "Загружаем…" : "Добавить в профиль"}
+          </Button>
+        </div>
+      </form>
     </div>
   );
 }

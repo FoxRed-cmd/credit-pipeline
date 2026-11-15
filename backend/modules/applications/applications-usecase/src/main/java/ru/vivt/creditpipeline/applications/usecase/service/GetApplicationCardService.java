@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ru.vivt.creditpipeline.accounts.api.model.CurrentUser;
 import ru.vivt.creditpipeline.accounts.api.model.Role;
 import ru.vivt.creditpipeline.accounts.api.port.CurrentUserQuery;
+import ru.vivt.creditpipeline.applications.api.port.ApplicationDocumentPackage;
 import ru.vivt.creditpipeline.applications.api.port.ApplicationDocumentsView;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.applications.domain.model.BorrowerProfile;
@@ -40,6 +41,7 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
     private final BorrowerProfileRepository borrowerProfiles;
     private final StatusHistoryRepository history;
     private final ApplicationDocumentsView documents;
+    private final ApplicationDocumentPackage documentPackage;
     private final IdentityVerificationQuery identityVerifications;
     private final ContractQuery contracts;
     private final ScoringRunsView scoringRuns;
@@ -53,6 +55,7 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
             BorrowerProfileRepository borrowerProfiles,
             StatusHistoryRepository history,
             ApplicationDocumentsView documents,
+            ApplicationDocumentPackage documentPackage,
             IdentityVerificationQuery identityVerifications,
             ContractQuery contracts,
             ScoringRunsView scoringRuns,
@@ -64,6 +67,7 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
         this.borrowerProfiles = borrowerProfiles;
         this.history = history;
         this.documents = documents;
+        this.documentPackage = documentPackage;
         this.identityVerifications = identityVerifications;
         this.contracts = contracts;
         this.scoringRuns = scoringRuns;
@@ -88,6 +92,7 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
         boolean staff = account.role() != Role.CLIENT;
         ScoringRunView latestScoring = staff ? scoringRuns.findLatest(id).orElse(null) : null;
         DecisionSummary decision = decisions.findLatest(id).orElse(null);
+        boolean packageComplete = documentPackage.missingTypes(id).isEmpty();
         return new ApplicationCard(
                 application,
                 client,
@@ -98,13 +103,21 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
                 documents.list(id),
                 changes,
                 identityVerification,
-                allowedOperations(application, account.role(), profile != null, identityValid, contract != null, now));
+                allowedOperations(
+                        application,
+                        account.role(),
+                        profile != null,
+                        packageComplete,
+                        identityValid,
+                        contract != null,
+                        now));
     }
 
     private static List<String> allowedOperations(
             CreditApplication application,
             Role role,
             boolean hasBorrowerProfile,
+            boolean packageComplete,
             boolean identityValid,
             boolean hasContract,
             OffsetDateTime now) {
@@ -128,7 +141,8 @@ public class GetApplicationCardService implements GetApplicationCardUseCase {
         }
         if (status == ApplicationStatus.DRAFT) {
             operations.add("editProfile");
-            if (hasBorrowerProfile) {
+            // «Отправить» появляется только с полным пакетом: документы собираются до отправки.
+            if (hasBorrowerProfile && packageComplete) {
                 operations.add("submit");
             }
         }

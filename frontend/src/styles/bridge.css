@@ -780,19 +780,12 @@ samp {
 }
 
 /* --- Документы ------------------------------------------------------------ */
-.document-drop {
-  padding: var(--space-3);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface-muted);
-  transition:
-    border-color var(--dur-fast) var(--ease-out),
-    background var(--dur-fast) var(--ease-out);
+.document-upload-row {
+  align-items: flex-end;
 }
 
-.document-drop--active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+.document-upload-row__type {
+  min-width: 220px;
 }
 
 .doc-list {
