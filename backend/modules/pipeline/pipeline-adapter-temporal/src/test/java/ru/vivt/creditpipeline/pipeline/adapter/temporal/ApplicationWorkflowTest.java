@@ -37,6 +37,7 @@ import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowIds;
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowInput;
 import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowOutcome;
 import ru.vivt.creditpipeline.pipeline.api.workflow.PipelineTaskQueues;
+import ru.vivt.creditpipeline.pipeline.api.workflow.WorkflowSignals;
 import ru.vivt.creditpipeline.scoring.api.model.ScoringStepResult;
 
 /**
@@ -313,6 +314,40 @@ class ApplicationWorkflowTest {
     }
 
     @Test
+    void kickOffSignalStartsThePipelineOnlyOnce() throws Exception {
+        when(activities.checkDocumentPackage(16)).thenReturn(DocumentCheckResult.COMPLETE);
+        when(activities.applyDecision(16)).thenReturn(DecisionResult.UNDER_REVIEW);
+
+        ApplicationWorkflow workflow = startWithKickOffSignal(16);
+        testEnv.sleep(Duration.ofSeconds(1));
+
+        verify(activities, times(1)).checkDocumentPackage(16);
+        verify(activities, times(1)).runScoring(16);
+        verify(activities, times(1)).applyDecision(16);
+    }
+
+    @Test
+    void kickOffSignalDoesNotRepeatThePackageCheckWhenDocumentsAreMissing() throws Exception {
+        when(activities.checkDocumentPackage(17))
+                .thenReturn(DocumentCheckResult.NEEDS_DOCUMENTS, DocumentCheckResult.COMPLETE);
+        when(activities.applyDecision(17)).thenReturn(DecisionResult.REJECTED);
+
+        ApplicationWorkflow workflow = startWithKickOffSignal(17);
+        testEnv.sleep(Duration.ofSeconds(1));
+
+        verify(activities, times(1)).checkDocumentPackage(17);
+        verify(activities, never()).runScoring(17);
+
+        // Клиент догрузил документы: это уже настоящий повод проверить пакет заново.
+        WorkflowStub.fromTyped(workflow).signal(WorkflowSignals.DOCUMENTS_UPLOADED);
+
+        assertThat(result(workflow)).isEqualTo(ApplicationWorkflowOutcome.REJECTED);
+        verify(activities, times(2)).checkDocumentPackage(17);
+        verify(activities, times(1)).runScoring(17);
+        verify(activities, times(1)).applyDecision(17);
+    }
+
+    @Test
     void repeatedStartDoesNotCreateSecondInstance() {
         when(activities.checkDocumentPackage(4)).thenReturn(DocumentCheckResult.COMPLETE);
         when(activities.applyDecision(4)).thenReturn(DecisionResult.UNDER_REVIEW);
@@ -330,6 +365,16 @@ class ApplicationWorkflowTest {
     private ApplicationWorkflow start(long applicationId) {
         ApplicationWorkflow workflow = client().newWorkflowStub(ApplicationWorkflow.class, options(applicationId));
         WorkflowClient.start(workflow::run, new ApplicationWorkflowInput(applicationId));
+        return workflow;
+    }
+
+    /** Так же, как outbox: отсутствующий воркфлоу создаётся и одновременно получает сигнал. */
+    private ApplicationWorkflow startWithKickOffSignal(long applicationId) {
+        ApplicationWorkflow workflow = client().newWorkflowStub(ApplicationWorkflow.class, options(applicationId));
+        WorkflowStub.fromTyped(workflow)
+                .signalWithStart(WorkflowSignals.DOCUMENTS_UPLOADED, new Object[0], new Object[] {
+                    new ApplicationWorkflowInput(applicationId)
+                });
         return workflow;
     }
 

@@ -19,7 +19,8 @@ import ru.vivt.creditpipeline.pipeline.api.workflow.ApplicationWorkflowOutcome;
  * Конвейер заявки: проверка пакета, скоринг и кредитная политика. Воркфлоу не пишет
  * бизнес-состояние сам: активности вызывают use case'ы, а статус читается из PostgreSQL.
  * Сигналы лишь поднимают флаг и будят ожидание; повторная проверка читает актуальное
- * состояние из базы.
+ * состояние из базы. Стартовый {@code documentsUploaded}, которым {@code signalWithStart}
+ * запускает экземпляр, означает запуск, а не повторную загрузку, и гасится до первого прохода.
  *
  * <p>Шаг ретраится по политике активности, а бизнес-ошибки не ретраятся. После исчерпания
  * попыток заявка системно уходит в {@code UNDER_REVIEW}, и воркфлоу ждёт решения
@@ -44,6 +45,9 @@ public class ApplicationWorkflowImpl implements ApplicationWorkflow {
     private static final double RETRY_BACKOFF = 2.0;
     private static final Duration RETRY_MAX_INTERVAL = Duration.ofSeconds(30);
 
+    /** Изменение поведения для уже запущенных экземпляров: см. {@code run}. */
+    private static final String IGNORE_KICKOFF_SIGNAL = "ignore-kickoff-documents-uploaded";
+
     private boolean documentsUploaded;
     private boolean officerDecision;
     /** Подпись, отказ или ручная выдача: конкретный переход применяет активность. */
@@ -57,6 +61,20 @@ public class ApplicationWorkflowImpl implements ApplicationWorkflow {
                         .setStartToCloseTimeout(ACTIVITY_TIMEOUT)
                         .setRetryOptions(activityRetryPolicy())
                         .build());
+
+        // Команда SUBMITTED доставляется через signalWithStart, и SDK гарантирует порядок
+        // «initialize → обработчик сигнала → тело воркфлоу» (ADR 0018 §1). Значит, здесь
+        // стартовый documentsUploaded уже поднят, и он означает запуск, а не повторную
+        // загрузку: первый проход сам читает актуальный пакет. Без сброса сигнал будил
+        // первое же ожидание — проверка пакета шла второй раз в NEEDS_DOCUMENTS, а в
+        // UNDER_REVIEW повторялся весь конвейер (проверка, скоринг, решение).
+        //
+        // Правка меняет набор команд, поэтому закрыта версией: экземпляры, запущенные до
+        // неё, доигрывают историю по-старому и не падают на недетерминизме. Когда таких
+        // запусков не останется, ветку с DEFAULT_VERSION можно убрать (тикет 28).
+        if (Workflow.getVersion(IGNORE_KICKOFF_SIGNAL, Workflow.DEFAULT_VERSION, 1) >= 1) {
+            documentsUploaded = false;
+        }
 
         while (true) {
             DecisionResult decision;
