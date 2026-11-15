@@ -86,12 +86,6 @@ class CreditApplicationPersistenceAdapter implements CreditApplicationRepository
     }
 
     @Override
-    public boolean hasRejectedSince(long clientId, OffsetDateTime since) {
-        return repository.existsByClientIdAndStatusAndUpdatedAtGreaterThanEqual(
-                clientId, ApplicationStatus.REJECTED, since);
-    }
-
-    @Override
     public ApplicationRows find(ApplicationSearchCriteria criteria) {
         Specification<CreditApplicationEntity> spec = (root, query, builder) -> builder.conjunction();
         if (criteria.clientOnly()) {

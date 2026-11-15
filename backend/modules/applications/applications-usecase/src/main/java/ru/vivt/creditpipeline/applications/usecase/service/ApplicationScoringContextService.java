@@ -43,7 +43,7 @@ public class ApplicationScoringContextService implements ApplicationScoringView 
 
     @Override
     public boolean isKnownClient(long clientId, OffsetDateTime notBefore) {
-        return applications.hasIssuedSince(clientId, notBefore) && !applications.hasRejectedSince(clientId, notBefore);
+        return applications.hasIssuedSince(clientId, notBefore);
     }
 
     @Override

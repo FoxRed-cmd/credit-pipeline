@@ -31,6 +31,7 @@ model ApplicationListItemDto {
 
   @doc("Анкета заёмщика заполнена: от неё зависит подпись действия у черновика.")
   hasBorrowerProfile: boolean;
+
   createdAt: utcDateTime;
   updatedAt: utcDateTime;
   decidedAt?: utcDateTime;

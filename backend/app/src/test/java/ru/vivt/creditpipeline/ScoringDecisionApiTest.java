@@ -92,35 +92,20 @@ class ScoringDecisionApiTest extends ApiIntegrationTest {
 
         long applicationId = submitWithPackage(token, APPLICATION, BORROWER_PROFILE);
 
-        var card = get("/api/v1/applications/" + applicationId, token);
-        assertThat((String) JsonPath.read(card.body(), "$.status")).isEqualTo("APPROVED");
-        assertThat((String) JsonPath.read(card.body(), "$.approvalExpiresAt")).isNotBlank();
-        assertThat(JsonPath.<List<String>>read(card.body(), "$.history[*].event"))
-                .endsWith("approveAutomatically");
+        assertAutoApproved(applicationId, token);
 
         var decision = jdbc.queryForMap(
-                "select decision, mode, decided_by, interest_rate, approved_amount, approved_term_months "
+                "select decided_by, interest_rate, approved_amount, approved_term_months "
                         + "from decision.credit_decisions where application_id = ?",
                 applicationId);
-        assertThat(decision.get("decision")).isEqualTo("APPROVED");
-        assertThat(decision.get("mode")).isEqualTo("AUTO");
         assertThat(decision.get("decided_by")).isNull();
         assertThat((BigDecimal) decision.get("interest_rate")).isEqualByComparingTo("15.00");
         assertThat((BigDecimal) decision.get("approved_amount")).isEqualByComparingTo("450000.00");
         assertThat(((Number) decision.get("approved_term_months")).intValue()).isEqualTo(36);
-
-        var audit = jdbc.queryForMap(
-                "select actor_id, action, details->>'recommendation' as recommendation "
-                        + "from audit.audit_log where action = 'DECISION' "
-                        + "and entity_type = 'CreditApplication' and entity_id = ?",
-                applicationId);
-        assertThat(audit.get("actor_id")).isNull();
-        assertThat(audit.get("action")).isEqualTo("DECISION");
-        assertThat(audit.get("recommendation")).isEqualTo("AUTO_APPROVE");
     }
 
     @Test
-    void recentBankRejectionPreventsAutoApproval() throws Exception {
+    void recentBankRejectionDoesNotPreventAutoApproval() throws Exception {
         String email = "rejected-" + UUID.randomUUID() + "@example.com";
         String token = token(UUID.randomUUID(), email, "CLIENT");
         createProfile(token);
@@ -144,22 +129,7 @@ class ScoringDecisionApiTest extends ApiIntegrationTest {
 
         long applicationId = submitWithPackage(token, APPLICATION, BORROWER_PROFILE);
 
-        var card = get("/api/v1/applications/" + applicationId, token);
-        assertThat((String) JsonPath.read(card.body(), "$.status")).isEqualTo("UNDER_REVIEW");
-        assertThat((String) JsonPath.read(card.body(), "$.history[-1].comment")).contains("отказ банка");
-        assertThat(jdbc.queryForObject(
-                        "select count(*) from decision.credit_decisions where application_id = ?",
-                        Integer.class,
-                        applicationId))
-                .isZero();
-
-        var audit = jdbc.queryForMap(
-                "select details->>'actor' as actor, details->>'recommendation' as recommendation "
-                        + "from audit.audit_log where action = 'DECISION' "
-                        + "and entity_type = 'CreditApplication' and entity_id = ?",
-                applicationId);
-        assertThat(audit.get("actor")).isEqualTo("система");
-        assertThat(audit.get("recommendation")).isEqualTo("MANUAL_REVIEW");
+        assertAutoApproved(applicationId, token);
     }
 
     @Test
@@ -187,6 +157,29 @@ class ScoringDecisionApiTest extends ApiIntegrationTest {
         assertThat(decision.get("mode")).isEqualTo("AUTO");
         assertThat(decision.get("decided_by")).isNull();
         assertThat((String) decision.get("reason")).contains("ПДН");
+    }
+
+    private void assertAutoApproved(long applicationId, String token) throws Exception {
+        var card = get("/api/v1/applications/" + applicationId, token);
+        assertThat((String) JsonPath.read(card.body(), "$.status")).isEqualTo("APPROVED");
+        assertThat((String) JsonPath.read(card.body(), "$.approvalExpiresAt")).isNotBlank();
+        assertThat(JsonPath.<List<String>>read(card.body(), "$.history[*].event"))
+                .endsWith("approveAutomatically");
+
+        var decision = jdbc.queryForMap(
+                "select decision, mode from decision.credit_decisions where application_id = ?", applicationId);
+        assertThat(decision.get("decision")).isEqualTo("APPROVED");
+        assertThat(decision.get("mode")).isEqualTo("AUTO");
+
+        var audit = jdbc.queryForMap(
+                "select actor_id, action, details->>'actor' as actor, details->>'recommendation' as recommendation "
+                        + "from audit.audit_log where action = 'DECISION' "
+                        + "and entity_type = 'CreditApplication' and entity_id = ?",
+                applicationId);
+        assertThat(audit.get("actor_id")).isNull();
+        assertThat(audit.get("action")).isEqualTo("DECISION");
+        assertThat(audit.get("actor")).isEqualTo("система");
+        assertThat(audit.get("recommendation")).isEqualTo("AUTO_APPROVE");
     }
 
     private String clientToken() throws Exception {

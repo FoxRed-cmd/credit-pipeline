@@ -52,10 +52,10 @@ class AutoDecisionPolicyTest {
     }
 
     @Test
-    void amountFiveHundredThousandIsApprovedAndAboveIsManual() {
-        assertThat(policy.decide(input(700, "30", "500000", 36)).recommendation())
+    void amountOneMillionIsApprovedAndAboveIsManual() {
+        assertThat(policy.decide(input(700, "30", "1000000", 36)).recommendation())
                 .isEqualTo(Recommendation.AUTO_APPROVE);
-        assertThat(policy.decide(input(700, "30", "500001", 36)).recommendation())
+        assertThat(policy.decide(input(700, "30", "1000001", 36)).recommendation())
                 .isEqualTo(Recommendation.MANUAL_REVIEW);
     }
 

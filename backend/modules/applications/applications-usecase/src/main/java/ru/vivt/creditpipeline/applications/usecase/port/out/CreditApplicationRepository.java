@@ -15,6 +15,4 @@ public interface CreditApplicationRepository {
     ApplicationRows find(ApplicationSearchCriteria criteria);
 
     boolean hasIssuedSince(long clientId, OffsetDateTime since);
-
-    boolean hasRejectedSince(long clientId, OffsetDateTime since);
 }

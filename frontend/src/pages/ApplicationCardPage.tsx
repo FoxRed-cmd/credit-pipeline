@@ -1355,9 +1355,7 @@ export function ApplicationCardPage() {
           <Modal.Title>Отказаться от предложения?</Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          <p className="body-sm muted">
-            Заявка перейдёт в статус «Отказ клиента» и не будет учитываться как отказ банка.
-          </p>
+          <p className="body-sm muted">Заявка перейдёт в статус «Отказ клиента» и закроется.</p>
           <Field
             id="declineReason"
             label="Причина отказа"

@@ -17,7 +17,7 @@ public class AutoDecisionPolicy {
     public static final int AUTO_APPROVE_MIN_SCORE = 600;
     public static final BigDecimal MAX_PDN_FOR_APPROVAL = BigDecimal.valueOf(40);
     public static final BigDecimal MAX_PDN = BigDecimal.valueOf(65);
-    public static final BigDecimal MAX_AMOUNT = BigDecimal.valueOf(500_000);
+    public static final BigDecimal MAX_AUTO_APPROVE_AMOUNT = BigDecimal.valueOf(1_000_000);
     public static final int MAX_TERM_MONTHS = 60;
     public static final int MIN_AGE_AT_MATURITY = 21;
     public static final int MAX_AGE_AT_MATURITY = 65;
@@ -58,7 +58,7 @@ public class AutoDecisionPolicy {
     private static List<String> manualReasons(DecisionInput input) {
         List<String> reasons = new ArrayList<>();
         if (!input.knownClient()) {
-            reasons.add("новый клиент: нет выданных кредитов за 12 месяцев или есть отказ банка");
+            reasons.add("новый клиент: нет выданных кредитов за 12 месяцев");
         }
         if (!input.documentsCurrent()) {
             reasons.add("документы не проверены сотрудником за последние 12 месяцев");
@@ -70,9 +70,9 @@ public class AutoDecisionPolicy {
             reasons.add("ПДН %s %% выше %s %%"
                     .formatted(input.pdn().toPlainString(), MAX_PDN_FOR_APPROVAL.toPlainString()));
         }
-        if (input.amount().compareTo(MAX_AMOUNT) > 0) {
+        if (input.amount().compareTo(MAX_AUTO_APPROVE_AMOUNT) > 0) {
             reasons.add("сумма %s ₽ выше лимита %s ₽"
-                    .formatted(input.amount().toPlainString(), MAX_AMOUNT.toPlainString()));
+                    .formatted(input.amount().toPlainString(), MAX_AUTO_APPROVE_AMOUNT.toPlainString()));
         }
         if (input.termMonths() > MAX_TERM_MONTHS) {
             reasons.add("срок %d мес. больше %d мес.".formatted(input.termMonths(), MAX_TERM_MONTHS));

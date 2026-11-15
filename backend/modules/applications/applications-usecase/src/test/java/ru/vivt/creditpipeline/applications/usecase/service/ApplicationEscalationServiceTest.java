@@ -199,11 +199,6 @@ class ApplicationEscalationServiceTest {
         public boolean hasIssuedSince(long clientId, OffsetDateTime since) {
             throw new AssertionError("Известность клиента в этом сценарии не проверяется");
         }
-
-        @Override
-        public boolean hasRejectedSince(long clientId, OffsetDateTime since) {
-            throw new AssertionError("Известность клиента в этом сценарии не проверяется");
-        }
     }
 
     private static final class RecordingHistory implements StatusHistoryRepository {
