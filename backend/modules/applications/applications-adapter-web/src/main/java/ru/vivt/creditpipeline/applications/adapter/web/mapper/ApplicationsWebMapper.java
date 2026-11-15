@@ -56,7 +56,10 @@ public interface ApplicationsWebMapper {
     @Mapping(target = "status", source = "application.status")
     @Mapping(target = "score", source = "application.currentScore")
     @Mapping(target = "pdn", source = "application.currentPdn")
+    @Mapping(target = "purpose", source = "application.purpose")
+    @Mapping(target = "hasBorrowerProfile", source = "hasBorrowerProfile")
     @Mapping(target = "createdAt", source = "application.createdAt")
+    @Mapping(target = "updatedAt", source = "application.updatedAt")
     @Mapping(target = "decidedAt", source = "application.decidedAt")
     ApplicationListItemDto toListItem(ApplicationListItem item);
 

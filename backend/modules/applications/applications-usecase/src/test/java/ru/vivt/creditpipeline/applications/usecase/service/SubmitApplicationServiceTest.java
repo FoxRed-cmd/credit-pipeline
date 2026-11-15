@@ -15,6 +15,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import ru.vivt.creditpipeline.accounts.api.model.CurrentUser;
@@ -259,6 +261,11 @@ class SubmitApplicationServiceTest {
         @Override
         public Optional<BorrowerProfile> findByApplicationId(long applicationId) {
             return Optional.ofNullable(storage.get(applicationId));
+        }
+
+        @Override
+        public Set<Long> findApplicationIdsWithProfile(Collection<Long> applicationIds) {
+            return storage.keySet().stream().filter(applicationIds::contains).collect(Collectors.toSet());
         }
 
         @Override

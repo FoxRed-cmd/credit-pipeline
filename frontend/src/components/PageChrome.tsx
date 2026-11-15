@@ -24,13 +24,14 @@ interface EmptyStateProps {
   title: string;
   description?: string;
   action?: ReactNode;
+  icon?: ReactNode;
 }
 
-export function EmptyState({ title, description, action }: EmptyStateProps) {
+export function EmptyState({ title, description, action, icon }: EmptyStateProps) {
   return (
     <section className="empty">
       <div className="empty__icon" aria-hidden="true">
-        ∅
+        {icon ?? "∅"}
       </div>
       <h2 className="empty__title">{title}</h2>
       {description ? <p className="empty__text">{description}</p> : null}

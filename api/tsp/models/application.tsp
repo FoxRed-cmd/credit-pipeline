@@ -25,7 +25,14 @@ model ApplicationListItemDto {
   status: ApplicationStatus;
   score?: int32;
   pdn?: float64;
+
+  @doc("Цель кредита — подпись строки в списке.")
+  purpose?: string;
+
+  @doc("Анкета заёмщика заполнена: от неё зависит подпись действия у черновика.")
+  hasBorrowerProfile: boolean;
   createdAt: utcDateTime;
+  updatedAt: utcDateTime;
   decidedAt?: utcDateTime;
 }
 

@@ -420,6 +420,9 @@
 .stat-card--accent .stat__delta {
   color: var(--ink-300);
 }
+.stat__value--compact {
+  font-size: var(--text-xl);
+}
 
 /* --- Панель фильтров ------------------------------------------------------- */
 .toolbar {

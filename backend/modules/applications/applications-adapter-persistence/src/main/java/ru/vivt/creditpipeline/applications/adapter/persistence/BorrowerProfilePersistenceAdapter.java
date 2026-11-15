@@ -1,6 +1,8 @@
 package ru.vivt.creditpipeline.applications.adapter.persistence;
 
+import java.util.Collection;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 import ru.vivt.creditpipeline.applications.adapter.persistence.entity.BorrowerProfileEntity;
 import ru.vivt.creditpipeline.applications.adapter.persistence.mapper.BorrowerProfilePersistenceMapper;
@@ -28,6 +30,11 @@ class BorrowerProfilePersistenceAdapter implements BorrowerProfileRepository {
     @Override
     public Optional<BorrowerProfile> findByApplicationId(long applicationId) {
         return repository.findByApplicationId(applicationId).map(mapper::toDomain);
+    }
+
+    @Override
+    public Set<Long> findApplicationIdsWithProfile(Collection<Long> applicationIds) {
+        return applicationIds.isEmpty() ? Set.of() : repository.findApplicationIdsWithProfile(applicationIds);
     }
 
     @Override

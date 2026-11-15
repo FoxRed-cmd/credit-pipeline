@@ -1087,7 +1087,9 @@ components:
         - amount
         - termMonths
         - status
+        - hasBorrowerProfile
         - createdAt
+        - updatedAt
       properties:
         id:
           type: integer
@@ -1110,7 +1112,16 @@ components:
         pdn:
           type: number
           format: double
+        purpose:
+          type: string
+          description: Цель кредита — подпись строки в списке.
+        hasBorrowerProfile:
+          type: boolean
+          description: 'Анкета заёмщика заполнена: от неё зависит подпись действия у черновика.'
         createdAt:
+          type: string
+          format: date-time
+        updatedAt:
           type: string
           format: date-time
         decidedAt:

@@ -5,6 +5,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.vivt.creditpipeline.accounts.api.model.CurrentUser;
@@ -13,6 +14,7 @@ import ru.vivt.creditpipeline.accounts.api.port.CurrentUserQuery;
 import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
 import ru.vivt.creditpipeline.applications.usecase.port.in.ListApplicationsUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.out.ApplicationRows;
+import ru.vivt.creditpipeline.applications.usecase.port.out.BorrowerProfileRepository;
 import ru.vivt.creditpipeline.applications.usecase.port.out.CreditApplicationRepository;
 import ru.vivt.creditpipeline.applications.usecase.query.ApplicationSearchCriteria;
 import ru.vivt.creditpipeline.applications.usecase.query.ListApplicationsQuery;
@@ -31,12 +33,17 @@ public class ListApplicationsService implements ListApplicationsUseCase {
     private final CurrentUserQuery currentUserQuery;
     private final CreditApplicationRepository applications;
     private final ClientDirectory clients;
+    private final BorrowerProfileRepository borrowerProfiles;
 
     public ListApplicationsService(
-            CurrentUserQuery currentUserQuery, CreditApplicationRepository applications, ClientDirectory clients) {
+            CurrentUserQuery currentUserQuery,
+            CreditApplicationRepository applications,
+            ClientDirectory clients,
+            BorrowerProfileRepository borrowerProfiles) {
         this.currentUserQuery = currentUserQuery;
         this.applications = applications;
         this.clients = clients;
+        this.borrowerProfiles = borrowerProfiles;
     }
 
     @Override
@@ -78,15 +85,19 @@ public class ListApplicationsService implements ListApplicationsUseCase {
         return enrichWithClientNames(rows);
     }
 
-    /** Один пакетный запрос к клиентам на страницу вместо запроса в каждой строке. */
+    /** Один пакетный запрос к клиентам и анкетам на страницу вместо запроса в каждой строке. */
     private ApplicationPage enrichWithClientNames(ApplicationRows rows) {
+        List<Long> applicationIds =
+                rows.content().stream().map(CreditApplication::id).toList();
         List<Long> clientIds = rows.content().stream()
                 .map(CreditApplication::clientId)
                 .distinct()
                 .toList();
         Map<Long, ClientProfile> profiles = clients.findAllByIds(clientIds);
+        Set<Long> withProfile = borrowerProfiles.findApplicationIdsWithProfile(applicationIds);
         List<ApplicationListItem> content = rows.content().stream()
-                .map(application -> new ApplicationListItem(application, clientName(application, profiles)))
+                .map(application -> new ApplicationListItem(
+                        application, clientName(application, profiles), withProfile.contains(application.id())))
                 .toList();
         return new ApplicationPage(content, rows.page(), rows.size(), rows.totalElements(), rows.totalPages());
     }

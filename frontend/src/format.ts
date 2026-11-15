@@ -25,6 +25,69 @@ export function formatMoney(value: number | null | undefined): string {
     : moneyFormatter.format(value);
 }
 
+/** Компактная сумма для карточек-показателей: «450 тыс. ₽», «5 млн ₽». */
+export function formatMoneyCompact(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return "—";
+  }
+  if (value >= 1_000_000) {
+    const millions = (value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1);
+    return `${millions.replace(".", ",")} млн ₽`;
+  }
+  if (value >= 1_000) {
+    return `${Math.round(value / 1_000)} тыс. ₽`;
+  }
+  return formatMoney(value);
+}
+
+const TIME_PLURAL_FORMS = {
+  minutes: ["минуту", "минуты", "минут"],
+  hours: ["час", "часа", "часов"],
+  days: ["день", "дня", "дней"],
+} as const;
+
+/** Русская форма множественного числа: 1 заявка, 2 заявки, 5 заявок. */
+export function formatPlural(value: number, forms: readonly [string, string, string]): string {
+  const abs = Math.abs(value) % 100;
+  const last = abs % 10;
+  if (abs > 10 && abs < 20) {
+    return forms[2];
+  }
+  if (last > 1 && last < 5) {
+    return forms[1];
+  }
+  return last === 1 ? forms[0] : forms[2];
+}
+
+/** Относительное время для лент и списков: «23 часа назад». */
+export function formatRelativeTime(
+  value: Date | string | null | undefined,
+  now: Date = new Date(),
+): string {
+  if (!value) {
+    return "";
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  const diff = now.getTime() - date.getTime();
+  const abs = Math.abs(diff);
+  if (abs < 60_000) {
+    return "только что";
+  }
+  if (abs < 3_600_000) {
+    const minutes = Math.round(abs / 60_000);
+    return `${minutes} ${formatPlural(minutes, TIME_PLURAL_FORMS.minutes)} назад`;
+  }
+  if (abs < 86_400_000) {
+    const hours = Math.round(abs / 3_600_000);
+    return `${hours} ${formatPlural(hours, TIME_PLURAL_FORMS.hours)} назад`;
+  }
+  const days = Math.round(abs / 86_400_000);
+  return `${days} ${formatPlural(days, TIME_PLURAL_FORMS.days)} назад`;
+}
+
 /** Разбирает сумму из поля формы: пробелы как разделители тысяч, запятая как дробная. */
 export function parseAmount(value: string | null | undefined): number {
   return Number((value ?? "").replace(/\s/g, "").replace(",", "."));
