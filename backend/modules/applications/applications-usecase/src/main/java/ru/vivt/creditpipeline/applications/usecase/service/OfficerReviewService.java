@@ -119,10 +119,10 @@ public class OfficerReviewService implements RequestDocumentsUseCase, OfficerRev
             clientDocuments.markVerified(saved.clientId(), now);
             events.publishEvent(new ApplicationApprovedEvent(saved.id(), saved.clientId(), saved.number()));
             events.publishEvent(new ApplicationDecisionMadeEvent(
-                    saved.id(), saved.clientId(), saved.number(), true, decision.reason()));
+                    saved.id(), saved.clientId(), saved.number(), true, false, decision.reason()));
         } else {
             events.publishEvent(new ApplicationDecisionMadeEvent(
-                    saved.id(), saved.clientId(), saved.number(), false, decision.reason()));
+                    saved.id(), saved.clientId(), saved.number(), false, false, decision.reason()));
         }
     }
 

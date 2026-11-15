@@ -39,9 +39,11 @@ public class DecisionMadeListener {
         if (event.approved()) {
             return "Банк одобрил заявку %s. Договор доступен в карточке заявки.".formatted(event.number());
         }
-        String reason = event.reason() == null || event.reason().isBlank()
-                ? "Причина указана в карточке заявки."
-                : "Причина: %s.".formatted(event.reason());
-        return "Банк отказал по заявке %s. %s".formatted(event.number(), reason);
+        // Автоматический отказ опирается на правила политики (балл, ПДН, лимиты) —
+        // клиенту эти формулировки не пересылаются.
+        if (event.automatic() || event.reason() == null || event.reason().isBlank()) {
+            return "Банк отказал по заявке %s. Подробности — в карточке заявки.".formatted(event.number());
+        }
+        return "Банк отказал по заявке %s. Причина: %s.".formatted(event.number(), event.reason());
     }
 }

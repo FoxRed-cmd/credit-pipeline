@@ -76,12 +76,12 @@ public class AutomaticDecisionFlowService implements ApplicationDecisionFlow {
         switch (target) {
             case APPROVED -> {
                 events.publishEvent(new ApplicationApprovedEvent(saved.id(), saved.clientId(), saved.number()));
-                events.publishEvent(
-                        new ApplicationDecisionMadeEvent(saved.id(), saved.clientId(), saved.number(), true, reason));
+                events.publishEvent(new ApplicationDecisionMadeEvent(
+                        saved.id(), saved.clientId(), saved.number(), true, true, reason));
             }
             case REJECTED ->
-                events.publishEvent(
-                        new ApplicationDecisionMadeEvent(saved.id(), saved.clientId(), saved.number(), false, reason));
+                events.publishEvent(new ApplicationDecisionMadeEvent(
+                        saved.id(), saved.clientId(), saved.number(), false, true, reason));
             default -> {
                 // REFER_TO_OFFICER — не финальное решение: письмо о решении не отправляется.
             }

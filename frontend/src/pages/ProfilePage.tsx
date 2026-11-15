@@ -447,10 +447,6 @@ export function ProfilePage() {
                     </span>
                     <span className="meta">{formatDate(verifiedAt)}</span>
                   </div>
-                  <p className="meta" style={{ marginTop: "var(--space-3)" }}>
-                    Проверка действует 12 месяцев и открывает автоматическое одобрение следующих
-                    заявок.
-                  </p>
                 </>
               ) : (
                 <>
@@ -465,16 +461,6 @@ export function ProfilePage() {
                   </p>
                 </>
               )}
-            </div>
-          </div>
-
-          <div className="panel">
-            <div className="panel__body">
-              <div className="eyebrow">Безопасность</div>
-              <p className="body-sm" style={{ marginTop: "var(--space-2)" }}>
-                Вход в продуктивную систему выполняется через Keycloak. Перед подписанием договора
-                личность подтверждается повторным входом и кодом из SMS.
-              </p>
             </div>
           </div>
         </aside>

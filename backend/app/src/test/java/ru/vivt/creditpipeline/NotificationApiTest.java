@@ -210,7 +210,10 @@ class NotificationApiTest extends ApiIntegrationTest {
                 .extracting(notification -> notification.get("type"))
                 .containsExactly("DECISION_MADE");
         Map<String, Object> decision = clientLetters.getFirst();
-        assertThat((String) decision.get("body")).contains("отказал").contains("Причина");
+        assertThat((String) decision.get("body"))
+                .contains("отказал")
+                .contains("карточке заявки")
+                .doesNotContain("Причина");
 
         assertThat(notificationsAbout(officer, applicationId))
                 .filteredOn(letter -> "STATUS_CHANGED".equals(letter.get("type")))

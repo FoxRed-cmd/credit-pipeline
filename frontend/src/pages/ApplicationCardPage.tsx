@@ -684,10 +684,7 @@ export function ApplicationCardPage() {
         {["SUBMITTED", "DOCUMENT_CHECK", "SCORING"].includes(application.status) ? (
           <div className="deadline deadline--calm" role="status">
             <Icon name="refresh" />
-            <div>
-              Заявка проходит автоматические шаги: проверка документов, скоринг, решение. Статус
-              обновится сам.
-            </div>
+            <div>Заявка обрабатывается. Статус обновится сам.</div>
           </div>
         ) : null}
       </div>
@@ -747,7 +744,7 @@ export function ApplicationCardPage() {
                           ) : null}
                         </div>
                         {change.changedBy ? <div className="meta">{change.changedBy}</div> : null}
-                        {change.comment ? (
+                        {change.comment && change.changedBy ? (
                           <div className="timeline__comment">{change.comment}</div>
                         ) : null}
                       </li>
@@ -762,7 +759,7 @@ export function ApplicationCardPage() {
             <div className="panel__head">
               <div>
                 <div className="panel__title">Анкета заёмщика</div>
-                <div className="panel__sub">Данные, на которых считаются балл и ПДН</div>
+                <div className="panel__sub">Доход и занятость заёмщика</div>
               </div>
               {canEditProfile && !editing ? (
                 <button
@@ -795,9 +792,7 @@ export function ApplicationCardPage() {
                   </div>
                 </form>
               ) : !application.profile ? (
-                <p className="muted body-sm">
-                  Анкета не заполнена. Скоринг и ПДН без неё не рассчитываются.
-                </p>
+                <p className="muted body-sm">Анкета не заполнена.</p>
               ) : (
                 <dl className="dl">
                   <dt>Доход</dt>
@@ -823,7 +818,7 @@ export function ApplicationCardPage() {
             <div className="panel__head">
               <div>
                 <div className="panel__title">Документы</div>
-                <div className="panel__sub">Пакет проверяется перед скорингом</div>
+                <div className="panel__sub">Файлы, приложенные к заявке</div>
               </div>
               <div className="ds-row" style={{ gap: "var(--space-2)", flexWrap: "wrap" }}>
                 {canPickDocuments ? (
@@ -989,9 +984,11 @@ export function ApplicationCardPage() {
                     status={decision.decision === "APPROVED" ? "APPROVED" : "REJECTED"}
                   />
                 </div>
-                <p className="body-sm" style={{ marginTop: "var(--space-2)" }}>
-                  {decision.reason}
-                </p>
+                {decision.mode === "MANUAL" && decision.reason ? (
+                  <p className="body-sm" style={{ marginTop: "var(--space-2)" }}>
+                    {decision.reason}
+                  </p>
+                ) : null}
                 {decision.decision === "APPROVED" ? (
                   <div className="summary-rows">
                     <div className="summary-row">
