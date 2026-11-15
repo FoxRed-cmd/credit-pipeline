@@ -1,0 +1,177 @@
+/* ==========================================================================
+   Кредитный конвейер — дизайн-токены
+   Единственный источник значений для цвета, типографики, ритма и движения.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Golos Text";
+  src: url("../assets/fonts/golos-text-cyrillic.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Golos Text";
+  src: url("../assets/fonts/golos-text-latin.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../assets/fonts/plex-mono-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../assets/fonts/plex-mono-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../assets/fonts/plex-mono-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* --- Нейтральная шкала: графит и бумага ------------------------------- */
+  --ink-950: #0d1117;
+  --ink-900: #121820;
+  --ink-850: #171e27;
+  --ink-800: #1e2731;
+  --ink-700: #303c49;
+  --ink-600: #45525f;
+  --ink-500: #5c6875;
+  --ink-400: #7c8794;
+  --ink-300: #a6b0bb;
+  --ink-200: #c8d0d8;
+  --ink-100: #dfe4ea;
+  --ink-050: #eef1f4;
+
+  --paper: #f3f5f7;
+  --paper-deep: #e9edf1;
+  --surface: #ffffff;
+  --surface-muted: #f8fafb;
+  --surface-sunken: #f1f4f6;
+
+  --line: #e2e7ec;
+  --line-strong: #cbd3db;
+  --line-dark: rgba(255, 255, 255, 0.1);
+
+  /* --- Акцент: кобальт для действий, фокуса и выбранного состояния ------- */
+  --accent: #2547e0;
+  --accent-hover: #1b38bd;
+  --accent-active: #152d9c;
+  --accent-ink: #1a2f9e;
+  --accent-soft: #eaeeff;
+  --accent-line: #c2ccfb;
+
+  /* --- Семантика статусов ------------------------------------------------ */
+  --ok-ink: #0c6b45;
+  --ok: #12855a;
+  --ok-soft: #e3f3ea;
+  --ok-line: #b9dfca;
+
+  --warn-ink: #7d4a00;
+  --warn: #a56100;
+  --warn-soft: #fbf0da;
+  --warn-line: #eed7ac;
+
+  --danger-ink: #a12220;
+  --danger: #c0322f;
+  --danger-soft: #fbe9e8;
+  --danger-line: #f0c6c4;
+
+  --info-ink: #16558f;
+  --info: #1f6bb0;
+  --info-soft: #e6f0f9;
+  --info-line: #bcd7ee;
+
+  --neutral-ink: #4b5764;
+  --neutral-soft: #eef1f4;
+  --neutral-line: #d9dfe5;
+
+  /* --- Типографика ------------------------------------------------------- */
+  --font-sans: "Golos Text", "Segoe UI", "Helvetica Neue", sans-serif;
+  --font-mono: "IBM Plex Mono", "Consolas", "Courier New", monospace;
+
+  --text-2xs: 0.6875rem; /* 11 */
+  --text-xs: 0.75rem; /* 12 */
+  --text-sm: 0.8125rem; /* 13 */
+  --text-md: 0.875rem; /* 14 */
+  --text-base: 1rem; /* 16 */
+  --text-lg: 1.125rem; /* 18 */
+  --text-xl: 1.3125rem; /* 21 */
+  --text-2xl: 1.625rem; /* 26 */
+  --text-3xl: 2rem; /* 32 */
+  --text-4xl: 2.5rem; /* 40 */
+
+  --leading-tight: 1.18;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.65;
+
+  --tracking-tight: -0.022em;
+  --tracking-normal: -0.006em;
+  --tracking-label: 0.07em;
+
+  /* --- Ритм: шаг 4 ------------------------------------------------------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* --- Формы, тени, слои -------------------------------------------------- */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-pill: 999px;
+
+  --shadow-hairline: 0 0 0 1px rgba(13, 17, 23, 0.04);
+  --shadow-raised: 0 1px 2px rgba(13, 17, 23, 0.06), 0 4px 12px -6px rgba(13, 17, 23, 0.12);
+  --shadow-dialog: 0 32px 80px -24px rgba(9, 13, 20, 0.45), 0 4px 16px -4px rgba(9, 13, 20, 0.18);
+
+  --z-header: 40;
+  --z-nav: 60;
+  --z-dialog: 100;
+  --z-toast: 120;
+
+  /* --- Движение ---------------------------------------------------------- */
+  --dur-fast: 140ms;
+  --dur-base: 180ms;
+  --dur-slow: 260ms;
+  --ease-out: cubic-bezier(0.22, 0.8, 0.3, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.84, 0.3);
+
+  /* --- Каркас ------------------------------------------------------------ */
+  --sidebar-w: 252px;
+  --header-h: 64px;
+  --content-max: 1440px;
+  --focus-ring: 0 0 0 3px rgba(37, 71, 224, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 1ms;
+    --dur-base: 1ms;
+    --dur-slow: 1ms;
+  }
+}

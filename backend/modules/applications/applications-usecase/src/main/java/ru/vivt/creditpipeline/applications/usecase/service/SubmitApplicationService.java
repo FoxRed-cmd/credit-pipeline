@@ -8,8 +8,10 @@ import org.springframework.transaction.annotation.Transactional;
 import ru.vivt.creditpipeline.accounts.api.model.CurrentUser;
 import ru.vivt.creditpipeline.accounts.api.port.CurrentUserQuery;
 import ru.vivt.creditpipeline.applications.api.error.BorrowerProfileRequiredException;
+import ru.vivt.creditpipeline.applications.api.error.DocumentsRequiredException;
 import ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException;
 import ru.vivt.creditpipeline.applications.api.event.ApplicationSubmittedEvent;
+import ru.vivt.creditpipeline.applications.api.port.ApplicationDocumentPackage;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationEvent;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
@@ -34,6 +36,7 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
     private final BorrowerProfileRepository borrowerProfiles;
     private final StatusHistoryRepository history;
     private final ApplicationEventPublisher events;
+    private final ApplicationDocumentPackage documentPackage;
     private final AuditRecorder audit;
     private final Clock clock;
 
@@ -45,6 +48,7 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
             BorrowerProfileRepository borrowerProfiles,
             StatusHistoryRepository history,
             ApplicationEventPublisher events,
+            ApplicationDocumentPackage documentPackage,
             AuditRecorder audit,
             Clock clock) {
         this.currentUserQuery = currentUserQuery;
@@ -54,6 +58,7 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
         this.borrowerProfiles = borrowerProfiles;
         this.history = history;
         this.events = events;
+        this.documentPackage = documentPackage;
         this.audit = audit;
         this.clock = clock;
     }
@@ -74,6 +79,11 @@ public class SubmitApplicationService implements SubmitApplicationUseCase {
         }
         if (borrowerProfiles.findByApplicationId(id).isEmpty()) {
             throw new BorrowerProfileRequiredException();
+        }
+        // Полный пакет собирается до отправки: после неё клиент видит только ручные запросы банка.
+        var missing = documentPackage.missingTypes(id);
+        if (!missing.isEmpty()) {
+            throw new DocumentsRequiredException(missing);
         }
 
         OffsetDateTime now = OffsetDateTime.now(clock);

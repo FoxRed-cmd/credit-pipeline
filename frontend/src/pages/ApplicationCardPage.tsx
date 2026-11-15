@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Alert, Button, Card, Col, Form, Modal, Row, Table } from "react-bootstrap";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
+  attachProfileDocuments,
   confirmIdentityVerification,
   declineApplication,
   deleteDocument,
@@ -15,7 +16,7 @@ import {
 } from "../api/client";
 import { applyFieldErrors, readProblem, type ApiProblem } from "../api/errors";
 import type { DocumentType, IdentityChallengeDto } from "../api/generated";
-import { useApplication } from "../api/hooks";
+import { useApplication, useProfileDocuments } from "../api/hooks";
 import { useProblem } from "../api/useProblem";
 import { needsStepUp, stepUp } from "../auth/keycloak";
 import {
@@ -30,6 +31,7 @@ import { BorrowerProfileFields } from "../components/BorrowerProfileFields";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
 import { PageHeader } from "../components/PageChrome";
 import { StatusBadge } from "../components/StatusBadge";
+import { missingRequiredTypes } from "../documents";
 import { formatDate, formatDateTime, formatBytes, formatMoney } from "../format";
 import { useNotificationsRealtime } from "../notifications/notificationsContext";
 import { DOCUMENT_TYPE_LABELS, EVENT_LABELS, STATUS_LABELS } from "../status";
@@ -51,6 +53,7 @@ export function ApplicationCardPage() {
   const queryClient = useQueryClient();
   const { subscribeToApplication } = useNotificationsRealtime();
   const borrowerForm = useBorrowerProfileForm(application?.profile);
+  const profileDocuments = useProfileDocuments();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [editing, setEditing] = useState(false);
@@ -78,6 +81,7 @@ export function ApplicationCardPage() {
   const [downloading, setDownloading] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const autoStarted = useRef(false);
+  const profileAttached = useRef(false);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -108,7 +112,36 @@ export function ApplicationCardPage() {
     queryClient.invalidateQueries({ queryKey: ["application", id] });
     queryClient.invalidateQueries({ queryKey: ["applications"] });
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    queryClient.invalidateQueries({ queryKey: ["profile-documents"] });
   };
+
+  // Черновик без документов сам подтягивает библиотеку профиля: клиенту не нужно
+  // повторно выбирать файлы, а пакет собирается до отправки.
+  useEffect(() => {
+    if (!application || profileAttached.current) {
+      return;
+    }
+    const canAttachFromProfile =
+      application.status === "DRAFT" || application.status === "NEEDS_DOCUMENTS";
+    const library = profileDocuments.data ?? [];
+    if (!canAttachFromProfile || library.length === 0) {
+      return;
+    }
+    if (application.documents.length > 0) {
+      return;
+    }
+    profileAttached.current = true;
+    void attachProfileDocuments(
+      id,
+      library.map((document) => document.id),
+    )
+      .then(() => {
+        queryClient.invalidateQueries({ queryKey: ["application", id] });
+        queryClient.invalidateQueries({ queryKey: ["applications"] });
+        queryClient.invalidateQueries({ queryKey: ["profile-documents"] });
+      })
+      .catch(async (mutationError) => setActionProblem(await readProblem(mutationError)));
+  }, [application, id, profileDocuments.data, queryClient]);
 
   const startVerification = async () => {
     if (needsStepUp()) {
@@ -183,6 +216,7 @@ export function ApplicationCardPage() {
   const canDecline = application.allowedOperations.includes("decline");
   const isDraft = application.status === "DRAFT";
   const isTerminal = ["ISSUED", "REJECTED", "CANCELLED", "EXPIRED"].includes(application.status);
+  const missingDocuments = missingRequiredTypes(application.documents);
   const contract = application.contract;
   const offerExpired =
     application.status === "APPROVED" &&
@@ -345,6 +379,28 @@ export function ApplicationCardPage() {
       setActionProblem(await readProblem(mutationError));
     } finally {
       setDeletingDocumentId(null);
+    }
+  };
+
+  const handleAttachFromProfile = async () => {
+    const library = profileDocuments.data ?? [];
+    if (library.length === 0) {
+      return;
+    }
+    setActionProblem(null);
+    try {
+      const attached = await attachProfileDocuments(
+        id,
+        library.map((document) => document.id),
+      );
+      setNotice(
+        attached.length > 0
+          ? "Документы из профиля приложены к заявке."
+          : "Все документы профиля уже приложены.",
+      );
+      refresh();
+    } catch (mutationError) {
+      setActionProblem(await readProblem(mutationError));
     }
   };
 
@@ -520,6 +576,34 @@ export function ApplicationCardPage() {
                 <span className="text-muted small">{application.documents.length} шт.</span>
               </div>
 
+              {!isTerminal &&
+              application.status !== "NEEDS_DOCUMENTS" &&
+              missingDocuments.length > 0 ? (
+                <Alert variant="warning">
+                  <div>
+                    Для отправки не хватает:{" "}
+                    <strong>
+                      {missingDocuments.map((type) => DOCUMENT_TYPE_LABELS[type]).join(", ")}
+                    </strong>
+                    . Документы собираются до отправки заявки.
+                  </div>
+                  <div className="d-flex flex-wrap gap-2 mt-3">
+                    {profileDocuments.data && profileDocuments.data.length > 0 ? (
+                      <Button
+                        size="sm"
+                        variant="outline-primary"
+                        onClick={() => void handleAttachFromProfile()}
+                      >
+                        Подтянуть из профиля
+                      </Button>
+                    ) : null}
+                    <Link className="btn btn-outline-secondary btn-sm" to="/profile">
+                      Управлять документами профиля
+                    </Link>
+                  </div>
+                </Alert>
+              ) : null}
+
               {application.status === "NEEDS_DOCUMENTS" ? (
                 <Alert variant="warning">
                   Банк запросил документы. Загрузите паспорт, подтверждение дохода и подтверждение
@@ -592,8 +676,9 @@ export function ApplicationCardPage() {
                     </Col>
                     <Col sm={6}>
                       <Form.Label className="small text-muted mb-1">Файл</Form.Label>
-                      <div
-                        className={`document-drop${draggingDocument ? " document-drop--active" : ""}`}
+                      <label
+                        htmlFor="documentFile"
+                        className={`dropzone${draggingDocument ? " is-over" : ""}`}
                         onDragOver={(event) => {
                           event.preventDefault();
                           setDraggingDocument(true);
@@ -608,18 +693,23 @@ export function ApplicationCardPage() {
                           }
                         }}
                       >
+                        <span className="dropzone__title">
+                          {documentFile
+                            ? documentFile.name
+                            : "Перетащите файл или нажмите, чтобы выбрать"}
+                        </span>
+                        <span className="dropzone__hint">PDF, JPEG или PNG до 10 МБ</span>
                         <Form.Control
+                          id="documentFile"
                           key={fileInputKey}
+                          className="visually-hidden"
                           type="file"
                           accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
                           onChange={(event) =>
                             setDocumentFile((event.target as HTMLInputElement).files?.[0] ?? null)
                           }
                         />
-                        <Form.Text className="text-muted">
-                          PDF, JPEG или PNG до 10 МБ. Можно перетащить файл сюда.
-                        </Form.Text>
-                      </div>
+                      </label>
                     </Col>
                     <Col sm={2}>
                       <Button type="submit" className="w-100" disabled={!documentFile || uploading}>
@@ -659,7 +749,7 @@ export function ApplicationCardPage() {
             <Card.Body>
               <h2 className="h4">Действия</h2>
               <div className="d-grid gap-2">
-                {canSubmit ? (
+                {canSubmit && missingDocuments.length === 0 ? (
                   <Button
                     variant="success"
                     onClick={() => void handleSubmit()}
@@ -667,6 +757,11 @@ export function ApplicationCardPage() {
                   >
                     {submitting ? "Отправляем…" : "Отправить заявку"}
                   </Button>
+                ) : null}
+                {isDraft && canSubmit && missingDocuments.length > 0 ? (
+                  <Alert variant="warning" className="mb-0">
+                    Приложите полный пакет документов — после этого заявку можно отправить.
+                  </Alert>
                 ) : null}
                 {canVerifyIdentity ? (
                   <Button

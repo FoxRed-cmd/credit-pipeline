@@ -138,7 +138,7 @@ class ApplicationLifecycleApiTest extends ApiIntegrationTest {
         String token = clientWithProfile();
         long id = createDraft(token);
 
-        var submit = post("/api/v1/applications/" + id + "/submit", token, "");
+        var submit = submitWithDocuments(token, id);
 
         assertThat(submit.statusCode()).isEqualTo(409);
         assertThat((String) JsonPath.read(submit.body(), "$.type")).isEqualTo("/errors/borrower-profile-required");
@@ -152,7 +152,7 @@ class ApplicationLifecycleApiTest extends ApiIntegrationTest {
                         .statusCode())
                 .isEqualTo(200);
 
-        var submit = post("/api/v1/applications/" + id + "/submit", token, "");
+        var submit = submitWithDocuments(token, id);
 
         assertThat(submit.statusCode()).isEqualTo(202);
         assertThat((String) JsonPath.read(submit.body(), "$.status")).isEqualTo("SUBMITTED");
@@ -176,8 +176,7 @@ class ApplicationLifecycleApiTest extends ApiIntegrationTest {
         assertThat(put("/api/v1/applications/" + id + "/profile", token, BORROWER_PROFILE)
                         .statusCode())
                 .isEqualTo(200);
-        assertThat(post("/api/v1/applications/" + id + "/submit", token, "").statusCode())
-                .isEqualTo(202);
+        assertThat(submitWithDocuments(token, id).statusCode()).isEqualTo(202);
 
         var update = patch("/api/v1/applications/" + id, token, NEW_APPLICATION);
         assertThat(update.statusCode()).isEqualTo(409);
@@ -187,7 +186,7 @@ class ApplicationLifecycleApiTest extends ApiIntegrationTest {
         assertThat(profile.statusCode()).isEqualTo(409);
         assertThat((String) JsonPath.read(profile.body(), "$.type")).isEqualTo("/errors/invalid-status-transition");
 
-        var secondSubmit = post("/api/v1/applications/" + id + "/submit", token, "");
+        var secondSubmit = submitWithDocuments(token, id);
         assertThat(secondSubmit.statusCode()).isEqualTo(409);
         assertThat((String) JsonPath.read(secondSubmit.body(), "$.type"))
                 .isEqualTo("/errors/invalid-status-transition");
@@ -223,8 +222,7 @@ class ApplicationLifecycleApiTest extends ApiIntegrationTest {
         assertThat(put("/api/v1/applications/" + id + "/profile", stranger, BORROWER_PROFILE)
                         .statusCode())
                 .isEqualTo(404);
-        assertThat(post("/api/v1/applications/" + id + "/submit", stranger, "").statusCode())
-                .isEqualTo(404);
+        assertThat(submitWithDocuments(stranger, id).statusCode()).isEqualTo(404);
     }
 
     @Test
@@ -252,7 +250,7 @@ class ApplicationLifecycleApiTest extends ApiIntegrationTest {
         var update = patch("/api/v1/applications/" + id, officer, NEW_APPLICATION);
         assertThat(update.statusCode()).isEqualTo(403);
 
-        var submit = post("/api/v1/applications/" + id + "/submit", officer, "");
+        var submit = submitWithDocuments(officer, id);
         assertThat(submit.statusCode()).isEqualTo(403);
     }
 
@@ -263,8 +261,7 @@ class ApplicationLifecycleApiTest extends ApiIntegrationTest {
         assertThat(put("/api/v1/applications/" + id + "/profile", token, BORROWER_PROFILE)
                         .statusCode())
                 .isEqualTo(200);
-        assertThat(post("/api/v1/applications/" + id + "/submit", token, "").statusCode())
-                .isEqualTo(202);
+        assertThat(submitWithDocuments(token, id).statusCode()).isEqualTo(202);
 
         var card = get("/api/v1/applications/" + id, token("OFFICER"));
 

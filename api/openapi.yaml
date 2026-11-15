@@ -551,6 +551,34 @@ paths:
                 contentType: '*/*'
               docType:
                 contentType: application/json
+  /api/v1/applications/{id}/documents/from-profile:
+    post:
+      operationId: Documents_attachProfileDocuments
+      description: Подтянуть выбранные документы из профиля в заявку. Копии не зависят от профиля.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DocumentDto'
+      tags:
+        - Documents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachProfileDocumentsRequest'
   /api/v1/applications/{id}/documents/{docId}:
     get:
       operationId: Documents_getDocument
@@ -804,6 +832,62 @@ paths:
                 $ref: '#/components/schemas/MeDto'
       tags:
         - Me
+  /api/v1/me/documents:
+    post:
+      operationId: Documents_uploadMyDocument
+      description: Загрузить документ в профиль клиента, чтобы переиспользовать его в заявках.
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentDto'
+      tags:
+        - Documents
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UploadDocumentRequest'
+            encoding:
+              file:
+                contentType: '*/*'
+              docType:
+                contentType: application/json
+    get:
+      operationId: Documents_listMyDocuments
+      description: Личная библиотека документов клиента со свежими presigned-ссылками.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DocumentDto'
+      tags:
+        - Documents
+  /api/v1/me/documents/{docId}:
+    delete:
+      operationId: Documents_deleteMyDocument
+      description: Удалить документ из профиля. Уже приложенные к заявкам копии остаются.
+      parameters:
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+      tags:
+        - Documents
   /api/v1/me/profile:
     put:
       operationId: ClientProfile_updateMyProfile
@@ -1049,6 +1133,18 @@ components:
         - CONTRACT_SIGNED
         - ISSUED
       description: Этап конвейера, в котором находится заявка.
+    AttachProfileDocumentsRequest:
+      type: object
+      required:
+        - documentIds
+      properties:
+        documentIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Идентификаторы документов профиля. Повторное приложение пропускается.
+      description: Выбор документов из профиля клиента для приложения к заявке.
     AuditEntryDto:
       type: object
       required:
@@ -1439,7 +1535,11 @@ components:
         downloadUrlExpiresAt:
           type: string
           format: date-time
-      description: Документ, приложенный к заявке; ссылка на файл presigned на 5 минут.
+        sourceProfileDocumentId:
+          type: integer
+          format: int64
+          description: Документ профиля, из которого сделана копия; пусто у загруженных в заявку напрямую.
+      description: Документ клиента или заявки; ссылка на файл presigned на 5 минут.
     DocumentType:
       type: string
       enum:
@@ -1629,6 +1729,11 @@ components:
           type: integer
           format: int32
           description: Остаток попыток ввода одноразового кода.
+        missingDocuments:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentType'
+          description: Типы обязательных документов, которых не хватает для отправки заявки.
       description: Ошибка в формате ProblemDetail (RFC 9457).
     Recommendation:
       type: string

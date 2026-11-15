@@ -1,0 +1,16 @@
+package ru.vivt.creditpipeline.documents.adapter.persistence.repository;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import ru.vivt.creditpipeline.documents.adapter.persistence.entity.ProfileDocumentEntity;
+
+public interface ProfileDocumentJpaRepository extends JpaRepository<ProfileDocumentEntity, Long> {
+
+    List<ProfileDocumentEntity> findByUserIdOrderByUploadedAtAscIdAsc(Long userId);
+
+    List<ProfileDocumentEntity> findByUserIdAndIdIn(Long userId, Collection<Long> ids);
+
+    Optional<ProfileDocumentEntity> findByIdAndUserId(Long id, Long userId);
+}

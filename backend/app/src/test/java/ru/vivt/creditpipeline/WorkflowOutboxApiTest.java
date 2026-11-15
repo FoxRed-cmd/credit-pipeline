@@ -77,9 +77,7 @@ class WorkflowOutboxApiTest extends ApiIntegrationTest {
                 .isEqualTo(200);
         long applicationId = createDraft(token);
 
-        assertThat(post("/api/v1/applications/" + applicationId + "/submit", token, "")
-                        .statusCode())
-                .isEqualTo(202);
+        assertThat(submitWithDocuments(token, applicationId).statusCode()).isEqualTo(202);
 
         List<Map<String, Object>> commands = jdbc.queryForList(
                 "SELECT command_type, status, attempts, sent_at, last_error "
@@ -102,9 +100,7 @@ class WorkflowOutboxApiTest extends ApiIntegrationTest {
                         .statusCode())
                 .isEqualTo(200);
         long applicationId = createDraft(token);
-        assertThat(post("/api/v1/applications/" + applicationId + "/submit", token, "")
-                        .statusCode())
-                .isEqualTo(202);
+        assertThat(submitWithDocuments(token, applicationId).statusCode()).isEqualTo(202);
         new TransactionTemplate(transactionManager)
                 .executeWithoutResult(status ->
                         workflowCommands.enqueue(WorkflowCommand.of(applicationId, WorkflowCommandType.SIGN)));

@@ -1,7 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "bootstrap/dist/css/bootstrap.min.css";
-import "./styles.css";
+import "./styles/tokens.css";
+import "./styles/design-system.css";
+import "./styles/app.css";
+import "./styles/bridge.css";
 import App from "./App";
 import { StartupError } from "./components/StartupError";
 import { initKeycloak } from "./auth/keycloak";

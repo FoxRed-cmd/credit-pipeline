@@ -70,9 +70,7 @@ class NotificationWebSocketApiTest extends ApiIntegrationTest {
         session = connect(client);
         session.subscribe("/user/queue/notifications", frameHandler(frames));
 
-        assertThat(post("/api/v1/applications/" + applicationId + "/submit", client, "")
-                        .statusCode())
-                .isEqualTo(202);
+        assertThat(submitWithDocuments(client, applicationId).statusCode()).isEqualTo(202);
 
         String frame = frames.poll(5, TimeUnit.SECONDS);
         assertThat(frame).isNotNull();
@@ -89,9 +87,7 @@ class NotificationWebSocketApiTest extends ApiIntegrationTest {
         assertThat(put("/api/v1/applications/" + applicationId + "/profile", client, BORROWER_PROFILE)
                         .statusCode())
                 .isEqualTo(200);
-        assertThat(post("/api/v1/applications/" + applicationId + "/submit", client, "")
-                        .statusCode())
-                .isEqualTo(202);
+        assertThat(submitWithDocuments(client, applicationId).statusCode()).isEqualTo(202);
 
         BlockingQueue<String> frames = new LinkedBlockingQueue<>();
         session = connect(client);

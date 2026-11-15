@@ -14,4 +14,5 @@ public record DocumentSummary(
         long sizeBytes,
         OffsetDateTime uploadedAt,
         String downloadUrl,
-        OffsetDateTime downloadUrlExpiresAt) {}
+        OffsetDateTime downloadUrlExpiresAt,
+        Long sourceProfileDocumentId) {}

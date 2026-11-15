@@ -7,7 +7,6 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -188,7 +187,7 @@ class DocumentApiTest extends ApiIntegrationTest {
     @Test
     void officerAndAdminMayReadButNotUpload() throws Exception {
         String owner = clientWithProfile();
-        long applicationId = submittedWithoutDocuments(owner);
+        long applicationId = needsDocuments(owner);
         long documentId = uploadId(owner, applicationId, "PASSPORT", pdfBytes("паспорт"));
         String officer = token("OFFICER");
 
@@ -220,7 +219,7 @@ class DocumentApiTest extends ApiIntegrationTest {
                         .statusCode())
                 .isEqualTo(404);
 
-        long needsDocuments = submittedWithoutDocuments(token);
+        long needsDocuments = needsDocuments(token);
         long requestedDocument = uploadId(token, needsDocuments, "PASSPORT", pdfBytes("паспорт"));
         assertThat(delete("/api/v1/applications/" + needsDocuments + "/documents/" + requestedDocument, token)
                         .statusCode())
@@ -236,7 +235,7 @@ class DocumentApiTest extends ApiIntegrationTest {
     }
 
     @Test
-    void submitWithoutDocumentsRequestsMissingFilesAndNotifiesClient() throws Exception {
+    void submitWithoutDocumentsIsRejectedBeforePipelineAndListsMissingTypes() throws Exception {
         String token = clientWithProfile();
         long applicationId = draft(token);
         assertThat(put("/api/v1/applications/" + applicationId + "/profile", token, BORROWER_PROFILE)
@@ -245,37 +244,67 @@ class DocumentApiTest extends ApiIntegrationTest {
 
         var submit = post("/api/v1/applications/" + applicationId + "/submit", token, "");
 
-        assertThat(submit.statusCode()).isEqualTo(202);
-        assertThat((String) JsonPath.read(submit.body(), "$.status")).isEqualTo("SUBMITTED");
-
-        runPipeline(applicationId);
+        assertThat(submit.statusCode()).isEqualTo(409);
+        assertThat((String) JsonPath.read(submit.body(), "$.type")).isEqualTo("/errors/documents-required");
+        assertThat((String) JsonPath.read(submit.body(), "$.detail"))
+                .contains("паспорт", "подтверждение дохода", "подтверждение занятости");
+        assertThat((List<String>) JsonPath.read(submit.body(), "$.missingDocuments"))
+                .containsExactly("PASSPORT", "INCOME_PROOF", "EMPLOYMENT_PROOF");
 
         var card = get("/api/v1/applications/" + applicationId, token);
-        assertThat((String) JsonPath.read(card.body(), "$.status")).isEqualTo("NEEDS_DOCUMENTS");
-        List<Map<String, Object>> history = JsonPath.read(card.body(), "$.history");
-        assertThat(history)
-                .extracting(entry -> entry.get("event"))
-                .containsExactly("created", "submit", "autoCheck", "requestDocuments");
-        assertThat((String) JsonPath.read(card.body(), "$.history[3].comment"))
-                .contains("паспорт", "подтверждение дохода", "подтверждение занятости");
-        assertThat((List<String>) JsonPath.read(card.body(), "$.allowedOperations"))
-                .contains("uploadDocuments", "deleteDocument")
-                .doesNotContain("editProfile", "submit");
+        assertThat((String) JsonPath.read(card.body(), "$.status")).isEqualTo("DRAFT");
+        assertThat(JsonPath.<List<String>>read(card.body(), "$.history[*].event"))
+                .containsExactly("created");
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from pipeline.workflow_commands where application_id = ?",
+                        Integer.class,
+                        applicationId))
+                .isZero();
+    }
 
-        Map<String, Object> notification = jdbc.queryForMap(
-                "select user_id, type, subject, body from notifications.notifications "
-                        + "where application_id = ? and type = 'DOCUMENTS_REQUESTED'",
-                applicationId);
-        assertThat(notification.get("type")).isEqualTo("DOCUMENTS_REQUESTED");
-        assertThat((String) notification.get("subject")).contains((String) JsonPath.read(card.body(), "$.number"));
-        assertThat((String) notification.get("body"))
-                .contains("паспорт", "подтверждение дохода", "подтверждение занятости");
+    @Test
+    void profileDocumentsAreReusedInApplicationAsCopies() throws Exception {
+        String token = clientWithProfile();
+        long profilePassport = uploadProfile(token, "PASSPORT", pdfBytes("паспорт профиля"));
+        long profileIncome = uploadProfile(token, "INCOME_PROOF", pdfBytes("доход профиля"));
+
+        var library = get("/api/v1/me/documents", token);
+        assertThat(library.statusCode()).isEqualTo(200);
+        assertThat((List<?>) JsonPath.read(library.body(), "$")).hasSize(2);
+        assertThat((String) JsonPath.read(library.body(), "$[0].downloadUrl")).contains("X-Amz-Signature");
+
+        long applicationId = draft(token);
+        assertThat(put("/api/v1/applications/" + applicationId + "/profile", token, BORROWER_PROFILE)
+                        .statusCode())
+                .isEqualTo(200);
+
+        String body = "{\"documentIds\":[" + profilePassport + "," + profileIncome + "]}";
+        var attach = post("/api/v1/applications/" + applicationId + "/documents/from-profile", token, body);
+        assertThat(attach.statusCode()).isEqualTo(201);
+        assertThat((List<?>) JsonPath.read(attach.body(), "$")).hasSize(2);
+
+        var card = get("/api/v1/applications/" + applicationId, token);
+        assertThat(JsonPath.<List<String>>read(card.body(), "$.documents[*].docType"))
+                .containsExactlyInAnyOrder("PASSPORT", "INCOME_PROOF");
+        assertThat(JsonPath.<List<Number>>read(card.body(), "$.documents[*].sourceProfileDocumentId").stream()
+                        .map(Number::longValue)
+                        .toList())
+                .containsExactlyInAnyOrder(profilePassport, profileIncome);
+
+        // Повторный выбор уже приложенного документа не создаёт дубликат.
+        var again = post(
+                "/api/v1/applications/" + applicationId + "/documents/from-profile",
+                token,
+                "{\"documentIds\":[" + profilePassport + "]}");
+        assertThat(again.statusCode()).isEqualTo(201);
+        assertThat((List<?>) JsonPath.read(again.body(), "$")).isEmpty();
+        assertThat(countDocuments(applicationId)).isEqualTo(2);
     }
 
     @Test
     void lastMissingDocumentTriggersResubmitAndScoring() throws Exception {
         String token = clientWithProfile();
-        long applicationId = submittedWithoutDocuments(token);
+        long applicationId = needsDocuments(token);
 
         assertThat(upload(token, applicationId, "PASSPORT", "passport.pdf", "application/pdf", pdfBytes("p"))
                         .statusCode())
@@ -335,17 +364,26 @@ class DocumentApiTest extends ApiIntegrationTest {
         return ((Number) JsonPath.read(response.body(), "$.id")).longValue();
     }
 
-    private long submittedWithoutDocuments(String token) throws Exception {
+    private long needsDocuments(String token) throws Exception {
         long applicationId = draft(token);
         assertThat(put("/api/v1/applications/" + applicationId + "/profile", token, BORROWER_PROFILE)
                         .statusCode())
                 .isEqualTo(200);
-        var submitted = post("/api/v1/applications/" + applicationId + "/submit", token, "");
-        assertThat(submitted.statusCode()).isEqualTo(202);
-        assertThat((String) JsonPath.read(submitted.body(), "$.status")).isEqualTo("SUBMITTED");
-        runPipeline(applicationId);
-        assertThat(status(applicationId, token)).isEqualTo("NEEDS_DOCUMENTS");
+        // Заявка в этом статусе после ручного запроса документов специалистом.
+        forceStatus(applicationId, "NEEDS_DOCUMENTS");
         return applicationId;
+    }
+
+    private long uploadProfile(String token, String docType, byte[] content) throws Exception {
+        var response = postMultipart(
+                "/api/v1/me/documents",
+                token,
+                docType,
+                "profile-" + docType.toLowerCase() + ".pdf",
+                "application/pdf",
+                content);
+        assertThat(response.statusCode()).isEqualTo(201);
+        return ((Number) JsonPath.read(response.body(), "$.id")).longValue();
     }
 
     private long uploadId(String token, long applicationId, String docType, byte[] content) throws Exception {

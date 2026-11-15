@@ -457,7 +457,7 @@ class ExceptionsQueueApiTest extends ApiIntegrationTest {
             upload(client.token(), applicationId, "INCOME_PROOF");
             upload(client.token(), applicationId, "EMPLOYMENT_PROOF");
         }
-        var submitted = post("/api/v1/applications/" + applicationId + "/submit", client.token(), "");
+        var submitted = submitWithDocuments(client.token(), applicationId);
         assertThat(submitted.statusCode()).isEqualTo(202);
         runPipeline(applicationId);
         return applicationId;
@@ -465,8 +465,7 @@ class ExceptionsQueueApiTest extends ApiIntegrationTest {
 
     private long draftSubmittedWithoutPipeline(Session client) throws Exception {
         long applicationId = createWithProfile(client);
-        assertThat(post("/api/v1/applications/" + applicationId + "/submit", client.token(), "")
-                        .statusCode())
+        assertThat(submitWithDocuments(client.token(), applicationId).statusCode())
                 .isEqualTo(202);
         return applicationId;
     }

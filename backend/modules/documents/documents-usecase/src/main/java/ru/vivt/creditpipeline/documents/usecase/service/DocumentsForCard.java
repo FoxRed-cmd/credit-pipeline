@@ -43,6 +43,7 @@ public class DocumentsForCard implements ApplicationDocumentsView {
                 document.sizeBytes(),
                 document.uploadedAt(),
                 link.url(),
-                link.expiresAt());
+                link.expiresAt(),
+                document.sourceProfileDocumentId());
     }
 }

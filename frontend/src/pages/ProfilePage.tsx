@@ -10,6 +10,7 @@ import { useMe } from "../api/hooks";
 import { useProblem } from "../api/useProblem";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
 import { PageHeader } from "../components/PageChrome";
+import { ProfileDocumentLibrary } from "../components/ProfileDocumentLibrary";
 import type { ClientProfileDto, MeDto } from "../api/generated";
 
 const profileSchema = z.object({
@@ -288,6 +289,25 @@ export function ProfilePage() {
           </Form>
         </Card.Body>
       </Card>
+
+      {profile ? (
+        <Card className="form-card mt-4">
+          <Card.Body>
+            <div className="ds-row ds-row--between ds-row--top">
+              <div>
+                <h2 className="h4">Документы профиля</h2>
+                <p className="meta mb-0">
+                  Загрузите паспорт, подтверждение дохода и занятости один раз. В новой заявке они
+                  подтянутся автоматически — повторно загружать не нужно.
+                </p>
+              </div>
+            </div>
+            <div className="mt-4">
+              <ProfileDocumentLibrary />
+            </div>
+          </Card.Body>
+        </Card>
+      ) : null}
     </>
   );
 }

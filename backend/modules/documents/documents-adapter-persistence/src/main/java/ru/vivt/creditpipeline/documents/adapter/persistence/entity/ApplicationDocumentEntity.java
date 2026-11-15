@@ -49,6 +49,9 @@ public class ApplicationDocumentEntity {
     @Column(name = "uploaded_at", nullable = false)
     private OffsetDateTime uploadedAt;
 
+    @Column(name = "source_profile_document_id")
+    private Long sourceProfileDocumentId;
+
     protected ApplicationDocumentEntity() {}
 
     public ApplicationDocumentEntity(
@@ -59,7 +62,8 @@ public class ApplicationDocumentEntity {
             Integer sizeBytes,
             String storageKey,
             Long uploadedBy,
-            OffsetDateTime uploadedAt) {
+            OffsetDateTime uploadedAt,
+            Long sourceProfileDocumentId) {
         this.applicationId = applicationId;
         this.docType = docType;
         this.fileName = fileName;
@@ -68,6 +72,7 @@ public class ApplicationDocumentEntity {
         this.storageKey = storageKey;
         this.uploadedBy = uploadedBy;
         this.uploadedAt = uploadedAt;
+        this.sourceProfileDocumentId = sourceProfileDocumentId;
     }
 
     public Long getId() {
@@ -104,5 +109,9 @@ public class ApplicationDocumentEntity {
 
     public OffsetDateTime getUploadedAt() {
         return uploadedAt;
+    }
+
+    public Long getSourceProfileDocumentId() {
+        return sourceProfileDocumentId;
     }
 }

@@ -36,6 +36,14 @@ class ApplicationDocumentPersistenceAdapter implements DocumentRepository {
     }
 
     @Override
+    public Optional<Document> findByApplicationIdAndSourceProfileDocumentId(
+            long applicationId, long sourceProfileDocumentId) {
+        return documents
+                .findByApplicationIdAndSourceProfileDocumentId(applicationId, sourceProfileDocumentId)
+                .map(mapper::toDomain);
+    }
+
+    @Override
     public List<Document> findByApplicationId(long applicationId) {
         return documents.findByApplicationIdOrderByUploadedAtAscIdAsc(applicationId).stream()
                 .map(mapper::toDomain)

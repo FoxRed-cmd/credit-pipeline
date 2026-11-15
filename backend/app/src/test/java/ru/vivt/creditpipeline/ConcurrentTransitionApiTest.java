@@ -167,7 +167,7 @@ class ConcurrentTransitionApiTest extends ApiIntegrationTest {
     private HttpResponse<String> submitTogether(CyclicBarrier start, long applicationId, String token)
             throws Exception {
         start.await(10, TimeUnit.SECONDS);
-        return post("/api/v1/applications/" + applicationId + "/submit", token, "");
+        return submitWithDocuments(token, applicationId);
     }
 
     /** Число переходов из {@code APPROVED}: посторонние события гонки не считаются. */
@@ -181,9 +181,7 @@ class ConcurrentTransitionApiTest extends ApiIntegrationTest {
 
     private long approvedApplication(String token) throws Exception {
         long applicationId = draftWithBorrowerProfile(token);
-        assertThat(post("/api/v1/applications/" + applicationId + "/submit", token, "")
-                        .statusCode())
-                .isEqualTo(202);
+        assertThat(submitWithDocuments(token, applicationId).statusCode()).isEqualTo(202);
         approveApplication(applicationId);
         return applicationId;
     }

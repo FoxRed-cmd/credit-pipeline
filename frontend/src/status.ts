@@ -24,18 +24,18 @@ export const STATUS_LABELS: Record<ApplicationStatus, string> = {
 };
 
 export const STATUS_VARIANTS: Record<ApplicationStatus, string> = {
-  DRAFT: "secondary",
+  DRAFT: "neutral",
   SUBMITTED: "info",
   DOCUMENT_CHECK: "info",
-  NEEDS_DOCUMENTS: "warning",
+  NEEDS_DOCUMENTS: "warn",
   SCORING: "info",
-  UNDER_REVIEW: "warning",
-  APPROVED: "success",
+  UNDER_REVIEW: "warn",
+  APPROVED: "ok",
   REJECTED: "danger",
-  CANCELLED: "dark",
-  EXPIRED: "dark",
-  CONTRACT_SIGNED: "success",
-  ISSUED: "success",
+  CANCELLED: "neutral",
+  EXPIRED: "neutral",
+  CONTRACT_SIGNED: "ok",
+  ISSUED: "ok",
 };
 
 export const EVENT_LABELS: Record<string, string> = {

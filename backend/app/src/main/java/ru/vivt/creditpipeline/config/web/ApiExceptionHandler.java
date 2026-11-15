@@ -19,6 +19,7 @@ import ru.vivt.creditpipeline.accounts.api.error.KeycloakUnavailableException;
 import ru.vivt.creditpipeline.api.model.FieldError;
 import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException;
 import ru.vivt.creditpipeline.applications.api.error.BorrowerProfileRequiredException;
+import ru.vivt.creditpipeline.applications.api.error.DocumentsRequiredException;
 import ru.vivt.creditpipeline.applications.api.error.IdentityVerificationRequiredException;
 import ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException;
 import ru.vivt.creditpipeline.applications.api.error.OfferExpiredException;
@@ -89,6 +90,17 @@ class ApiExceptionHandler {
                 "/errors/borrower-profile-required",
                 "Требуется анкета заёмщика",
                 exception.getMessage()));
+    }
+
+    @ExceptionHandler(DocumentsRequiredException.class)
+    ResponseEntity<ProblemDetail> documentsRequired(DocumentsRequiredException exception) {
+        ProblemDetail problem = ApiProblems.problem(
+                HttpStatus.CONFLICT,
+                "/errors/documents-required",
+                "Требуется полный пакет документов",
+                exception.getMessage());
+        problem.setProperty("missingDocuments", exception.missingTypes());
+        return response(problem);
     }
 
     @ExceptionHandler(InvalidStatusTransitionException.class)

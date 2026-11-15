@@ -8,6 +8,7 @@ import {
   listAdminUsers,
   listApplications,
   listAuditLog,
+  listMyDocuments,
   listNotifications,
   type AuditLogQuery,
 } from "./client";
@@ -17,6 +18,15 @@ export function useMe() {
     queryKey: ["me"],
     queryFn: fetchMe,
     staleTime: 60_000,
+  });
+}
+
+/** Документы профиля клиента: нужны и в профиле, и на шаге документов заявки. */
+export function useProfileDocuments() {
+  return useQuery({
+    queryKey: ["profile-documents"],
+    queryFn: listMyDocuments,
+    staleTime: 30_000,
   });
 }
 

@@ -268,9 +268,7 @@ class AdminApiTest extends ApiIntegrationTest {
         assertThat(put("/api/v1/applications/" + applicationId + "/profile", clientToken, BORROWER_PROFILE)
                         .statusCode())
                 .isEqualTo(200);
-        assertThat(post("/api/v1/applications/" + applicationId + "/submit", clientToken, "")
-                        .statusCode())
-                .isEqualTo(202);
+        assertThat(submitWithDocuments(clientToken, applicationId).statusCode()).isEqualTo(202);
 
         Map<String, Object> statusChange = jdbc.queryForMap(
                 "select actor_id, details::text as details from audit.audit_log "
@@ -296,9 +294,7 @@ class AdminApiTest extends ApiIntegrationTest {
         assertThat(put("/api/v1/applications/" + applicationId + "/profile", clientToken, BORROWER_PROFILE)
                         .statusCode())
                 .isEqualTo(200);
-        assertThat(post("/api/v1/applications/" + applicationId + "/submit", clientToken, "")
-                        .statusCode())
-                .isEqualTo(202);
+        assertThat(submitWithDocuments(clientToken, applicationId).statusCode()).isEqualTo(202);
         runPipeline(applicationId);
 
         List<Map<String, Object>> changes = jdbc.queryForList(

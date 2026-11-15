@@ -32,10 +32,11 @@ Flyway по схемам модулей (ADR
 | 14  | `notification_deliveries`    | `notifications`         | `notifications`         | outbox почтовых отправлений и повторы    | создана |
 | 15  | `identity_verifications`     | `identity_verification` | `identity-verification` | подтверждения личности перед подписанием | создана |
 | 16  | `workflow_commands`          | `pipeline`              | `pipeline`              | outbox команд воркфлоу и повторы         | создана |
+| 17  | `profile_documents`          | `documents`             | `documents`             | личная библиотека документов клиента     | создана |
 
 Связи логические: `users 1—1 clients`, `users 1—1 employees`,
 `clients 1—N credit_applications`, `credit_applications 1—1 borrower_profiles`,
-`1—N application_documents`, `1—N scoring_runs`, `1—N credit_decisions`,
+`1—N application_documents`, `users 1—N profile_documents`, `1—N scoring_runs`, `1—N credit_decisions`,
 `1—1 credit_contracts`, `1—N application_status_history`, `users 1—N notifications`,
 `notifications 1—N notification_deliveries`, `users 1—N audit_log`,
 `clients 1—N identity_verifications`, `credit_applications 1—N identity_verifications`.
@@ -147,45 +148,65 @@ CHECK: `employment_type = 'UNEMPLOYED' OR employment_start_date IS NOT NULL`.
 
 ### 2.6. `documents.application_documents`
 
-| Поле             | Тип            | Ограничения                                                                  |
-| ---------------- | -------------- | ---------------------------------------------------------------------------- |
-| `id`             | `BIGSERIAL`    | PK                                                                           |
-| `application_id` | `BIGINT`       | NOT NULL — ссылка на `applications.credit_applications` по значению, без FK  |
-| `doc_type`       | `VARCHAR(24)`  | NOT NULL, CHECK IN (`PASSPORT`, `INCOME_PROOF`, `EMPLOYMENT_PROOF`, `OTHER`) |
-| `file_name`      | `VARCHAR(255)` | NOT NULL                                                                     |
-| `mime_type`      | `VARCHAR(100)` | NOT NULL, CHECK IN (`application/pdf`, `image/jpeg`, `image/png`)            |
-| `size_bytes`     | `INTEGER`      | NOT NULL, CHECK 1…10 485 760                                                 |
-| `storage_key`    | `VARCHAR(255)` | NOT NULL, UNIQUE — ключ объекта в MinIO                                      |
-| `uploaded_by`    | `BIGINT`       | NOT NULL — ссылка на `accounts.users` по значению, без FK                    |
-| `uploaded_at`    | `TIMESTAMPTZ`  | NOT NULL                                                                     |
+| Поле                         | Тип            | Ограничения                                                                  |
+| ---------------------------- | -------------- | ---------------------------------------------------------------------------- |
+| `id`                         | `BIGSERIAL`    | PK                                                                           |
+| `application_id`             | `BIGINT`       | NOT NULL — ссылка на `applications.credit_applications` по значению, без FK  |
+| `doc_type`                   | `VARCHAR(24)`  | NOT NULL, CHECK IN (`PASSPORT`, `INCOME_PROOF`, `EMPLOYMENT_PROOF`, `OTHER`) |
+| `file_name`                  | `VARCHAR(255)` | NOT NULL                                                                     |
+| `mime_type`                  | `VARCHAR(100)` | NOT NULL, CHECK IN (`application/pdf`, `image/jpeg`, `image/png`)            |
+| `size_bytes`                 | `INTEGER`      | NOT NULL, CHECK 1…10 485 760                                                 |
+| `storage_key`                | `VARCHAR(255)` | NOT NULL, UNIQUE — ключ объекта в MinIO                                      |
+| `uploaded_by`                | `BIGINT`       | NOT NULL — ссылка на `accounts.users` по значению, без FK                    |
+| `uploaded_at`                | `TIMESTAMPTZ`  | NOT NULL                                                                     |
+| `source_profile_document_id` | `BIGINT`       | NULL — документ профиля, из которого сделана копия                           |
 
-Индекс: (`application_id`). Файл лежит в бакете `documents` MinIO (см.
-ADR [0005](../adr/0005-minio-for-documents.md)), в БД — только ключ объекта и метаданные.
-Загрузка идёт через бэкенд: проверка MIME и размера 10 МБ выполняется до записи в хранилище.
-Скачивание — по presigned GET на 5 минут.
+Индекс: (`application_id`); частичный UNIQUE (`application_id`,
+`source_profile_document_id`) не даёт подтянуть один документ профиля дважды. Файл лежит в
+бакете `documents` MinIO (см. ADR [0005](../adr/0005-minio-for-documents.md)), в БД — только
+ключ объекта и метаданные. Загрузка идёт через бэкенд: проверка MIME и размера 10 МБ
+выполняется до записи в хранилище. Скачивание — по presigned GET на 5 минут.
+
+### 2.6.1. `documents.profile_documents`
+
+| Поле          | Тип            | Ограничения                                                                  |
+| ------------- | -------------- | ---------------------------------------------------------------------------- |
+| `id`          | `BIGSERIAL`    | PK                                                                           |
+| `user_id`     | `BIGINT`       | NOT NULL — ссылка на `accounts.users` по значению, без FK                    |
+| `doc_type`    | `VARCHAR(24)`  | NOT NULL, CHECK IN (`PASSPORT`, `INCOME_PROOF`, `EMPLOYMENT_PROOF`, `OTHER`) |
+| `file_name`   | `VARCHAR(255)` | NOT NULL                                                                     |
+| `mime_type`   | `VARCHAR(100)` | NOT NULL, CHECK IN (`application/pdf`, `image/jpeg`, `image/png`)            |
+| `size_bytes`  | `INTEGER`      | NOT NULL, CHECK 1…10 485 760                                                 |
+| `storage_key` | `VARCHAR(255)` | NOT NULL, UNIQUE — ключ объекта `profiles/<userId>/...` в MinIO              |
+| `uploaded_at` | `TIMESTAMPTZ`  | NOT NULL                                                                     |
+
+Индекс: (`user_id`). Клиент загружает паспорт и справки один раз в профиль; при создании
+заявки документы копируются в `application_documents` (объект копируется в хранилище,
+метаданные связываются через `source_profile_document_id`). Копия живёт независимо от
+профиля: удаление файла из библиотеки не ломает уже отправленную заявку.
 
 ### 2.7. `scoring.scoring_runs`
 
 Создана вместе с модулем `scoring` (миграция `V6000`). `application_id` — ссылка на
 `applications.credit_applications` по значению, без FK.
 
-| Поле                    | Тип             | Ограничения                                              |
-| ----------------------- | --------------- | -------------------------------------------------------- |
-| `id`                    | `BIGSERIAL`     | PK                                                       |
-| `application_id`        | `BIGINT`        | NOT NULL, без FK                                         |
-| `score`                 | `SMALLINT`      | NOT NULL, CHECK 0…1000                                   |
-| `pdn`                   | `NUMERIC(5,2)`  | NOT NULL, CHECK 0…100                                    |
-| `monthly_payment`       | `NUMERIC(12,2)` | NOT NULL                                                 |
-| `factor_credit_history` | `NUMERIC(4,3)`  | NOT NULL, CHECK 0…1                                      |
-| `factor_income`         | `NUMERIC(4,3)`  | NOT NULL, CHECK 0…1                                      |
-| `factor_employment`     | `NUMERIC(4,3)`  | NOT NULL, CHECK 0…1                                      |
-| `factor_other`          | `NUMERIC(4,3)`  | NOT NULL, CHECK 0…1                                      |
-| `bureau_summary`        | `JSONB`         | NULL — ответ мока БКИ                                    |
-| `model_version`         | `VARCHAR(16)`   | NOT NULL, DEFAULT `v1`                                   |
+| Поле                    | Тип             | Ограничения                                                     |
+| ----------------------- | --------------- | --------------------------------------------------------------- |
+| `id`                    | `BIGSERIAL`     | PK                                                              |
+| `application_id`        | `BIGINT`        | NOT NULL, без FK                                                |
+| `score`                 | `SMALLINT`      | NOT NULL, CHECK 0…1000                                          |
+| `pdn`                   | `NUMERIC(5,2)`  | NOT NULL, CHECK 0…100                                           |
+| `monthly_payment`       | `NUMERIC(12,2)` | NOT NULL                                                        |
+| `factor_credit_history` | `NUMERIC(4,3)`  | NOT NULL, CHECK 0…1                                             |
+| `factor_income`         | `NUMERIC(4,3)`  | NOT NULL, CHECK 0…1                                             |
+| `factor_employment`     | `NUMERIC(4,3)`  | NOT NULL, CHECK 0…1                                             |
+| `factor_other`          | `NUMERIC(4,3)`  | NOT NULL, CHECK 0…1                                             |
+| `bureau_summary`        | `JSONB`         | NULL — ответ мока БКИ                                           |
+| `model_version`         | `VARCHAR(16)`   | NOT NULL, DEFAULT `v1`                                          |
 | `recommendation`        | `VARCHAR(16)`   | NULL, CHECK IN (`AUTO_APPROVE`, `AUTO_REJECT`, `MANUAL_REVIEW`) |
-| `recommendation_reason` | `TEXT`          | NULL — причина передачи человеку                         |
-| `created_by`            | `BIGINT`        | NULL, ссылка на `accounts.users` без FK (NULL — система) |
-| `created_at`            | `TIMESTAMPTZ`   | NOT NULL                                                 |
+| `recommendation_reason` | `TEXT`          | NULL — причина передачи человеку                                |
+| `created_by`            | `BIGINT`        | NULL, ссылка на `accounts.users` без FK (NULL — система)        |
+| `created_at`            | `TIMESTAMPTZ`   | NOT NULL                                                        |
 
 Индекс: (`application_id`, `created_at` DESC). Четыре фактора сохраняются, чтобы на защите
 и в разделе 6 показать расклад балла, а не только итог. `created_by = NULL` у
@@ -388,18 +409,18 @@ SHA-256 здесь недостаточен: у шестизначного ко�
 воркфлоу не запущен» нет. `application_id` — ссылка на `applications.credit_applications`
 по значению, без cross-schema FK.
 
-| Поле              | Тип           | Ограничения                                                                                          |
-| ----------------- | ------------- | ---------------------------------------------------------------------------------------------------- |
-| `id`              | `BIGSERIAL`   | PK                                                                                                   |
-| `application_id`  | `BIGINT`      | NOT NULL                                                                                             |
-| `command_type`    | `VARCHAR(24)` | NOT NULL, CHECK IN (`SUBMITTED`, `SIGN`, `DECLINE`, `OFFICER_DECISION`, `ISSUE_MANUALLY`)            |
-| `payload`         | `JSONB`       | NOT NULL, DEFAULT `{}` — снимок для диагностики; источник истины — PostgreSQL                        |
-| `status`          | `VARCHAR(16)` | NOT NULL, DEFAULT `PENDING`, CHECK IN (`PENDING`, `SENT`, `DEAD`)                                    |
-| `attempts`        | `SMALLINT`    | NOT NULL, DEFAULT 0, CHECK ≥ 0                                                                       |
-| `next_attempt_at` | `TIMESTAMPTZ` | NOT NULL, DEFAULT `now()`                                                                            |
-| `created_at`      | `TIMESTAMPTZ` | NOT NULL                                                                                             |
-| `sent_at`         | `TIMESTAMPTZ` | NULL                                                                                                 |
-| `last_error`      | `TEXT`        | NULL — класс и текст ошибки без стектрейсов и персональных данных                                    |
+| Поле              | Тип           | Ограничения                                                                               |
+| ----------------- | ------------- | ----------------------------------------------------------------------------------------- |
+| `id`              | `BIGSERIAL`   | PK                                                                                        |
+| `application_id`  | `BIGINT`      | NOT NULL                                                                                  |
+| `command_type`    | `VARCHAR(24)` | NOT NULL, CHECK IN (`SUBMITTED`, `SIGN`, `DECLINE`, `OFFICER_DECISION`, `ISSUE_MANUALLY`) |
+| `payload`         | `JSONB`       | NOT NULL, DEFAULT `{}` — снимок для диагностики; источник истины — PostgreSQL             |
+| `status`          | `VARCHAR(16)` | NOT NULL, DEFAULT `PENDING`, CHECK IN (`PENDING`, `SENT`, `DEAD`)                         |
+| `attempts`        | `SMALLINT`    | NOT NULL, DEFAULT 0, CHECK ≥ 0                                                            |
+| `next_attempt_at` | `TIMESTAMPTZ` | NOT NULL, DEFAULT `now()`                                                                 |
+| `created_at`      | `TIMESTAMPTZ` | NOT NULL                                                                                  |
+| `sent_at`         | `TIMESTAMPTZ` | NULL                                                                                      |
+| `last_error`      | `TEXT`        | NULL — класс и текст ошибки без стектрейсов и персональных данных                         |
 
 Индексы: (`status`, `next_attempt_at`, `id`) для забора пачки, (`application_id`, `id`)
 для порядка команд одной заявки. Релей раз в 2 секунды забирает готовые строки через
@@ -413,22 +434,23 @@ SHA-256 здесь недостаточен: у шестизначного ко�
 Миграции лежат в `<module>-adapter-persistence/src/main/resources/db/migration/<module>/`
 и подключены в `app/src/main/resources/application.yml` списком `spring.flyway.locations`.
 
-| Миграция                          | Модуль          | Схема           | Содержимое                                                                                                                             |
-| --------------------------------- | --------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `V1000__accounts_schema.sql`      | `accounts`      | `accounts`      | `CREATE SCHEMA`; `users`, `employees`; FK внутри схемы                                                                                 |
-| `V2000__clients_schema.sql`       | `clients`       | `clients`       | `CREATE SCHEMA`; `clients`; `user_id` без FK                                                                                           |
-| `V3000__applications_schema.sql`  | `applications`  | `applications`  | `CREATE SCHEMA`; последовательность номеров, `credit_applications`, `borrower_profiles`, `application_status_history`; FK внутри схемы |
-| `V3001__application_scoring_snapshot.sql` | `applications` | `applications` | `current_pdn`, `current_rate`, `monthly_payment` в `credit_applications` |
-| `V3002__application_decision_mode.sql` | `applications` | `applications` | `decision_mode` в `credit_applications` |
-| `V3003__application_version.sql` | `applications` | `applications` | `version` в `credit_applications` (оптимистичная блокировка) |
-| `V4000__documents_schema.sql`     | `documents`     | `documents`     | `CREATE SCHEMA`; `application_documents` без cross-schema FK                                                                           |
-| `V5000__notifications_schema.sql` | `notifications` | `notifications` | `CREATE SCHEMA`; `notifications`, `notification_deliveries`; FK внутри схемы                                                           |
-| `V6000__scoring_schema.sql`       | `scoring`       | `scoring`       | `CREATE SCHEMA`; `scoring_runs` без cross-schema FK                                                                                    |
-| `V6001__scoring_recommendation.sql` | `scoring`     | `scoring`       | `recommendation`, `recommendation_reason` в `scoring_runs`                                                                             |
-| `V7000__decision_schema.sql`      | `decision`      | `decision`      | `CREATE SCHEMA`; `credit_decisions`, `interest_rates` и ставки по диапазонам                                                           |
-| `V8000__audit_schema.sql`         | `audit`         | `audit`         | `CREATE SCHEMA`; `audit_log`                                                                                                           |
-| `V9000__identity_verification_schema.sql` | `identity-verification` | `identity_verification` | `CREATE SCHEMA`; `identity_verifications` без cross-schema FK                                                                 |
-| `V10000__workflow_commands.sql`   | `pipeline`      | `pipeline`      | `CREATE SCHEMA`; `workflow_commands` — outbox команд Temporal; `application_id` без FK                                                 |
+| Миграция                                  | Модуль                  | Схема                   | Содержимое                                                                                                                             |
+| ----------------------------------------- | ----------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `V1000__accounts_schema.sql`              | `accounts`              | `accounts`              | `CREATE SCHEMA`; `users`, `employees`; FK внутри схемы                                                                                 |
+| `V2000__clients_schema.sql`               | `clients`               | `clients`               | `CREATE SCHEMA`; `clients`; `user_id` без FK                                                                                           |
+| `V3000__applications_schema.sql`          | `applications`          | `applications`          | `CREATE SCHEMA`; последовательность номеров, `credit_applications`, `borrower_profiles`, `application_status_history`; FK внутри схемы |
+| `V3001__application_scoring_snapshot.sql` | `applications`          | `applications`          | `current_pdn`, `current_rate`, `monthly_payment` в `credit_applications`                                                               |
+| `V3002__application_decision_mode.sql`    | `applications`          | `applications`          | `decision_mode` в `credit_applications`                                                                                                |
+| `V3003__application_version.sql`          | `applications`          | `applications`          | `version` в `credit_applications` (оптимистичная блокировка)                                                                           |
+| `V4000__documents_schema.sql`             | `documents`             | `documents`             | `CREATE SCHEMA`; `application_documents` без cross-schema FK                                                                           |
+| `V5000__notifications_schema.sql`         | `notifications`         | `notifications`         | `CREATE SCHEMA`; `notifications`, `notification_deliveries`; FK внутри схемы                                                           |
+| `V6000__scoring_schema.sql`               | `scoring`               | `scoring`               | `CREATE SCHEMA`; `scoring_runs` без cross-schema FK                                                                                    |
+| `V6001__scoring_recommendation.sql`       | `scoring`               | `scoring`               | `recommendation`, `recommendation_reason` в `scoring_runs`                                                                             |
+| `V7000__decision_schema.sql`              | `decision`              | `decision`              | `CREATE SCHEMA`; `credit_decisions`, `interest_rates` и ставки по диапазонам                                                           |
+| `V8000__audit_schema.sql`                 | `audit`                 | `audit`                 | `CREATE SCHEMA`; `audit_log`                                                                                                           |
+| `V9000__identity_verification_schema.sql` | `identity-verification` | `identity_verification` | `CREATE SCHEMA`; `identity_verifications` без cross-schema FK                                                                          |
+| `V10000__workflow_commands.sql`           | `pipeline`              | `pipeline`              | `CREATE SCHEMA`; `workflow_commands` — outbox команд Temporal; `application_id` без FK                                                 |
+| `V10001__profile_documents.sql`           | `documents`             | `documents`             | `profile_documents`; `application_documents.source_profile_document_id` + частичный UNIQUE                                             |
 
 Правила:
 

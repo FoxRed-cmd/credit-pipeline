@@ -23,6 +23,7 @@ import ru.vivt.creditpipeline.accounts.api.port.CurrentUserQuery;
 import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException;
 import ru.vivt.creditpipeline.applications.api.error.BorrowerProfileRequiredException;
 import ru.vivt.creditpipeline.applications.api.event.ApplicationStatusChangedEvent;
+import ru.vivt.creditpipeline.applications.api.port.ApplicationDocumentPackage;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.applications.domain.model.BorrowerProfile;
 import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
@@ -68,6 +69,7 @@ class SubmitApplicationServiceTest {
     private final RecordingHistory history = new RecordingHistory();
     private final List<Object> events = new ArrayList<>();
     private final List<AuditEntry> auditEntries = new ArrayList<>();
+    private final ApplicationDocumentPackage documentPackage = applicationId -> List.of();
 
     private SubmitApplicationService service;
 
@@ -82,6 +84,7 @@ class SubmitApplicationServiceTest {
                 borrowerProfiles,
                 history,
                 events::add,
+                documentPackage,
                 auditEntries::add,
                 CLOCK);
     }

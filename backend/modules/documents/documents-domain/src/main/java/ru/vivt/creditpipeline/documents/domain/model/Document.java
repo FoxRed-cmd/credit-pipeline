@@ -5,6 +5,9 @@ import java.time.OffsetDateTime;
 /**
  * Метаданные файла, приложенного к заявке. Ссылки на заявку и пользователя хранятся
  * идентификаторами: это чужие модули, и документ не тянет их модели.
+ *
+ * <p>{@code sourceProfileDocumentId} заполнен у копии из личной библиотеки клиента:
+ * так повторное подтягивание в ту же заявку не создаёт дубликат.
  */
 public record Document(
         Long id,
@@ -15,4 +18,5 @@ public record Document(
         long sizeBytes,
         String storageKey,
         long uploadedBy,
-        OffsetDateTime uploadedAt) {}
+        OffsetDateTime uploadedAt,
+        Long sourceProfileDocumentId) {}

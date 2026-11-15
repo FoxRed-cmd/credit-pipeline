@@ -1,7 +1,11 @@
-import { ResponseError, type ProblemDetail } from "./generated";
+import { ResponseError, type DocumentType, type ProblemDetail } from "./generated";
 import type { FieldValues, Path, UseFormSetError } from "react-hook-form";
 
-export type ApiProblem = ProblemDetail & { status: number };
+export type ApiProblem = ProblemDetail & {
+  status: number;
+  /** Типы обязательных документов, которых не хватило для отправки. */
+  missingDocuments?: DocumentType[];
+};
 
 /** Достаёт ProblemDetail из ответа, не теряя HTTP-статус и текст причины. */
 export async function readProblem(error: unknown): Promise<ApiProblem> {
@@ -17,6 +21,7 @@ export async function readProblem(error: unknown): Promise<ApiProblem> {
           detail: body.detail,
           errors: body.errors,
           attemptsLeft: body.attemptsLeft,
+          missingDocuments: (body as { missingDocuments?: DocumentType[] }).missingDocuments,
         };
       }
     } catch {

@@ -169,6 +169,27 @@ export function uploadDocument(
   return documentsApi.documentsUploadDocument({ id, file, docType });
 }
 
+/** Личная библиотека клиента: файлы загружаются один раз и переиспользуются. */
+export function listMyDocuments(): Promise<DocumentDto[]> {
+  return documentsApi.documentsListMyDocuments();
+}
+
+export function uploadMyDocument(file: File, docType: DocumentType): Promise<DocumentDto> {
+  return documentsApi.documentsUploadMyDocument({ file, docType });
+}
+
+export function deleteMyDocument(docId: number): Promise<void> {
+  return documentsApi.documentsDeleteMyDocument({ docId });
+}
+
+/** Копирует выбранные документы профиля в заявку; повторный выбор не создаёт дубликатов. */
+export function attachProfileDocuments(id: number, documentIds: number[]): Promise<DocumentDto[]> {
+  return documentsApi.documentsAttachProfileDocuments({
+    id,
+    attachProfileDocumentsRequest: { documentIds },
+  });
+}
+
 export function deleteDocument(id: number, docId: number): Promise<void> {
   return documentsApi.documentsDeleteDocument({ id, docId });
 }

@@ -1,6 +1,8 @@
 package ru.vivt.creditpipeline.documents.adapter.storage;
 
 import io.minio.BucketExistsArgs;
+import io.minio.GetObjectArgs;
+import io.minio.GetObjectResponse;
 import io.minio.GetPresignedObjectUrlArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
@@ -73,6 +75,16 @@ public class MinioDocumentStorage implements DocumentStorage {
                     .build());
         } catch (Exception exception) {
             throw new DocumentStorageException("Не удалось сохранить документ", exception);
+        }
+    }
+
+    @Override
+    public byte[] get(String key) {
+        try (GetObjectResponse response = client.getObject(
+                GetObjectArgs.builder().bucket(properties.bucket()).object(key).build())) {
+            return response.readAllBytes();
+        } catch (Exception exception) {
+            throw new DocumentStorageException("Не удалось прочитать документ", exception);
         }
     }
 

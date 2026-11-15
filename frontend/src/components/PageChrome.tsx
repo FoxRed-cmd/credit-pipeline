@@ -9,13 +9,13 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, eyebrow, description, actions }: PageHeaderProps) {
   return (
-    <header className="page-header">
+    <header className="page-header page-head">
       <div>
         {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-        <h1>{title}</h1>
-        {description ? <p className="page-header__description">{description}</p> : null}
+        <h1 className="page-head__title">{title}</h1>
+        {description ? <p className="page-head__sub">{description}</p> : null}
       </div>
-      {actions ? <div className="page-header__actions">{actions}</div> : null}
+      {actions ? <div className="page-head__actions">{actions}</div> : null}
     </header>
   );
 }
@@ -28,12 +28,12 @@ interface EmptyStateProps {
 
 export function EmptyState({ title, description, action }: EmptyStateProps) {
   return (
-    <section className="empty-state">
-      <div className="empty-state__mark" aria-hidden="true">
+    <section className="empty">
+      <div className="empty__icon" aria-hidden="true">
         ∅
       </div>
-      <h2>{title}</h2>
-      {description ? <p>{description}</p> : null}
+      <h2 className="empty__title">{title}</h2>
+      {description ? <p className="empty__text">{description}</p> : null}
       {action ? <div className="empty-state__action">{action}</div> : null}
     </section>
   );

@@ -14,6 +14,9 @@ public interface DocumentRepository {
 
     Optional<Document> findByIdAndApplicationId(long documentId, long applicationId);
 
+    /** Копия конкретного документа профиля в заявке, если её уже подтягивали. */
+    Optional<Document> findByApplicationIdAndSourceProfileDocumentId(long applicationId, long sourceProfileDocumentId);
+
     /** Документы заявки в порядке загрузки. */
     List<Document> findByApplicationId(long applicationId);
 

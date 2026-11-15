@@ -15,6 +15,9 @@ public interface ApplicationDocumentJpaRepository extends JpaRepository<Applicat
 
     Optional<ApplicationDocumentEntity> findByIdAndApplicationId(Long id, Long applicationId);
 
+    Optional<ApplicationDocumentEntity> findByApplicationIdAndSourceProfileDocumentId(
+            Long applicationId, Long sourceProfileDocumentId);
+
     @Query("select distinct document.docType from ApplicationDocumentEntity document "
             + "where document.applicationId = :applicationId")
     Set<DocumentType> findDocTypes(@Param("applicationId") Long applicationId);

@@ -58,7 +58,8 @@ public class UploadDocumentService implements UploadDocument {
                 file.sizeBytes(),
                 storageKey,
                 uploadedBy,
-                OffsetDateTime.now(clock)));
+                OffsetDateTime.now(clock),
+                null));
 
         flow.documentUploaded(applicationId, packagePolicy.isComplete(documents.findDocTypes(applicationId)));
         return new DocumentWithLink(saved, storage.presign(storageKey));

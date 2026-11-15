@@ -39,9 +39,7 @@ class NotificationApiTest extends ApiIntegrationTest {
                         .statusCode())
                 .isEqualTo(200);
 
-        assertThat(post("/api/v1/applications/" + applicationId + "/submit", client, "")
-                        .statusCode())
-                .isEqualTo(202);
+        assertThat(submitWithDocuments(client, applicationId).statusCode()).isEqualTo(202);
 
         var clientList = get("/api/v1/notifications", client);
         assertThat(clientList.statusCode()).isEqualTo(200);
@@ -89,9 +87,7 @@ class NotificationApiTest extends ApiIntegrationTest {
         assertThat(put("/api/v1/applications/" + applicationId + "/profile", client, BORROWER_PROFILE)
                         .statusCode())
                 .isEqualTo(200);
-        assertThat(post("/api/v1/applications/" + applicationId + "/submit", client, "")
-                        .statusCode())
-                .isEqualTo(202);
+        assertThat(submitWithDocuments(client, applicationId).statusCode()).isEqualTo(202);
         approveApplication(applicationId);
 
         assertThat(post("/api/v1/applications/" + applicationId + "/decline", client, "{\"reason\":\"Дорого\"}")
@@ -122,9 +118,7 @@ class NotificationApiTest extends ApiIntegrationTest {
         assertThat(put("/api/v1/applications/" + applicationId + "/profile", client, BORROWER_PROFILE)
                         .statusCode())
                 .isEqualTo(200);
-        assertThat(post("/api/v1/applications/" + applicationId + "/submit", client, "")
-                        .statusCode())
-                .isEqualTo(202);
+        assertThat(submitWithDocuments(client, applicationId).statusCode()).isEqualTo(202);
         approveApplication(applicationId);
         jdbc.update(
                 "update applications.credit_applications set approval_expires_at = now() - interval '1 hour' "
@@ -259,9 +253,7 @@ class NotificationApiTest extends ApiIntegrationTest {
         upload(token, applicationId, "PASSPORT", "passport.pdf");
         upload(token, applicationId, "INCOME_PROOF", "income.pdf");
         upload(token, applicationId, "EMPLOYMENT_PROOF", "employment.pdf");
-        assertThat(post("/api/v1/applications/" + applicationId + "/submit", token, "")
-                        .statusCode())
-                .isEqualTo(202);
+        assertThat(submitWithDocuments(token, applicationId).statusCode()).isEqualTo(202);
         return applicationId;
     }
 

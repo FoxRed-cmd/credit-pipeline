@@ -8,6 +8,7 @@ import org.mapstruct.ReportingPolicy;
 import ru.vivt.creditpipeline.api.model.DocumentDto;
 import ru.vivt.creditpipeline.api.model.DocumentType;
 import ru.vivt.creditpipeline.documents.domain.model.Document;
+import ru.vivt.creditpipeline.documents.domain.model.ProfileDocument;
 import ru.vivt.creditpipeline.documents.usecase.port.out.PresignedUrl;
 
 /**
@@ -29,6 +30,17 @@ public interface DocumentsWebMapper {
     @Mapping(target = "downloadUrl", source = "link.url")
     @Mapping(target = "downloadUrlExpiresAt", source = "link.expiresAt")
     DocumentDto toDto(Document document, PresignedUrl link);
+
+    @Mapping(target = "id", source = "document.id")
+    @Mapping(target = "docType", source = "document.docType", qualifiedByName = "toGeneratedType")
+    @Mapping(target = "fileName", source = "document.fileName")
+    @Mapping(target = "mimeType", source = "document.mimeType")
+    @Mapping(target = "sizeBytes", source = "document.sizeBytes")
+    @Mapping(target = "uploadedAt", source = "document.uploadedAt")
+    @Mapping(target = "downloadUrl", source = "link.url")
+    @Mapping(target = "downloadUrlExpiresAt", source = "link.expiresAt")
+    @Mapping(target = "sourceProfileDocumentId", ignore = true)
+    DocumentDto toDto(ProfileDocument document, PresignedUrl link);
 
     default ru.vivt.creditpipeline.documents.domain.model.DocumentType toDomainType(DocumentType docType) {
         return docType == null

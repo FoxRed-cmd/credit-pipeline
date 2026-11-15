@@ -12,14 +12,42 @@ model UploadDocumentRequest {
 }
 
 @tag("Documents")
-@doc("Документы заявки в MinIO.")
+@doc("Документы профиля клиента и заявки в MinIO.")
 interface Documents {
+  @doc("Загрузить документ в профиль клиента, чтобы переиспользовать его в заявках.")
+  @post
+  @route("/api/v1/me/documents")
+  uploadMyDocument(@multipartBody body: UploadDocumentRequest): {
+    @statusCode statusCode: 201;
+    @body body: DocumentDto;
+  };
+
+  @doc("Личная библиотека документов клиента со свежими presigned-ссылками.")
+  @get
+  @route("/api/v1/me/documents")
+  listMyDocuments(): DocumentDto[];
+
+  @doc("Удалить документ из профиля. Уже приложенные к заявкам копии остаются.")
+  @delete
+  @route("/api/v1/me/documents/{docId}")
+  deleteMyDocument(@path docId: int64): {
+    @statusCode statusCode: 204;
+  };
+
   @doc("Загрузить документ. Доступно до кредитного решения.")
   @post
   @route("/api/v1/applications/{id}/documents")
   uploadDocument(@path id: int64, @multipartBody body: UploadDocumentRequest): {
     @statusCode statusCode: 201;
     @body body: DocumentDto;
+  };
+
+  @doc("Подтянуть выбранные документы из профиля в заявку. Копии не зависят от профиля.")
+  @post
+  @route("/api/v1/applications/{id}/documents/from-profile")
+  attachProfileDocuments(@path id: int64, @body body: AttachProfileDocumentsRequest): {
+    @statusCode statusCode: 201;
+    @body body: DocumentDto[];
   };
 
   @doc("Получить документ и свежую presigned-ссылку на 5 минут.")

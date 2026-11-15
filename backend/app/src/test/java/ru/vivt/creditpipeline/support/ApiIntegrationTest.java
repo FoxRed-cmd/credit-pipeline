@@ -1,5 +1,6 @@
 package ru.vivt.creditpipeline.support;
 
+import com.jayway.jsonpath.JsonPath;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -199,6 +200,31 @@ public abstract class ApiIntegrationTest {
                 rate,
                 now.toLocalDate().plusMonths(1),
                 now);
+    }
+
+    /**
+     * Отправляет заявку после загрузки полного пакета. Нужен большинству сценариев, которые
+     * проверяют шаги после отправки, а не саму проверку комплектности. Повторная отправка
+     * в недефолтном статусе ничего не загружает и возвращает ответ как есть.
+     */
+    protected HttpResponse<String> submitWithDocuments(String bearerToken, long applicationId) throws Exception {
+        var card = get("/api/v1/applications/" + applicationId, bearerToken);
+        if (card.statusCode() == 200 && "DRAFT".equals((String) JsonPath.read(card.body(), "$.status"))) {
+            List<String> present = JsonPath.read(card.body(), "$.documents[*].docType");
+            for (String type : List.of("PASSPORT", "INCOME_PROOF", "EMPLOYMENT_PROOF")) {
+                if (!present.contains(type)) {
+                    postMultipart(
+                            "/api/v1/applications/" + applicationId + "/documents",
+                            bearerToken,
+                            type,
+                            type.toLowerCase() + "-"
+                                    + UUID.randomUUID().toString().substring(0, 8) + ".pdf",
+                            "application/pdf",
+                            ("%PDF-1.7\n" + type).getBytes(StandardCharsets.UTF_8));
+                }
+            }
+        }
+        return post("/api/v1/applications/" + applicationId + "/submit", bearerToken, "");
     }
 
     protected HttpResponse<String> post(String path, String bearerToken, String json) throws Exception {

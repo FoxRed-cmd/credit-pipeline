@@ -6,78 +6,83 @@
 
 ## 1. Общие правила
 
-| Правило | Значение |
-|---|---|
-| Базовый путь | `/api/v1` |
-| Формат | JSON, `Content-Type: application/json`, кроме загрузки и PDF |
+| Правило        | Значение                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Базовый путь   | `/api/v1`                                                                                                                 |
+| Формат         | JSON, `Content-Type: application/json`, кроме загрузки и PDF                                                              |
 | Аутентификация | `Authorization: Bearer <JWT>` от Keycloak; access-токен 15 минут, refresh — 8 часов, тихое обновление через `keycloak-js` |
-| Роли | realm roles `CLIENT`, `OFFICER`, `ADMIN` |
-| Деньги | `number` с двумя знаками: `125000.00` |
-| Даты | ISO-8601 UTC: `2026-11-10T14:30:00Z` |
-| Идентификаторы | `Long` |
-| Пагинация | `page` (с 0), `size` (по умолчанию 20, максимум 100) |
-| Сортировка | `sort=<поле>,<asc\|desc>`, по умолчанию `createdAt,desc` |
+| Роли           | realm roles `CLIENT`, `OFFICER`, `ADMIN`                                                                                  |
+| Деньги         | `number` с двумя знаками: `125000.00`                                                                                     |
+| Даты           | ISO-8601 UTC: `2026-11-10T14:30:00Z`                                                                                      |
+| Идентификаторы | `Long`                                                                                                                    |
+| Пагинация      | `page` (с 0), `size` (по умолчанию 20, максимум 100)                                                                      |
+| Сортировка     | `sort=<поле>,<asc\|desc>`, по умолчанию `createdAt,desc`                                                                  |
 
 ### 1.1. Ошибки
 
 Все ошибки — `ProblemDetail` (RFC 9457) с машинным `type`:
 
-| Код | `type` | Когда |
-|---|---|---|
-| 400 | `/errors/validation-failed` | не прошла Bean Validation, `errors[]` с полями |
-| 400 | `/errors/otp-invalid` | неверный код подтверждения личности, в ответе `attemptsLeft` |
-| 401 | — | нет или просрочен токен (формирует Spring Security) |
-| 403 | `/errors/forbidden` | роль не позволяет операцию |
-| 404 | `/errors/not-found` | объекта нет или он чужой (не раскрываем существование) |
-| 409 | `/errors/invalid-status-transition` | переход не разрешён из текущего статуса |
-| 409 | `/errors/concurrent-modification` | заявку изменило параллельное действие, повторите после перечитывания |
-| 409 | `/errors/delivery-not-retryable` | повтор отправленной доставки (`SENT`/`SENDING`) из админки |
-| 409 | `/errors/offer-expired` | срок действия одобрения истёк, подписание и отказ невозможны |
-| 409 | `/errors/identity-verification-required` | подписание без действующего подтверждения личности |
-| 409 | `/errors/reauthentication-required` | вход был больше 5 минут назад, нужен step-up в Keycloak |
-| 409 | `/errors/profile-required` | у клиента нет профиля перед созданием или отправкой заявки |
-| 409 | `/errors/borrower-profile-required` | анкета заёмщика не заполнена перед отправкой заявки |
-| 413 | `/errors/document-too-large` | файл больше 10 МБ |
-| 415 | `/errors/unsupported-media-type` | MIME не PDF/JPEG/PNG |
-| 429 | `/errors/otp-rate-limited` | код запрошен слишком часто или исчерпаны попытки ввода |
-| 503 | `/errors/keycloak-unavailable` | Admin API Keycloak недоступен |
+| Код | `type`                                   | Когда                                                                        |
+| --- | ---------------------------------------- | ---------------------------------------------------------------------------- |
+| 400 | `/errors/validation-failed`              | не прошла Bean Validation, `errors[]` с полями                               |
+| 400 | `/errors/otp-invalid`                    | неверный код подтверждения личности, в ответе `attemptsLeft`                 |
+| 401 | —                                        | нет или просрочен токен (формирует Spring Security)                          |
+| 403 | `/errors/forbidden`                      | роль не позволяет операцию                                                   |
+| 404 | `/errors/not-found`                      | объекта нет или он чужой (не раскрываем существование)                       |
+| 409 | `/errors/invalid-status-transition`      | переход не разрешён из текущего статуса                                      |
+| 409 | `/errors/concurrent-modification`        | заявку изменило параллельное действие, повторите после перечитывания         |
+| 409 | `/errors/delivery-not-retryable`         | повтор отправленной доставки (`SENT`/`SENDING`) из админки                   |
+| 409 | `/errors/offer-expired`                  | срок действия одобрения истёк, подписание и отказ невозможны                 |
+| 409 | `/errors/identity-verification-required` | подписание без действующего подтверждения личности                           |
+| 409 | `/errors/reauthentication-required`      | вход был больше 5 минут назад, нужен step-up в Keycloak                      |
+| 409 | `/errors/profile-required`               | у клиента нет профиля перед созданием или отправкой заявки                   |
+| 409 | `/errors/borrower-profile-required`      | анкета заёмщика не заполнена перед отправкой заявки                          |
+| 409 | `/errors/documents-required`             | нет полного пакета документов перед отправкой, в ответе `missingDocuments[]` |
+| 413 | `/errors/document-too-large`             | файл больше 10 МБ                                                            |
+| 415 | `/errors/unsupported-media-type`         | MIME не PDF/JPEG/PNG                                                         |
+| 429 | `/errors/otp-rate-limited`               | код запрошен слишком часто или исчерпаны попытки ввода                       |
+| 503 | `/errors/keycloak-unavailable`           | Admin API Keycloak недоступен                                                |
 
 ## 2. Карта методов
 
-28 методов в 7 группах. Основной путь — автоматический: после `submit` конвейер сам
+32 метода в 7 группах. Основной путь — автоматический: после `submit` конвейер сам
 проходит проверки, скоринг и правила. Ручные операции доступны только для исключений
 (статус `UNDER_REVIEW`). `—` означает, что роль не имеет доступа.
 
-| № | Метод и путь | `CLIENT` | `OFFICER` | `ADMIN` | Ответ |
-|---|---|---|---|---|---|
-| 1 | `GET /me` | свой | свой | свой | `MeDto` |
-| 2 | `PUT /me/profile` | ✔ | — | — | `ClientProfileDto` |
-| 3 | `GET /applications` | свои | ✔, по умолчанию исключения | ✔ | `Page<ApplicationListItemDto>` |
-| 4 | `POST /applications` | ✔ | — | — | 201 `ApplicationDto` |
-| 5 | `GET /applications/{id}` | своя | ✔ | ✔ | `ApplicationCardDto` |
-| 6 | `PATCH /applications/{id}` | свой `DRAFT` | — | — | `ApplicationDto` |
-| 7 | `PUT /applications/{id}/profile` | своя, только `DRAFT` | — | — | `BorrowerProfileDto` |
-| 8 | `POST /applications/{id}/submit` | своя, профиль и анкета заполнены | — | — | `ApplicationDto` (дальше — конвейер) |
-| 9 | `POST /applications/{id}/request-documents` | — | только `UNDER_REVIEW` | — | `ApplicationDto` |
-| 10 | `POST /applications/{id}/scoring` | — | только `UNDER_REVIEW`, пересчёт | — | `ScoringResultDto` |
-| 11 | `POST /applications/{id}/decision` | — | только `UNDER_REVIEW` | — | `DecisionDto` |
-| 12 | `POST /applications/{id}/sign` | своя; `APPROVED`, срок не истёк, личность подтверждена | — | — | `ContractDto` (выдача — автоматически) |
-| 13 | `POST /applications/{id}/issue` | — | аварийно | аварийно | `ApplicationDto` |
-| 14 | `POST /applications/{id}/decline` | своя, только `APPROVED` и не истёк срок | — | — | `ApplicationDto` |
-| 15 | `POST /applications/{id}/identity-verification/start` | своя, только `APPROVED` и не истёк срок | — | — | `IdentityChallengeDto` |
-| 16 | `POST /applications/{id}/identity-verification/confirm` | своя | — | — | `IdentityVerificationDto` |
-| 17 | `POST /applications/{id}/documents` | своя, `DRAFT`/`SUBMITTED`/`DOCUMENT_CHECK`/`NEEDS_DOCUMENTS`/`UNDER_REVIEW` | — | — | 201 `DocumentDto` |
-| 18 | `GET /applications/{id}/documents/{docId}` | свой | ✔ | ✔ | `DocumentDto` |
-| 19 | `DELETE /applications/{id}/documents/{docId}` | свой, только `DRAFT`/`NEEDS_DOCUMENTS` | — | — | 204 |
-| 20 | `GET /applications/{id}/contract/pdf` | свой | ✔ | ✔ | `application/pdf` |
-| 21 | `GET /dashboard/summary` | — | ✔ | ✔ | `DashboardSummaryDto` |
-| 22 | `GET /notifications` | свои | свои | свои | `Page<NotificationDto>` |
-| 23 | `POST /notifications/{id}/read` | своё | своё | своё | 204 |
-| 24 | `GET /admin/users` | — | — | ✔ | `Page<UserListItemDto>` |
-| 25 | `PATCH /admin/users/{userId}` | — | — | ✔ | `UserListItemDto` |
-| 26 | `GET /admin/audit` | — | — | ✔ | `Page<AuditEntryDto>` |
-| 27 | `GET /admin/deliveries` | — | — | ✔ | `Page<DeliveryDto>` |
-| 28 | `POST /admin/deliveries/{id}/retry` | — | — | ✔ | 202 `DeliveryDto` |
+| №   | Метод и путь                                            | `CLIENT`                                                                    | `OFFICER`                       | `ADMIN`  | Ответ                                  |
+| --- | ------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------- | -------- | -------------------------------------- |
+| 1   | `GET /me`                                               | свой                                                                        | свой                            | свой     | `MeDto`                                |
+| 2   | `PUT /me/profile`                                       | ✔                                                                           | —                               | —        | `ClientProfileDto`                     |
+| 3   | `GET /applications`                                     | свои                                                                        | ✔, по умолчанию исключения      | ✔        | `Page<ApplicationListItemDto>`         |
+| 4   | `POST /applications`                                    | ✔                                                                           | —                               | —        | 201 `ApplicationDto`                   |
+| 5   | `GET /applications/{id}`                                | своя                                                                        | ✔                               | ✔        | `ApplicationCardDto`                   |
+| 6   | `PATCH /applications/{id}`                              | свой `DRAFT`                                                                | —                               | —        | `ApplicationDto`                       |
+| 7   | `PUT /applications/{id}/profile`                        | своя, только `DRAFT`                                                        | —                               | —        | `BorrowerProfileDto`                   |
+| 8   | `POST /applications/{id}/submit`                        | своя, профиль, анкета и полный пакет документов                             | —                               | —        | `ApplicationDto` (дальше — конвейер)   |
+| 9   | `POST /applications/{id}/request-documents`             | —                                                                           | только `UNDER_REVIEW`           | —        | `ApplicationDto`                       |
+| 10  | `POST /applications/{id}/scoring`                       | —                                                                           | только `UNDER_REVIEW`, пересчёт | —        | `ScoringResultDto`                     |
+| 11  | `POST /applications/{id}/decision`                      | —                                                                           | только `UNDER_REVIEW`           | —        | `DecisionDto`                          |
+| 12  | `POST /applications/{id}/sign`                          | своя; `APPROVED`, срок не истёк, личность подтверждена                      | —                               | —        | `ContractDto` (выдача — автоматически) |
+| 13  | `POST /applications/{id}/issue`                         | —                                                                           | аварийно                        | аварийно | `ApplicationDto`                       |
+| 14  | `POST /applications/{id}/decline`                       | своя, только `APPROVED` и не истёк срок                                     | —                               | —        | `ApplicationDto`                       |
+| 15  | `POST /applications/{id}/identity-verification/start`   | своя, только `APPROVED` и не истёк срок                                     | —                               | —        | `IdentityChallengeDto`                 |
+| 16  | `POST /applications/{id}/identity-verification/confirm` | своя                                                                        | —                               | —        | `IdentityVerificationDto`              |
+| 17  | `GET /me/documents`                                     | ✔                                                                           | —                               | —        | `DocumentDto[]`                        |
+| 18  | `POST /me/documents`                                    | ✔                                                                           | —                               | —        | 201 `DocumentDto`                      |
+| 19  | `DELETE /me/documents/{docId}`                          | ✔, свой                                                                     | —                               | —        | 204                                    |
+| 20  | `POST /applications/{id}/documents/from-profile`        | своя, `DRAFT`/`SUBMITTED`/`DOCUMENT_CHECK`/`NEEDS_DOCUMENTS`/`UNDER_REVIEW` | —                               | —        | 201 `DocumentDto[]`                    |
+| 21  | `POST /applications/{id}/documents`                     | своя, `DRAFT`/`SUBMITTED`/`DOCUMENT_CHECK`/`NEEDS_DOCUMENTS`/`UNDER_REVIEW` | —                               | —        | 201 `DocumentDto`                      |
+| 22  | `GET /applications/{id}/documents/{docId}`              | свой                                                                        | ✔                               | ✔        | `DocumentDto`                          |
+| 23  | `DELETE /applications/{id}/documents/{docId}`           | свой, только `DRAFT`/`NEEDS_DOCUMENTS`                                      | —                               | —        | 204                                    |
+| 24  | `GET /applications/{id}/contract/pdf`                   | свой                                                                        | ✔                               | ✔        | `application/pdf`                      |
+| 25  | `GET /dashboard/summary`                                | —                                                                           | ✔                               | ✔        | `DashboardSummaryDto`                  |
+| 26  | `GET /notifications`                                    | свои                                                                        | свои                            | свои     | `Page<NotificationDto>`                |
+| 27  | `POST /notifications/{id}/read`                         | своё                                                                        | своё                            | своё     | 204                                    |
+| 28  | `GET /admin/users`                                      | —                                                                           | —                               | ✔        | `Page<UserListItemDto>`                |
+| 29  | `PATCH /admin/users/{userId}`                           | —                                                                           | —                               | ✔        | `UserListItemDto`                      |
+| 30  | `GET /admin/audit`                                      | —                                                                           | —                               | ✔        | `Page<AuditEntryDto>`                  |
+| 31  | `GET /admin/deliveries`                                 | —                                                                           | —                               | ✔        | `Page<DeliveryDto>`                    |
+| 32  | `POST /admin/deliveries/{id}/retry`                     | —                                                                           | —                               | ✔        | 202 `DeliveryDto`                      |
 
 Отдельного `POST /auth/login` нет: токен выдаёт Keycloak по Authorization Code + PKCE.
 `GET /me` заменяет «кто я» и создаёт строку `users` при первом входе.
@@ -93,15 +98,15 @@
 
 ### 3.0. Общие модели
 
-| Модель | Поля |
-|---|---|
-| `MeDto` | `id?`, `email`, `role`, `clientProfile?`, `employeeProfile?` |
-| `ClientDto` | `id`, `fullName`, `phone`, `email`, `passportMasked`, `birthDate?`, `documentsVerifiedAt?` |
-| `ClientProfileDto` | `lastName`, `firstName`, `middleName?`, `birthDate`, `phone`, `passportSeries`, `passportNumber`, `documentsVerifiedAt?` |
-| `BorrowerProfileDto` | `monthlyIncome`, `incomeConfirmation`, `employmentType`, `employmentStartDate?`, `existingMonthlyPayments` |
-| `UpsertBorrowerProfileRequest` | те же пять полей; `employmentStartDate` обязателен, кроме `employmentType = UNEMPLOYED` |
-| `ApplicationDto` | `id`, `number`, `status`, `amount`, `termMonths`, `purpose`, `createdAt`, `updatedAt` |
-| `StatusChangeDto` | `from?`, `to`, `event`, `comment?`, `changedBy?`, `changedAt` |
+| Модель                         | Поля                                                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `MeDto`                        | `id?`, `email`, `role`, `clientProfile?`, `employeeProfile?`                                                             |
+| `ClientDto`                    | `id`, `fullName`, `phone`, `email`, `passportMasked`, `birthDate?`, `documentsVerifiedAt?`                               |
+| `ClientProfileDto`             | `lastName`, `firstName`, `middleName?`, `birthDate`, `phone`, `passportSeries`, `passportNumber`, `documentsVerifiedAt?` |
+| `BorrowerProfileDto`           | `monthlyIncome`, `incomeConfirmation`, `employmentType`, `employmentStartDate?`, `existingMonthlyPayments`               |
+| `UpsertBorrowerProfileRequest` | те же пять полей; `employmentStartDate` обязателен, кроме `employmentType = UNEMPLOYED`                                  |
+| `ApplicationDto`               | `id`, `number`, `status`, `amount`, `termMonths`, `purpose`, `createdAt`, `updatedAt`                                    |
+| `StatusChangeDto`              | `from?`, `to`, `event`, `comment?`, `changedBy?`, `changedAt`                                                            |
 
 `MeDto.id` заполняется после ленивого создания строки `users` (тикет 03); в скелете поле может быть `null`.
 
@@ -115,21 +120,21 @@
 
 `ApplicationCardDto` (агрегат для карточки):
 
-| Поле | Тип | Примечание |
-|---|---|---|
-| `id`, `number` | `Long`, `String` | номер вида `КЗ-2026-000123` |
-| `status` | `` `DRAFT` \| … \| `ISSUED` `` | 12 значений из спеки 01 |
-| `amount`, `termMonths`, `purpose` | | условия заявки |
-| `client` | `ClientDto` | ФИО, телефон, email, паспорт замаскирован |
-| `profile` | `BorrowerProfileDto?` | доход, занятость, существующие платежи; `null` в черновике без анкеты |
-| `latestScoring` | `ScoringResultDto?` | последний расчёт |
-| `decision` | `DecisionDto?` | |
-| `approvalExpiresAt` | `Date?` | срок действия одобрения; заполнен у одобренных заявок |
-| `identityVerification` | `IdentityVerificationDto?` | последнее подтверждение личности; `null`, если проверку ещё не проходили |
-| `contract` | `ContractDto?` | |
-| `documents` | `DocumentDto[]` | |
-| `history` | `StatusChangeDto[]` | от старых к новым |
-| `allowedOperations` | `string[]` | что доступно текущей роли сейчас |
+| Поле                              | Тип                            | Примечание                                                               |
+| --------------------------------- | ------------------------------ | ------------------------------------------------------------------------ |
+| `id`, `number`                    | `Long`, `String`               | номер вида `КЗ-2026-000123`                                              |
+| `status`                          | `` `DRAFT` \| … \| `ISSUED` `` | 12 значений из спеки 01                                                  |
+| `amount`, `termMonths`, `purpose` |                                | условия заявки                                                           |
+| `client`                          | `ClientDto`                    | ФИО, телефон, email, паспорт замаскирован                                |
+| `profile`                         | `BorrowerProfileDto?`          | доход, занятость, существующие платежи; `null` в черновике без анкеты    |
+| `latestScoring`                   | `ScoringResultDto?`            | последний расчёт                                                         |
+| `decision`                        | `DecisionDto?`                 |                                                                          |
+| `approvalExpiresAt`               | `Date?`                        | срок действия одобрения; заполнен у одобренных заявок                    |
+| `identityVerification`            | `IdentityVerificationDto?`     | последнее подтверждение личности; `null`, если проверку ещё не проходили |
+| `contract`                        | `ContractDto?`                 |                                                                          |
+| `documents`                       | `DocumentDto[]`                |                                                                          |
+| `history`                         | `StatusChangeDto[]`            | от старых к новым                                                        |
+| `allowedOperations`               | `string[]`                     | что доступно текущей роли сейчас                                         |
 
 `allowedOperations` — серверный ответ на вопрос «какие кнопки показать»: фронтенд не
 дублирует таблицу переходов, а рисует то, что вернул бэкенд. Возможные значения:
@@ -201,8 +206,18 @@
 ### 3.4. Документы
 
 `UploadDocumentRequest`: multipart `file` + `docType`. `DocumentDto`: `id`, `docType`,
-`fileName`, `mimeType`, `sizeBytes`, `uploadedAt`, `downloadUrl`, `downloadUrlExpiresAt`.
-Ссылка presigned и живёт 5 минут; `GET …/documents/{docId}` выдаёт свежую.
+`fileName`, `mimeType`, `sizeBytes`, `uploadedAt`, `downloadUrl`, `downloadUrlExpiresAt`,
+`sourceProfileDocumentId?`. Ссылка presigned и живёт 5 минут; `GET …/documents/{docId}` выдаёт
+свежую.
+
+Личная библиотека: `GET/POST /me/documents` и `DELETE /me/documents/{docId}`. Файл
+проверяется той же валидацией, что и документ заявки, и лежит по ключу
+`profiles/<userId>/<uuid>.<ext>`. `POST /applications/{id}/documents/from-profile` с
+`documentIds[]` копирует выбранные файлы в заявку: объект копируется в MinIO, в
+`application_documents` появляется `source_profile_document_id`. Повторный выбор того же
+документа дубликат не создаёт. Отправка без паспорта, подтверждения дохода и занятости
+возвращает `409 /errors/documents-required` с `missingDocuments[]`; конвейер не
+запускается.
 
 ### 3.5. Уведомления и доставки
 
@@ -260,25 +275,25 @@ UTC, включительно), `actorEmail` и `action` из CHECK-списка
 
 ## 4. Соответствие переходам статусов
 
-| Событие | Кто инициирует | Из → в | Как вызывается |
-|---|---|---|---|
-| `submit` | клиент | `DRAFT` → `SUBMITTED` | `POST …/submit`, профиль и анкета заполнены |
-| `autoCheck` | система | `SUBMITTED` → `DOCUMENT_CHECK` | сразу после `submit` |
-| `requestDocuments` | система | `DOCUMENT_CHECK` → `NEEDS_DOCUMENTS` | автоматически при неполном пакете |
-| `requestDocuments` | специалист | `UNDER_REVIEW` → `NEEDS_DOCUMENTS` | `POST …/request-documents` |
-| `resubmit` | система | `NEEDS_DOCUMENTS` → `SUBMITTED` | автоматически после загрузки полного пакета |
-| `startScoring` | система | `DOCUMENT_CHECK` → `SCORING` | сразу после проверки документов |
-| `approveAutomatically` | система | `SCORING` → `APPROVED` | правила §3.2 спеки 01 |
-| `rejectAutomatically` | система | `SCORING` → `REJECTED` | правила §3.2 спеки 01 |
-| `referToOfficer` | система | `SCORING` → `UNDER_REVIEW` | правила §3.2 спеки 01 |
-| `rerunScoring` | специалист | `UNDER_REVIEW` → `SCORING` | `POST …/scoring` |
-| `approve` | специалист | `UNDER_REVIEW` → `APPROVED` | `POST …/decision` |
-| `reject` | специалист | `UNDER_REVIEW` → `REJECTED` | `POST …/decision` |
-| `sign` | клиент | `APPROVED` → `CONTRACT_SIGNED` | `POST …/sign`, только если срок не истёк |
-| `decline` | клиент | `APPROVED` → `CANCELLED` | `POST …/decline` |
-| `expireOffer` | система | `APPROVED` → `EXPIRED` | таймер конвейера и проверка срока при `sign` |
-| `issue` | система | `CONTRACT_SIGNED` → `ISSUED` | сразу после подписания |
-| `issueManually` | специалист/админ | `CONTRACT_SIGNED` → `ISSUED` | `POST …/issue` (аварийно) |
+| Событие                | Кто инициирует   | Из → в                               | Как вызывается                               |
+| ---------------------- | ---------------- | ------------------------------------ | -------------------------------------------- |
+| `submit`               | клиент           | `DRAFT` → `SUBMITTED`                | `POST …/submit`, профиль и анкета заполнены  |
+| `autoCheck`            | система          | `SUBMITTED` → `DOCUMENT_CHECK`       | сразу после `submit`                         |
+| `requestDocuments`     | система          | `DOCUMENT_CHECK` → `NEEDS_DOCUMENTS` | автоматически при неполном пакете            |
+| `requestDocuments`     | специалист       | `UNDER_REVIEW` → `NEEDS_DOCUMENTS`   | `POST …/request-documents`                   |
+| `resubmit`             | система          | `NEEDS_DOCUMENTS` → `SUBMITTED`      | автоматически после загрузки полного пакета  |
+| `startScoring`         | система          | `DOCUMENT_CHECK` → `SCORING`         | сразу после проверки документов              |
+| `approveAutomatically` | система          | `SCORING` → `APPROVED`               | правила §3.2 спеки 01                        |
+| `rejectAutomatically`  | система          | `SCORING` → `REJECTED`               | правила §3.2 спеки 01                        |
+| `referToOfficer`       | система          | `SCORING` → `UNDER_REVIEW`           | правила §3.2 спеки 01                        |
+| `rerunScoring`         | специалист       | `UNDER_REVIEW` → `SCORING`           | `POST …/scoring`                             |
+| `approve`              | специалист       | `UNDER_REVIEW` → `APPROVED`          | `POST …/decision`                            |
+| `reject`               | специалист       | `UNDER_REVIEW` → `REJECTED`          | `POST …/decision`                            |
+| `sign`                 | клиент           | `APPROVED` → `CONTRACT_SIGNED`       | `POST …/sign`, только если срок не истёк     |
+| `decline`              | клиент           | `APPROVED` → `CANCELLED`             | `POST …/decline`                             |
+| `expireOffer`          | система          | `APPROVED` → `EXPIRED`               | таймер конвейера и проверка срока при `sign` |
+| `issue`                | система          | `CONTRACT_SIGNED` → `ISSUED`         | сразу после подписания                       |
+| `issueManually`        | специалист/админ | `CONTRACT_SIGNED` → `ISSUED`         | `POST …/issue` (аварийно)                    |
 
 Переходов, которые инициирует специалист вне `UNDER_REVIEW`, не существует, кроме
 аварийного `issueManually`: в остальных статусах заявку ведёт система.
@@ -299,16 +314,16 @@ UTC, включительно), `actorEmail` и `action` из CHECK-списка
 
 REST остаётся источником истины; WebSocket — только уведомление «перечитай».
 
-| Параметр | Значение |
-|---|---|
-| Транспорт | STOMP поверх WebSocket, endpoint `/ws` |
-| Аутентификация | JWT в заголовке `CONNECT` (`Authorization: Bearer …`), не в URL |
-| Подписки | `/user/queue/notifications` — личные уведомления |
-| | `/topic/applications/{id}` — смена статуса открытой карточки |
-| Отправка | `SimpMessagingTemplate` из слушателей доменных событий |
-| Переподключение | экспоненциальный backoff на клиенте, интервал 1–30 с |
-| Деградация | при обрыве фронтенд продолжает работать через REST и перезапрашивает карточку |
-| Авторизация топика | подписка на `/topic/applications/{id}` разрешена, если заявка доступна роли |
+| Параметр           | Значение                                                                      |
+| ------------------ | ----------------------------------------------------------------------------- |
+| Транспорт          | STOMP поверх WebSocket, endpoint `/ws`                                        |
+| Аутентификация     | JWT в заголовке `CONNECT` (`Authorization: Bearer …`), не в URL               |
+| Подписки           | `/user/queue/notifications` — личные уведомления                              |
+|                    | `/topic/applications/{id}` — смена статуса открытой карточки                  |
+| Отправка           | `SimpMessagingTemplate` из слушателей доменных событий                        |
+| Переподключение    | экспоненциальный backoff на клиенте, интервал 1–30 с                          |
+| Деградация         | при обрыве фронтенд продолжает работать через REST и перезапрашивает карточку |
+| Авторизация топика | подписка на `/topic/applications/{id}` разрешена, если заявка доступна роли   |
 
 Событие в сокет: `{ "type": "STATUS_CHANGED", "applicationId": 42, "status": "APPROVED", "at": "2026-11-10T14:30:00Z" }`.
 
@@ -359,17 +374,17 @@ options:
 
 **Бэкенд** — `openapi-generator-maven-plugin` на фазе `generate-sources`:
 
-| Параметр | Значение |
-|---|---|
-| `generatorName` | `spring` |
-| `inputSpec` | `${project.basedir}/../api/openapi.yaml` |
-| `interfaceOnly` | `true` |
-| `useSpringBoot4` | `true` |
-| `useTags` | `true` (один интерфейс на группу: `ApplicationsApi`, `AdminApi`, …) |
-| `openApiNullable` | `false` (без `JsonNullable`-обёрток) |
-| `documentationProvider` | `none` (Swagger UI читает файл спеки, а не аннотации) |
-| `apiPackage` | `ru.vivt.creditpipeline.api` |
-| `modelPackage` | `ru.vivt.creditpipeline.api.model` |
+| Параметр                | Значение                                                            |
+| ----------------------- | ------------------------------------------------------------------- |
+| `generatorName`         | `spring`                                                            |
+| `inputSpec`             | `${project.basedir}/../api/openapi.yaml`                            |
+| `interfaceOnly`         | `true`                                                              |
+| `useSpringBoot4`        | `true`                                                              |
+| `useTags`               | `true` (один интерфейс на группу: `ApplicationsApi`, `AdminApi`, …) |
+| `openApiNullable`       | `false` (без `JsonNullable`-обёрток)                                |
+| `documentationProvider` | `none` (Swagger UI читает файл спеки, а не аннотации)               |
+| `apiPackage`            | `ru.vivt.creditpipeline.api`                                        |
+| `modelPackage`          | `ru.vivt.creditpipeline.api.model`                                  |
 
 Контроллеры реализуют сгенерированные интерфейсы и только валидируют/делегируют; Javadoc
 пишется на интерфейсах фасадов модулей, а не на сгенерированных типах. Границы
@@ -392,7 +407,7 @@ options:
   "id": 42,
   "number": "КЗ-2026-000042",
   "status": "UNDER_REVIEW",
-  "amount": 450000.00,
+  "amount": 450000.0,
   "termMonths": 36,
   "purpose": "Ремонт квартиры",
   "client": {
@@ -403,18 +418,18 @@ options:
     "passportMasked": "**** 123456"
   },
   "profile": {
-    "monthlyIncome": 85000.00,
+    "monthlyIncome": 85000.0,
     "incomeConfirmation": "CERTIFICATE",
     "employmentType": "PERMANENT",
     "employmentStartDate": "2021-03-01",
-    "existingMonthlyPayments": 12000.00
+    "existingMonthlyPayments": 12000.0
   },
   "latestScoring": {
     "score": 612,
-    "pdn": 38.40,
+    "pdn": 38.4,
     "monthlyPayment": 16640.12,
-    "interestRate": 18.50,
-    "factors": { "creditHistory": 0.800, "income": 0.750, "employment": 1.000, "other": 0.700 },
+    "interestRate": 18.5,
+    "factors": { "creditHistory": 0.8, "income": 0.75, "employment": 1.0, "other": 0.7 },
     "recommendation": "MANUAL_REVIEW",
     "createdAt": "2026-11-10T14:30:00Z",
     "createdBy": "officer1@example.com"
@@ -423,8 +438,20 @@ options:
   "contract": null,
   "documents": [],
   "history": [
-    { "from": null, "to": "DRAFT", "event": "created", "changedBy": "client1@example.com", "changedAt": "2026-11-10T14:00:00Z" },
-    { "from": "DRAFT", "to": "SUBMITTED", "event": "submit", "changedBy": "client1@example.com", "changedAt": "2026-11-10T14:05:00Z" }
+    {
+      "from": null,
+      "to": "DRAFT",
+      "event": "created",
+      "changedBy": "client1@example.com",
+      "changedAt": "2026-11-10T14:00:00Z"
+    },
+    {
+      "from": "DRAFT",
+      "to": "SUBMITTED",
+      "event": "submit",
+      "changedBy": "client1@example.com",
+      "changedAt": "2026-11-10T14:05:00Z"
+    }
   ],
   "allowedOperations": ["scoring", "decision"]
 }
@@ -452,5 +479,8 @@ options:
    `valid_until`. Иначе через 5 минут после входа подтверждение на 15 минут было бы
    недостижимо.
 8. Документы можно загружать только до решения (`DRAFT`…`UNDER_REVIEW`); в `APPROVED` и
-   терминальных статусах — 409. Ставка не переопределяется в `DecisionRequest`: она следует
-   из балла по справочнику `interest_rates`.
+   терминальных статусах — 409. Полный пакет собирается до `submit`: неполный пакет даёт
+   `409 /errors/documents-required`, а не `NEEDS_DOCUMENTS` после отправки. Повторный
+   `NEEDS_DOCUMENTS` возможен только по ручному запросу специалиста. Ставка не
+   переопределяется в `DecisionRequest`: она следует из балла по справочнику
+   `interest_rates`.
