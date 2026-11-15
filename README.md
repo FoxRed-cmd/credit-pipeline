@@ -377,6 +377,7 @@ Access-токен обновляется тихо через `keycloak.updateTok
 
 - [`GLOSSARY.md`](GLOSSARY.md) — словарь предметной области;
 - [`docs/spec/`](docs/spec/) — домен, данные, API, UI, диаграммы, структура ПЗ;
+- [`docs/scoring-rules.md`](docs/scoring-rules.md) — правила скоринга, формулы и кредитная политика;
 - [`diagrams/`](diagrams/) — исходники PlantUML и PNG диаграмм для ПЗ;
 - [`docs/adr/`](docs/adr/) — принятые архитектурные решения;
 - [`.scratch/credit-pipeline/`](.scratch/credit-pipeline/) — спека и задачи реализации.
