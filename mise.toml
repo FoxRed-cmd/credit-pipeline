@@ -67,6 +67,10 @@ run = "./run.sh up"
 description = "Остановить стенд (аргументы пробрасываются в run.sh)"
 run = "./run.sh down"
 
+[tasks."reset-keycloak"]
+description = "Сбросить Keycloak к realm-export.json (удаляет том keycloak-data)"
+run = "./run.sh reset-keycloak"
+
 [tasks.logs]
 description = "Логи стенда; можно указать сервис: mise run logs backend"
 run = "./run.sh logs"
