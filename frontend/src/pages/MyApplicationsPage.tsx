@@ -66,10 +66,6 @@ function StatCard({ label, value, compact, accent, hint }: StatCardProps) {
 }
 
 function ApplicationRow({ application }: { application: ApplicationListItemDto }) {
-  const scoreLabel =
-    application.score === null || application.score === undefined
-      ? "скоринг не выполнен"
-      : `балл ${application.score}`;
   return (
     <Link className="my-app" to={`/my/applications/${application.id}`}>
       <div>
@@ -82,7 +78,6 @@ function ApplicationRow({ application }: { application: ApplicationListItemDto }
         </div>
         <div className="my-app__meta">
           <span>{application.termMonths} мес.</span>
-          <span>{scoreLabel}</span>
           <span>создана {formatDate(application.createdAt)}</span>
         </div>
       </div>
