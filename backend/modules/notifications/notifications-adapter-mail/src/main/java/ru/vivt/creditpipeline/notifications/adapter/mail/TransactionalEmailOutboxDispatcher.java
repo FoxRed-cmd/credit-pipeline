@@ -6,7 +6,6 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import ru.vivt.creditpipeline.notifications.adapter.mail.config.NotificationRelayProperties;
-import ru.vivt.creditpipeline.notifications.domain.model.DeliveryRetryPolicy;
 import ru.vivt.creditpipeline.notifications.domain.model.TransactionalEmail;
 import ru.vivt.creditpipeline.notifications.usecase.port.in.DispatchTransactionalEmails;
 import ru.vivt.creditpipeline.notifications.usecase.port.out.TransactionalEmailRepository;
@@ -20,8 +19,6 @@ import ru.vivt.creditpipeline.notifications.usecase.port.out.TransactionalEmailS
  */
 @Component
 class TransactionalEmailOutboxDispatcher implements DispatchTransactionalEmails {
-
-    private static final int MAX_ERROR_LENGTH = 2000;
 
     private final TransactionalEmailRepository emails;
     private final TransactionalEmailSender emailSender;
@@ -61,20 +58,11 @@ class TransactionalEmailOutboxDispatcher implements DispatchTransactionalEmails 
     }
 
     private void recordFailure(TransactionalEmail email, OffsetDateTime now, RuntimeException failure) {
-        int attempts = email.attempts() + 1;
-        String error = describe(failure);
-        if (DeliveryRetryPolicy.exhausted(attempts)) {
-            emails.markDead(email.id(), attempts, error);
+        DeliveryRetryBookkeeping.Failure result = DeliveryRetryBookkeeping.decide(now, email.attempts(), failure);
+        if (result.exhausted()) {
+            emails.markDead(email.id(), result.attempts(), result.lastError());
             return;
         }
-        emails.markFailed(email.id(), attempts, now.plus(DeliveryRetryPolicy.delayAfter(attempts)), error);
-    }
-
-    private static String describe(RuntimeException failure) {
-        String message = failure.getMessage();
-        String description = message == null
-                ? failure.getClass().getSimpleName()
-                : failure.getClass().getSimpleName() + ": " + message;
-        return description.length() <= MAX_ERROR_LENGTH ? description : description.substring(0, MAX_ERROR_LENGTH);
+        emails.markFailed(email.id(), result.attempts(), result.nextAttemptAt(), result.lastError());
     }
 }

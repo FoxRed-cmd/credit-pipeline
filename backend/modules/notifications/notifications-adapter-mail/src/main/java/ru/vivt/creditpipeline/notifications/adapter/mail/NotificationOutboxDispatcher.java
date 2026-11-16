@@ -8,7 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 import ru.vivt.creditpipeline.accounts.api.model.UserSummary;
 import ru.vivt.creditpipeline.accounts.api.port.UserDirectory;
 import ru.vivt.creditpipeline.notifications.adapter.mail.config.NotificationRelayProperties;
-import ru.vivt.creditpipeline.notifications.domain.model.DeliveryRetryPolicy;
 import ru.vivt.creditpipeline.notifications.domain.model.Notification;
 import ru.vivt.creditpipeline.notifications.domain.model.NotificationDelivery;
 import ru.vivt.creditpipeline.notifications.usecase.port.in.DispatchDeliveries;
@@ -25,8 +24,6 @@ import ru.vivt.creditpipeline.notifications.usecase.port.out.NotificationReposit
  */
 @Component
 class NotificationOutboxDispatcher implements DispatchDeliveries {
-
-    private static final int MAX_ERROR_LENGTH = 2000;
 
     private final NotificationDeliveryRepository deliveries;
     private final NotificationRepository notifications;
@@ -88,20 +85,11 @@ class NotificationOutboxDispatcher implements DispatchDeliveries {
     }
 
     private void recordFailure(NotificationDelivery delivery, OffsetDateTime now, RuntimeException failure) {
-        int attempts = delivery.attempts() + 1;
-        String error = describe(failure);
-        if (DeliveryRetryPolicy.exhausted(attempts)) {
-            deliveries.markDead(delivery.id(), attempts, error);
+        DeliveryRetryBookkeeping.Failure result = DeliveryRetryBookkeeping.decide(now, delivery.attempts(), failure);
+        if (result.exhausted()) {
+            deliveries.markDead(delivery.id(), result.attempts(), result.lastError());
             return;
         }
-        deliveries.markFailed(delivery.id(), attempts, now.plus(DeliveryRetryPolicy.delayAfter(attempts)), error);
-    }
-
-    private static String describe(RuntimeException failure) {
-        String message = failure.getMessage();
-        String description = message == null
-                ? failure.getClass().getSimpleName()
-                : failure.getClass().getSimpleName() + ": " + message;
-        return description.length() <= MAX_ERROR_LENGTH ? description : description.substring(0, MAX_ERROR_LENGTH);
+        deliveries.markFailed(delivery.id(), result.attempts(), result.nextAttemptAt(), result.lastError());
     }
 }
