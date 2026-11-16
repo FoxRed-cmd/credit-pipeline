@@ -115,10 +115,6 @@ app:
     bucket: ${APP_DOCUMENTS_BUCKET:documents}
     region: ${APP_DOCUMENTS_REGION:us-east-1}
     presigned-ttl: 5m
-    ocr:
-      # Tesseract есть только в образе бэкенда; на хосте его отсутствие — 422 при вызове.
-      tesseract-command: ${APP_DOCUMENTS_OCR_COMMAND:tesseract}
-      timeout: 30s
   sms:
     # Демо-профиль: APP_SMS_MOCK=true пишет код в лог и возвращает debugCode.
     mock: ${APP_SMS_MOCK:false}

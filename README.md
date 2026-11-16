@@ -108,7 +108,7 @@ curl -s -d grant_type=password \
 
 ## Демо-сценарий
 
-Сквозной прогон самостоятельного клиента: регистрация → профиль с распознаванием паспорта →
+Сквозной прогон самостоятельного клиента: регистрация → заполнение профиля →
 заявка → проверка специалистом → замок профиля → смена почты → замена документа → повторная
 заявка снова уходит специалисту. Все адреса — локального стенда из таблицы выше.
 
@@ -126,14 +126,12 @@ curl -s -d grant_type=password \
    вернёт на `/profile` с предзаполненным именем. Роль `CLIENT` назначается автоматически,
    подтверждение почты при регистрации выключено (ADR
    [0020](docs/adr/0020-keycloak-theme-for-login-and-registration.md)).
-3. **Заполнить профиль с OCR.** На `/profile` загрузите скан паспорта (JPEG/PNG до 10 МБ) в
-   карточке «Паспорт» и нажмите «Распознать». Tesseract работает локально в образе backend:
-   качество на фото среднее, поэтому проверьте подставленные поля (они помечены «Распознано»),
-   при необходимости исправьте и поставьте «Сверено с паспортом» — без этого сохранение
-   заблокировано. В карточке «Личные данные» укажите дату рождения, в «Контактах» проверьте
-   телефон (он сохраняется общей кнопкой «Сохранить профиль»); почта меняется отдельно —
-   кнопкой «Изменить» рядом с адресом. Профиль пока «Можно менять», а документы — «Не
-   проверены».
+3. **Заполнить профиль.** На `/profile` проверьте имя и фамилию, подставленные из учётной
+   записи, укажите отчество (если есть), дату рождения и серию с номером паспорта. В
+   «Контактах» проверьте телефон (он сохраняется общей кнопкой «Сохранить профиль»); почта
+   меняется отдельно — кнопкой «Изменить» рядом с адресом. После сохранения профиля скан
+   паспорта можно загрузить в личную библиотеку документов ниже — он пригодится при подаче
+   заявки. Профиль пока «Можно менять», а документы — «Не проверены».
 4. **Подать заявку.** `/my/applications` → «Новая заявка»: условия, анкета заёмщика, документы
    (паспорт уже в личной библиотеке, добавьте подтверждение дохода и занятости) → «Отправить
    заявку». Новый клиент не может получить автоодобрение: заявка уходит в `UNDER_REVIEW`, в
@@ -195,8 +193,7 @@ backend/
     ├── clients/                    api, domain, usecase, adapter-web, adapter-persistence
     ├── applications/               api, domain, usecase, adapter-web, adapter-persistence
     ├── documents/                  api, domain, usecase, adapter-web,
-    │                               adapter-persistence, adapter-storage, adapter-ocr,
-    │                               adapter-event
+    │                               adapter-persistence, adapter-storage, adapter-event
     ├── notifications/              domain, usecase, adapter-web, adapter-persistence,
     │                               adapter-event, adapter-mail
     ├── scoring/                    api, domain, usecase, adapter-persistence,
@@ -235,18 +232,18 @@ app  →  adapter/*  →  usecase  →  domain
 `app/src/test/java/ru/vivt/creditpipeline/architecture`. У каждого бизнес-модуля своя
 PostgreSQL-схема:
 
-| Модуль                  | Схема                   | Версии миграций | Подмодули                                                                                           |
-| ----------------------- | ----------------------- | --------------- | --------------------------------------------------------------------------------------------------- |
-| `accounts`              | `accounts`              | 1000–1999       | api, domain, usecase, adapter-web, adapter-security, adapter-persistence, adapter-keycloak          |
-| `clients`               | `clients`               | 2000–2999       | api, domain, usecase, adapter-web, adapter-persistence                                              |
-| `applications`          | `applications`          | 3000–3999       | api, domain, usecase, adapter-web, adapter-persistence                                              |
-| `documents`             | `documents`             | 4000–4999       | api, domain, usecase, adapter-web, adapter-persistence, adapter-storage, adapter-ocr, adapter-event |
-| `notifications`         | `notifications`         | 5000–5999       | domain, usecase, adapter-web, adapter-persistence, adapter-event, adapter-mail                      |
-| `scoring`               | `scoring`               | 6000–6999       | api, domain, usecase, adapter-persistence, adapter-bureau, adapter-event                            |
-| `decision`              | `decision`              | 7000–7999       | api, domain, usecase, adapter-persistence, adapter-event, adapter-pdf                               |
-| `audit`                 | `audit`                 | 8000–8999       | api, domain, usecase, adapter-persistence, adapter-web                                              |
-| `identity-verification` | `identity_verification` | 9000–9999       | api, domain, usecase, adapter-persistence, adapter-sms                                              |
-| `pipeline`              | `pipeline`              | 10000–10999     | api, usecase, adapter-event, adapter-persistence, adapter-temporal                                  |
+| Модуль                  | Схема                   | Версии миграций | Подмодули                                                                                  |
+| ----------------------- | ----------------------- | --------------- | ------------------------------------------------------------------------------------------ |
+| `accounts`              | `accounts`              | 1000–1999       | api, domain, usecase, adapter-web, adapter-security, adapter-persistence, adapter-keycloak |
+| `clients`               | `clients`               | 2000–2999       | api, domain, usecase, adapter-web, adapter-persistence                                     |
+| `applications`          | `applications`          | 3000–3999       | api, domain, usecase, adapter-web, adapter-persistence                                     |
+| `documents`             | `documents`             | 4000–4999       | api, domain, usecase, adapter-web, adapter-persistence, adapter-storage, adapter-event     |
+| `notifications`         | `notifications`         | 5000–5999       | domain, usecase, adapter-web, adapter-persistence, adapter-event, adapter-mail             |
+| `scoring`               | `scoring`               | 6000–6999       | api, domain, usecase, adapter-persistence, adapter-bureau, adapter-event                   |
+| `decision`              | `decision`              | 7000–7999       | api, domain, usecase, adapter-persistence, adapter-event, adapter-pdf                      |
+| `audit`                 | `audit`                 | 8000–8999       | api, domain, usecase, adapter-persistence, adapter-web                                     |
+| `identity-verification` | `identity_verification` | 9000–9999       | api, domain, usecase, adapter-persistence, adapter-sms                                     |
+| `pipeline`              | `pipeline`              | 10000–10999     | api, usecase, adapter-event, adapter-persistence, adapter-temporal                         |
 
 `public` остаётся только под `flyway_schema_history`; между схемами нет внешних ключей —
 модули ссылаются друг на друга идентификаторами, а существование ссылки проверяет сервис.

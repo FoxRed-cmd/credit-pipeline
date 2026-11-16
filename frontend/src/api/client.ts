@@ -39,7 +39,6 @@ import {
   type MeDto,
   type NotificationsListNotifications200Response,
   type PendingEmailDto,
-  type PassportRecognitionDto,
   type RequestDocumentsRequest,
   type ScoringResultDto,
   type UpdateApplicationRequest,
@@ -203,14 +202,6 @@ export function uploadMyDocument(file: File, docType: DocumentType): Promise<Doc
 
 export function deleteMyDocument(docId: number): Promise<void> {
   return documentsApi.documentsDeleteMyDocument({ docId });
-}
-
-/**
- * Распознавание паспорта из личной библиотеки: файл читается на бэкенде и наружу
- * не передаётся, скан остаётся документом профиля.
- */
-export function recognizePassport(docId: number): Promise<PassportRecognitionDto> {
-  return documentsApi.documentsRecognizePassport({ docId });
 }
 
 /** Копирует выбранные документы профиля в заявку; повторный выбор не создаёт дубликатов. */

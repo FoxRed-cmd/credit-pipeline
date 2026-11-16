@@ -20,27 +20,3 @@ model AttachProfileDocumentsRequest {
   @doc("Идентификаторы документов профиля. Повторное приложение пропускается.")
   documentIds: int64[];
 }
-
-@doc("Поля, распознанные на скане паспорта. Непрочитанные и неуверенные значения отсутствуют: их клиент заполняет вручную.")
-model PassportRecognitionDto {
-  @doc("Фамилия кириллицей в регистре «Фамилия».")
-  lastName?: string;
-
-  @doc("Имя.")
-  firstName?: string;
-
-  @doc("Отчество, если оно есть в паспорте.")
-  middleName?: string;
-
-  @doc("Дата рождения по ISO 8601.")
-  birthDate?: plainDate;
-
-  @doc("Серия паспорта — 4 цифры.")
-  passportSeries?: string;
-
-  @doc("Номер паспорта — 6 цифр.")
-  passportNumber?: string;
-
-  @doc("Все обязательные поля найдены; false — часть полей не распознана, их нужно заполнить вручную.")
-  confident: boolean;
-}

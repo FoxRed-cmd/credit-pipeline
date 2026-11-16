@@ -7,6 +7,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -326,6 +327,32 @@ class DocumentApiTest extends ApiIntegrationTest {
 
         assertThat((List<?>) JsonPath.read(get("/api/v1/me/documents", token).body(), "$"))
                 .isEmpty();
+    }
+
+    @Test
+    void lockedProfileStillAllowsUploadToPersonalLibrary() throws Exception {
+        UUID subject = UUID.randomUUID();
+        String email = "locked-upload-" + subject + "@example.com";
+        String token = token(subject, email, "CLIENT");
+        assertThat(put("/api/v1/me/profile", token, clientProfileJson(nextPassportNumber()))
+                        .statusCode())
+                .isEqualTo(200);
+        jdbc.update(
+                "update clients.clients set profile_locked_at = now() where user_id = "
+                        + "(select id from accounts.users where email = ?)",
+                email);
+
+        var uploaded = postMultipart(
+                "/api/v1/me/documents",
+                token,
+                "PASSPORT",
+                "passport.pdf",
+                "application/pdf",
+                pdfBytes("паспорт после замка"));
+
+        assertThat(uploaded.statusCode()).isEqualTo(201);
+        assertThat((List<?>) JsonPath.read(get("/api/v1/me/documents", token).body(), "$"))
+                .hasSize(1);
     }
 
     @Test

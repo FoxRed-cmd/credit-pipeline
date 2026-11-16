@@ -119,6 +119,30 @@ class UpdateMyProfileServiceTest {
     }
 
     @Test
+    void profileVerifiedBeforeTheLockColumnStillRejectsPassportChange() {
+        clients.put(client(null, LOCKED_AT));
+
+        assertThatThrownBy(() -> service.updateProfile(
+                        command("Блинов", "Кирилл", "Дмитриевич", "1998-04-12", "+79001234567", "1234", "777777")))
+                .isInstanceOf(ProfileLockedException.class);
+
+        assertThat(clients.saves).isEmpty();
+        assertThat(identityNames.synced).isEmpty();
+    }
+
+    @Test
+    void profileVerifiedBeforeTheLockColumnStillChangesPhone() {
+        clients.put(client(null, LOCKED_AT));
+
+        Client saved = service.updateProfile(
+                command("Блинов", "Кирилл", "Дмитриевич", "1998-04-12", "+79007654321", "1234", "123456"));
+
+        assertThat(saved.phone()).isEqualTo("+79007654321");
+        assertThat(saved.profileLockedAt()).isNull();
+        assertThat(saved.documentsVerifiedAt()).isEqualTo(LOCKED_AT);
+    }
+
+    @Test
     void unlockedProfileChangesPassport() {
         clients.put(client(null));
 
@@ -134,6 +158,10 @@ class UpdateMyProfileServiceTest {
     }
 
     private static Client client(OffsetDateTime lockedAt) {
+        return client(lockedAt, null);
+    }
+
+    private static Client client(OffsetDateTime lockedAt, OffsetDateTime verifiedAt) {
         return new Client(
                 CLIENT_ID,
                 USER_ID,
@@ -144,7 +172,7 @@ class UpdateMyProfileServiceTest {
                 "+79001234567",
                 "1234",
                 "123456",
-                null,
+                verifiedAt,
                 null,
                 lockedAt);
     }

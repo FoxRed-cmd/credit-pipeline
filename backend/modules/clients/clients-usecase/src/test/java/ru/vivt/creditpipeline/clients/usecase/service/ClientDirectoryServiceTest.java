@@ -96,6 +96,18 @@ class ClientDirectoryServiceTest {
         assertThat(profiles.get(11L).documentsCurrent()).isTrue();
     }
 
+    @Test
+    void verifiedProfileWithoutExplicitLockStillReportsLockMoment() {
+        OffsetDateTime verifiedAt = OffsetDateTime.parse("2026-11-10T10:00:00Z");
+        clients.put(client(10L, 1L, "Иванов", "123456"));
+        clients.put(client(11L, 2L, "Петров", "654321", verifiedAt, null));
+
+        Map<Long, ClientProfile> profiles = directory.findAllByIds(List.of(10L, 11L));
+
+        assertThat(profiles.get(10L).profileLockedAt()).isNull();
+        assertThat(profiles.get(11L).profileLockedAt()).isEqualTo(verifiedAt);
+    }
+
     private static Client client(long id, long userId, String lastName, String passportNumber) {
         return client(id, userId, lastName, passportNumber, null, null);
     }

@@ -223,6 +223,35 @@ class ProfileLockApiTest extends ApiIntegrationTest {
         assertThat(locks).isEqualTo(1);
     }
 
+    @Test
+    void profileVerifiedBeforeTheLockColumnCannotChangeIdentityFields() throws Exception {
+        Session client = newClient();
+        long applicationId = submitWithPackage(client, APPLICATION, BORROWER_PROFILE);
+        assertThat(post("/api/v1/applications/" + applicationId + "/decision", officerToken(), """
+                        { "decision": "REJECTED", "reason": "Документы проверены, но доход не подтверждён" }
+                        """)
+                        .statusCode())
+                .isEqualTo(200);
+        assertThat(profileLockedAt(client)).isNotNull();
+
+        // Профиль из прошлой версии: специалист уже проверял документы, отдельной отметки
+        // замка ещё нет. Проверка и должна остаться доказательством замка.
+        jdbc.update("update clients.clients set profile_locked_at = null where id = ?", clientId(client.email()));
+
+        var me = get("/api/v1/me", client.token());
+        assertThat(JsonPath.<Object>read(me.body(), "$.clientProfile.profileLockedAt"))
+                .isNotNull();
+
+        var passportChanged =
+                put("/api/v1/me/profile", client.token(), profileJson("+79001234567", newPassport(client.passport())));
+        assertThat(passportChanged.statusCode()).isEqualTo(409);
+        assertThat((String) JsonPath.read(passportChanged.body(), "$.type")).isEqualTo("/errors/profile-locked");
+
+        var phoneChanged = put("/api/v1/me/profile", client.token(), profileJson("+79007654321", client.passport()));
+        assertThat(phoneChanged.statusCode()).isEqualTo(200);
+        assertThat((String) JsonPath.read(phoneChanged.body(), "$.phone")).isEqualTo("+79007654321");
+    }
+
     private record Session(String token, String email, String passport) {}
 
     private String officerToken() throws Exception {

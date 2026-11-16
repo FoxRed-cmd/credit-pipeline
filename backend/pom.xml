@@ -184,11 +184,6 @@
       </dependency>
       <dependency>
         <groupId>ru.vivt.creditpipeline</groupId>
-        <artifactId>documents-adapter-ocr</artifactId>
-        <version>${project.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>ru.vivt.creditpipeline</groupId>
         <artifactId>documents-adapter-event</artifactId>
         <version>${project.version}</version>
       </dependency>

@@ -38,22 +38,21 @@
 | 409 | `/errors/identity-verification-required` | подписание без действующего подтверждения личности                           |
 | 409 | `/errors/reauthentication-required`      | вход был больше 5 минут назад, нужен step-up в Keycloak: смена почты, начало подтверждения личности |
 | 409 | `/errors/profile-required`               | у клиента нет профиля перед созданием или отправкой заявки                   |
-| 409 | `/errors/profile-locked`                 | профиль заблокирован: меняются только телефон и почта, распознавание недоступно |
+| 409 | `/errors/profile-locked`                 | профиль заблокирован: меняются только телефон и почта                        |
 | 409 | `/errors/borrower-profile-required`      | анкета заёмщика не заполнена перед отправкой заявки                          |
 | 409 | `/errors/documents-required`             | нет полного пакета документов перед отправкой, в ответе `missingDocuments[]` |
 | 409 | `/errors/email-already-taken`            | новый адрес почты уже занят в `users` или Keycloak                           |
 | 410 | `/errors/email-change-token-expired`     | ссылка подтверждения почты старше 24 часов                                   |
 | 410 | `/errors/email-change-token-used`        | ссылка уже использована или заменена новым запросом                          |
 | 413 | `/errors/document-too-large`             | файл больше 10 МБ                                                            |
-| 415 | `/errors/unsupported-media-type`         | MIME не PDF/JPEG/PNG (для распознавания — не JPEG/PNG)                       |
-| 422 | `/errors/passport-not-recognized`        | скан паспорта не удалось распознать; поля заполняются вручную                |
+| 415 | `/errors/unsupported-media-type`         | MIME не PDF/JPEG/PNG                                                         |
 | 429 | `/errors/otp-rate-limited`               | код запрошен слишком часто или исчерпаны попытки ввода                       |
 | 503 | `/errors/keycloak-unavailable`           | Admin API Keycloak недоступен                                                |
 | 503 | `/errors/storage-unavailable`            | хранилище документов (MinIO) недоступно                                      |
 
 ## 2. Карта методов
 
-36 методов в 8 группах: профиль, заявки, документы, договор, подтверждение почты, дашборд,
+35 методов в 8 группах: профиль, заявки, документы, договор, подтверждение почты, дашборд,
 уведомления, администрирование. Основной путь — автоматический: после `submit` конвейер сам
 проходит проверки, скоринг и правила. Ручные операции доступны только для исключений
 (статус `UNDER_REVIEW`). `—` означает, что роль не имеет доступа.
@@ -81,21 +80,20 @@
 | 19  | `GET /me/documents`                                     | ✔                                                                           | —                               | —        | `DocumentDto[]`                        |
 | 20  | `POST /me/documents`                                    | ✔                                                                           | —                               | —        | 201 `DocumentDto`                      |
 | 21  | `DELETE /me/documents/{docId}`                          | ✔, свой                                                                     | —                               | —        | 204                                    |
-| 22  | `POST /me/documents/{docId}/recognize`                  | ✔, свой `PASSPORT` в JPEG/PNG, профиль не заблокирован                      | —                               | —        | `PassportRecognitionDto`               |
-| 23  | `POST /applications/{id}/documents/from-profile`        | своя, `DRAFT`/`SUBMITTED`/`DOCUMENT_CHECK`/`NEEDS_DOCUMENTS`/`UNDER_REVIEW` | —                               | —        | 201 `DocumentDto[]`                    |
-| 24  | `POST /applications/{id}/documents`                     | своя, `DRAFT`/`SUBMITTED`/`DOCUMENT_CHECK`/`NEEDS_DOCUMENTS`/`UNDER_REVIEW` | —                               | —        | 201 `DocumentDto`                      |
-| 25  | `GET /applications/{id}/documents/{docId}`              | свой                                                                        | ✔                               | ✔        | `DocumentDto`                          |
-| 26  | `DELETE /applications/{id}/documents/{docId}`           | свой, только `DRAFT`/`NEEDS_DOCUMENTS`                                      | —                               | —        | 204                                    |
-| 27  | `GET /applications/{id}/contract/pdf`                   | свой                                                                        | ✔                               | ✔        | `application/pdf`                      |
-| 28  | `POST /auth/email/confirm`                              | без входа, по токену из письма                                              | без входа                       | без входа | `EmailChangeConfirmationDto`           |
-| 29  | `GET /dashboard/summary`                                | —                                                                           | ✔                               | ✔        | `DashboardSummaryDto`                  |
-| 30  | `GET /notifications`                                    | свои                                                                        | свои                            | свои     | `Page<NotificationDto>`                |
-| 31  | `POST /notifications/{id}/read`                         | своё                                                                        | своё                            | своё     | 204                                    |
-| 32  | `GET /admin/users`                                      | —                                                                           | —                               | ✔        | `Page<UserListItemDto>`                |
-| 33  | `PATCH /admin/users/{userId}`                           | —                                                                           | —                               | ✔        | `UserListItemDto`                      |
-| 34  | `GET /admin/audit`                                      | —                                                                           | —                               | ✔        | `Page<AuditEntryDto>`                  |
-| 35  | `GET /admin/deliveries`                                 | —                                                                           | —                               | ✔        | `Page<DeliveryDto>`                    |
-| 36  | `POST /admin/deliveries/{id}/retry`                     | —                                                                           | —                               | ✔        | 202 `DeliveryDto`                      |
+| 22  | `POST /applications/{id}/documents/from-profile`        | своя, `DRAFT`/`SUBMITTED`/`DOCUMENT_CHECK`/`NEEDS_DOCUMENTS`/`UNDER_REVIEW` | —                               | —        | 201 `DocumentDto[]`                    |
+| 23  | `POST /applications/{id}/documents`                     | своя, `DRAFT`/`SUBMITTED`/`DOCUMENT_CHECK`/`NEEDS_DOCUMENTS`/`UNDER_REVIEW` | —                               | —        | 201 `DocumentDto`                      |
+| 24  | `GET /applications/{id}/documents/{docId}`              | свой                                                                        | ✔                               | ✔        | `DocumentDto`                          |
+| 25  | `DELETE /applications/{id}/documents/{docId}`           | свой, только `DRAFT`/`NEEDS_DOCUMENTS`                                      | —                               | —        | 204                                    |
+| 26  | `GET /applications/{id}/contract/pdf`                   | свой                                                                        | ✔                               | ✔        | `application/pdf`                      |
+| 27  | `POST /auth/email/confirm`                              | без входа, по токену из письма                                              | без входа                       | без входа | `EmailChangeConfirmationDto`           |
+| 28  | `GET /dashboard/summary`                                | —                                                                           | ✔                               | ✔        | `DashboardSummaryDto`                  |
+| 29  | `GET /notifications`                                    | свои                                                                        | свои                            | свои     | `Page<NotificationDto>`                |
+| 30  | `POST /notifications/{id}/read`                         | своё                                                                        | своё                            | своё     | 204                                    |
+| 31  | `GET /admin/users`                                      | —                                                                           | —                               | ✔        | `Page<UserListItemDto>`                |
+| 32  | `PATCH /admin/users/{userId}`                           | —                                                                           | —                               | ✔        | `UserListItemDto`                      |
+| 33  | `GET /admin/audit`                                      | —                                                                           | —                               | ✔        | `Page<AuditEntryDto>`                  |
+| 34  | `GET /admin/deliveries`                                 | —                                                                           | —                               | ✔        | `Page<DeliveryDto>`                    |
+| 35  | `POST /admin/deliveries/{id}/retry`                     | —                                                                           | —                               | ✔        | 202 `DeliveryDto`                      |
 
 Отдельного `POST /auth/login` нет: вход и самостоятельная регистрация клиента происходят на
 страницах Keycloak в теме `credit-pipeline` (ADR
@@ -248,18 +246,6 @@
 документа дубликат не создаёт. Отправка без паспорта, подтверждения дохода и занятости
 возвращает `409 /errors/documents-required` с `missingDocuments[]`; конвейер не
 запускается.
-
-`POST /me/documents/{docId}/recognize` распознаёт скан паспорта локальным Tesseract
-(ADR [0022](../adr/0022-permanent-profile-lock.md)): только `PASSPORT` в JPEG/PNG, только
-свой документ. Ответ `PassportRecognitionDto`: `lastName?`, `firstName?`, `middleName?`,
-`birthDate?`, `passportSeries?`, `passportNumber?`, `confident`. Нормализация — ФИО в
-регистре «Фамилия Имя Отчество», дата по ISO, серия и номер только цифрами; MRZ TD3
-используется, если читается. Непрочитанные и неуверенные поля не выдумываются. Ошибки:
-нераспознанный скан — `422 /errors/passport-not-recognized`, заблокированный профиль —
-`409 /errors/profile-locked`, не JPEG/PNG — `415 /errors/unsupported-media-type`, не
-`PASSPORT` — `400 /errors/validation-failed`. Файл остаётся в хранилище и наружу не
-отправляется; распознавание не удаляет скан и не меняет профиль само по себе — значения
-подставляет клиент в форме, а сохранение идёт через `PUT /me/profile`.
 
 ### 3.5. Уведомления и доставки
 
@@ -561,6 +547,3 @@ options:
 11. Смена почты — `POST/DELETE /me/email` для клиента и публичный `POST /auth/email/confirm`
     по токену из письма; step-up проверяется на запросе, подтверждение одноразовое и живёт
     24 часа, в базе — только хеш токена (ADR 0023).
-12. Распознавание паспорта — отдельный метод над документом профиля, а не часть
-    `PUT /me/profile`: скан уже лежит в библиотеке, результат — подсказка, а сохранение
-    остаётся явным действием клиента с подтверждением «Сверено с паспортом».

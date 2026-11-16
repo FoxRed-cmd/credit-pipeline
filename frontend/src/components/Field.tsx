@@ -7,8 +7,6 @@ interface FieldProps {
   hint?: string;
   error?: string;
   className?: string;
-  /** Отметка рядом с подписью, например «Распознано» у подставленных полей. */
-  badge?: ReactNode;
   children: ReactNode;
 }
 
@@ -23,7 +21,6 @@ export function Field({
   hint,
   error,
   className,
-  badge,
   children,
 }: FieldProps) {
   return (
@@ -35,11 +32,29 @@ export function Field({
             *
           </span>
         ) : null}
-        {badge}
       </label>
       {children}
       {hint ? <div className="field__hint">{hint}</div> : null}
       <div className="field__error">{error}</div>
+    </div>
+  );
+}
+
+interface ReadOnlyFieldProps {
+  label: string;
+  value?: string | null;
+  className?: string;
+}
+
+/**
+ * Подтверждённое значение вместо поля ввода: показывает данные текстом, чтобы
+ * заблокированный профиль не выглядел как сломанная форма.
+ */
+export function ReadOnlyField({ label, value, className }: ReadOnlyFieldProps) {
+  return (
+    <div className={`field${className ? ` ${className}` : ""}`}>
+      <div className="field__label">{label}</div>
+      <div className="field__value">{value?.trim() ? value : "—"}</div>
     </div>
   );
 }

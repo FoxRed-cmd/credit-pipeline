@@ -14,7 +14,9 @@ import ru.vivt.creditpipeline.clients.domain.service.DocumentSetCurrency;
  *
  * <p>{@code profileLockedAt} — замок профиля (ADR 0022): после первого ручного решения
  * специалиста ФИО, дата рождения и паспорт клиентом не меняются. Отметка не зависит от
- * проверки документов и сбросом проверки не снимается.
+ * проверки документов и сбросом проверки не снимается. У профилей, проверенных до появления
+ * отдельной отметки ({@code V2001}), замок выводится из {@code documentsVerifiedAt}: замок
+ * наступает именно в момент первой проверки документов.
  */
 public record Client(
         Long id,
@@ -41,6 +43,23 @@ public record Client(
     /** Актуальные документы: проверены, не менялись после проверки, не старше 12 месяцев. */
     public boolean documentsCurrent(OffsetDateTime now) {
         return DocumentSetCurrency.isCurrent(documentsVerifiedAt, documentsChangedAt, now);
+    }
+
+    /**
+     * Действует ли замок профиля. Явная отметка появилась в {@code V2001}; у строк, проверенных
+     * раньше, доказательство замка — сама проверка документов, ведь замок наступает в момент
+     * первой проверки (ADR 0022).
+     */
+    public boolean profileLocked() {
+        return profileLockedSince() != null;
+    }
+
+    /**
+     * Момент замка профиля: явная отметка, а для строк до {@code V2001} — момент первой проверки
+     * документов. {@code null} означает, что специалист ещё не проверял документы клиента.
+     */
+    public OffsetDateTime profileLockedSince() {
+        return profileLockedAt != null ? profileLockedAt : documentsVerifiedAt;
     }
 
     public Client withProfile(

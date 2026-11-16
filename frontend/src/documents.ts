@@ -16,10 +16,6 @@ export const DOCUMENT_ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,
 
 export const DOCUMENT_UPLOAD_HINT = "PDF, JPG или PNG до 10 МБ";
 
-/** Распознаются только фотографии и сканы: бэкенд принимает JPEG и PNG (иначе 415). */
-export const PASSPORT_OCR_ACCEPT = "image/jpeg,image/png";
-export const PASSPORT_OCR_HINT = "JPG или PNG до 10 МБ — PDF распознать нельзя";
-
 /** Лимит проверяется до отправки: сервер тоже ответит 413, но файл незачем гонять зря. */
 export function tooLargeDocumentProblem(file: File): ApiProblem | null {
   if (file.size <= MAX_DOCUMENT_BYTES) {

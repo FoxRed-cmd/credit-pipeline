@@ -103,7 +103,11 @@ UNIQUE (`passport_series`, `passport_number`). Паспортные данные
 менять ФИО, дату рождения и паспорт, но телефон и почта остаются доступными. Замок не
 снимается ни истечением 12 месяцев, ни изменением набора документов. `phone` — единственный
 канал подтверждения личности перед подписанием, поэтому он обязателен и меняется только через
-профиль.
+профиль. У профилей, проверенных до появления `V2001`, отметка восстанавливается по уже
+известным фактам: миграция `V2003` берёт `documents_verified_at`, а `V3004` — первое ручное
+решение по заявке из истории статусов (одобрение или отказ). При чтении замок тоже выводится
+из первой проверки документов, если явной отметки нет. Это не отменяет независимость
+состояний: проверка относится к текущему набору и сбрасывается, а замок остаётся навсегда.
 
 ### 2.3. `accounts.employees`
 
@@ -360,9 +364,8 @@ JPA-связью с `accounts.users`: история должна читатьс
 Новое действие `PROFILE_LOCKED` добавлено миграцией `V8001`: оно фиксируется в момент, когда
 ручное решение специалиста впервые поставило замок профиля (ADR
 [0022](../adr/0022-permanent-profile-lock.md)); в `details` — актор, номер заявки и решение.
-Повторные решения, когда замок уже стоит, новой записи не создают. Отдельных действий для
-смены почты и распознавания паспорта нет: это операции над учётной записью и документом, а не
-новые виды аудита.
+Повторные решения, когда замок уже стоит, новой записи не создают. Отдельного действия для
+смены почты нет: это операция над учётной записью, а не новый вид аудита.
 
 ### 2.13. `decision.interest_rates`
 
@@ -532,10 +535,12 @@ SHA-256 здесь недостаточен: у шестизначного ко�
 | `V2000__clients_schema.sql`               | `clients`               | `clients`               | `CREATE SCHEMA`; `clients`; `user_id` без FK                                                                                           |
 | `V2001__profile_lock.sql`                 | `clients`               | `clients`               | `profile_locked_at` — замок профиля (ADR 0022)                                                                                         |
 | `V2002__documents_changed_at.sql`         | `clients`               | `clients`               | `documents_changed_at` — момент последнего изменения набора документов (ADR 0024)                                                      |
+| `V2003__backfill_profile_lock.sql`        | `clients`               | `clients`               | `profile_locked_at` для профилей, проверенных до его появления: замок восстанавливается по `documents_verified_at`                     |
 | `V3000__applications_schema.sql`          | `applications`          | `applications`          | `CREATE SCHEMA`; последовательность номеров, `credit_applications`, `borrower_profiles`, `application_status_history`; FK внутри схемы |
 | `V3001__application_scoring_snapshot.sql` | `applications`          | `applications`          | `current_pdn`, `current_rate`, `monthly_payment` в `credit_applications`                                                               |
 | `V3002__application_decision_mode.sql`    | `applications`          | `applications`          | `decision_mode` в `credit_applications`                                                                                                |
 | `V3003__application_version.sql`          | `applications`          | `applications`          | `version` в `credit_applications` (оптимистичная блокировка)                                                                           |
+| `V3004__backfill_client_profile_lock.sql` | `applications`          | `applications`, `clients` | замок профиля у клиентов с ручным решением по заявке до появления отметки: разовый ремонт данных                                          |
 | `V4000__documents_schema.sql`             | `documents`             | `documents`             | `CREATE SCHEMA`; `application_documents` без cross-schema FK                                                                           |
 | `V4001__profile_documents.sql`            | `documents`             | `documents`             | `profile_documents`; `application_documents.source_profile_document_id` + частичный UNIQUE                                             |
 | `V4002__profile_document_content_hash.sql` | `documents`            | `documents`             | `profile_documents.content_sha256` (nullable) — хеш содержимого для правила изменения набора                                          |

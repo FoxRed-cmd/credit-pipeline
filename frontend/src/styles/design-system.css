@@ -457,6 +457,17 @@ a:hover {
   font-size: var(--text-sm);
   color: var(--ink-500);
 }
+/* Подтверждённое значение: обычный текст без рамки, чтобы не выглядел как поле ввода. */
+.field__value {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--ink-900);
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+}
 .field__error {
   display: none;
   font-size: var(--text-sm);

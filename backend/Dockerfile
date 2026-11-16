@@ -38,7 +38,6 @@ COPY backend/modules/documents/documents-usecase/pom.xml backend/modules/documen
 COPY backend/modules/documents/documents-adapter-web/pom.xml backend/modules/documents/documents-adapter-web/pom.xml
 COPY backend/modules/documents/documents-adapter-persistence/pom.xml backend/modules/documents/documents-adapter-persistence/pom.xml
 COPY backend/modules/documents/documents-adapter-storage/pom.xml backend/modules/documents/documents-adapter-storage/pom.xml
-COPY backend/modules/documents/documents-adapter-ocr/pom.xml backend/modules/documents/documents-adapter-ocr/pom.xml
 COPY backend/modules/documents/documents-adapter-event/pom.xml backend/modules/documents/documents-adapter-event/pom.xml
 COPY backend/modules/notifications/pom.xml backend/modules/notifications/pom.xml
 COPY backend/modules/notifications/notifications-domain/pom.xml backend/modules/notifications/notifications-domain/pom.xml
@@ -87,11 +86,6 @@ COPY backend backend
 RUN ./backend/mvnw -B -q -DskipTests -f backend/pom.xml package
 
 FROM docker.io/library/eclipse-temurin:25-jre-alpine
-
-# OCR паспорта работает только внутри образа: Tesseract и русский/английский языковые
-# пакеты. На хосте разработчика их нет, поэтому адаптер проверяет команду при вызове,
-# а не на старте (отсутствие бинаря — 422 /errors/passport-not-recognized).
-RUN apk add --no-cache tesseract-ocr tesseract-ocr-data-rus tesseract-ocr-data-eng
 
 RUN addgroup -S app && adduser -S app -G app
 

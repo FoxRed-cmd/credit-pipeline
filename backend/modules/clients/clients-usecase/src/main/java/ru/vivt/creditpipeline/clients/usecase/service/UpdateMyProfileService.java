@@ -84,11 +84,12 @@ public class UpdateMyProfileService implements UpdateMyProfile {
 
     /**
      * Замок профиля (ADR 0022): после первого ручного решения специалиста ФИО, дата рождения
-     * и паспорт не меняются. Телефон остаётся доступным. Проверка идёт до любых записей,
+     * и паспорт не меняются. Телефон остаётся доступным. Для профилей, проверенных до появления
+     * отдельной отметки, замок выводится из проверки документов. Проверка идёт до любых записей,
      * поэтому отклонённая попытка не портит профиль.
      */
     private static void assertLockedFieldsUnchanged(UpdateClientProfileCommand command, Client current) {
-        if (current == null || current.profileLockedAt() == null) {
+        if (current == null || !current.profileLocked()) {
             return;
         }
         boolean changed = !Objects.equals(current.lastName(), command.lastName())

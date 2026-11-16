@@ -281,7 +281,7 @@ Maven-раскладку и Clean-кольца. Исходники — `diagrams
 | `accounts`              | `-api`, `-domain`, `-usecase`, `-adapter-web`, `-adapter-security`, `-adapter-persistence`, `-adapter-keycloak` |
 | `clients`               | `-api`, `-domain`, `-usecase`, `-adapter-web`, `-adapter-persistence`                                       |
 | `applications`          | `-api`, `-domain`, `-usecase`, `-adapter-web`, `-adapter-persistence`                                       |
-| `documents`             | `-api`, `-domain`, `-usecase`, `-adapter-web`, `-adapter-persistence`, `-adapter-storage`, `-adapter-ocr`, `-adapter-event` |
+| `documents`             | `-api`, `-domain`, `-usecase`, `-adapter-web`, `-adapter-persistence`, `-adapter-storage`, `-adapter-event` |
 | `notifications`         | `-domain`, `-usecase`, `-adapter-web`, `-adapter-persistence`, `-adapter-event`, `-adapter-mail`            |
 | `scoring`               | `-api`, `-domain`, `-usecase`, `-adapter-persistence`, `-adapter-bureau`, `-adapter-event`                  |
 | `decision`              | `-api`, `-domain`, `-usecase`, `-adapter-persistence`, `-adapter-event`, `-adapter-pdf`                     |
@@ -297,7 +297,7 @@ Maven-раскладку и Clean-кольца. Исходники — `diagrams
 
 ```
 app
- └─→ <module>.adapter.web | persistence | storage | ocr | event | security
+ └─→ <module>.adapter.web | persistence | storage | event | security
         └─→ <module>.usecase.service / port
                ├─→ <module>.domain.model / service
                └─→ <module>.api            (лист)

@@ -104,6 +104,6 @@ public class ClientDirectoryService implements ClientDirectory {
                 client.documentsVerifiedAt(),
                 client.documentsChangedAt(),
                 client.documentsCurrent(now),
-                client.profileLockedAt());
+                client.profileLockedSince());
     }
 }
