@@ -90,6 +90,10 @@
     </dependency>
     <dependency>
       <groupId>ru.vivt.creditpipeline</groupId>
+      <artifactId>documents-adapter-ocr</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>ru.vivt.creditpipeline</groupId>
       <artifactId>documents-adapter-event</artifactId>
     </dependency>
     <dependency>

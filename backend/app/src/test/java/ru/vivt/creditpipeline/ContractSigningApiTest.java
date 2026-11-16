@@ -293,7 +293,7 @@ class ContractSigningApiTest extends ApiIntegrationTest {
                 OffsetDateTime.now().minusMonths(1),
                 previousApplicationId);
         jdbc.update(
-                "update clients.clients set documents_verified_at = ? where id = ?",
+                "update clients.clients set documents_verified_at = ?, documents_changed_at = null where id = ?",
                 OffsetDateTime.now().minusMonths(1),
                 clientId);
         return new Session(token);

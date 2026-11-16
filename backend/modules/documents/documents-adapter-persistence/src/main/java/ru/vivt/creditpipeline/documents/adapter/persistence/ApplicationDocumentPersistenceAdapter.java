@@ -31,6 +31,11 @@ class ApplicationDocumentPersistenceAdapter implements DocumentRepository {
     }
 
     @Override
+    public void linkToProfileDocument(long documentId, long profileDocumentId) {
+        documents.linkToProfileDocument(documentId, profileDocumentId);
+    }
+
+    @Override
     public Optional<Document> findByIdAndApplicationId(long documentId, long applicationId) {
         return documents.findByIdAndApplicationId(documentId, applicationId).map(mapper::toDomain);
     }

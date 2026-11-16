@@ -12,6 +12,7 @@ import ru.vivt.creditpipeline.api.DocumentsApi;
 import ru.vivt.creditpipeline.api.model.AttachProfileDocumentsRequest;
 import ru.vivt.creditpipeline.api.model.DocumentDto;
 import ru.vivt.creditpipeline.api.model.DocumentType;
+import ru.vivt.creditpipeline.api.model.PassportRecognitionDto;
 import ru.vivt.creditpipeline.documents.adapter.web.mapper.DocumentsWebMapper;
 import ru.vivt.creditpipeline.documents.api.DocumentLimits;
 import ru.vivt.creditpipeline.documents.api.error.DocumentTooLargeException;
@@ -21,6 +22,7 @@ import ru.vivt.creditpipeline.documents.usecase.port.in.AttachProfileDocuments;
 import ru.vivt.creditpipeline.documents.usecase.port.in.DeleteDocument;
 import ru.vivt.creditpipeline.documents.usecase.port.in.GetDocument;
 import ru.vivt.creditpipeline.documents.usecase.port.in.ProfileDocuments;
+import ru.vivt.creditpipeline.documents.usecase.port.in.RecognizePassport;
 import ru.vivt.creditpipeline.documents.usecase.port.in.UploadDocument;
 import ru.vivt.creditpipeline.documents.usecase.result.DocumentWithLink;
 
@@ -32,6 +34,7 @@ public class DocumentsController implements DocumentsApi {
     private final DeleteDocument deleteDocument;
     private final ProfileDocuments profileDocuments;
     private final AttachProfileDocuments attachProfileDocuments;
+    private final RecognizePassport recognizePassport;
     private final DocumentsWebMapper mapper;
 
     public DocumentsController(
@@ -40,12 +43,14 @@ public class DocumentsController implements DocumentsApi {
             DeleteDocument deleteDocument,
             ProfileDocuments profileDocuments,
             AttachProfileDocuments attachProfileDocuments,
+            RecognizePassport recognizePassport,
             DocumentsWebMapper mapper) {
         this.uploadDocument = uploadDocument;
         this.getDocument = getDocument;
         this.deleteDocument = deleteDocument;
         this.profileDocuments = profileDocuments;
         this.attachProfileDocuments = attachProfileDocuments;
+        this.recognizePassport = recognizePassport;
         this.mapper = mapper;
     }
 
@@ -71,6 +76,12 @@ public class DocumentsController implements DocumentsApi {
     public ResponseEntity<Void> documentsDeleteMyDocument(Long docId) {
         profileDocuments.delete(docId);
         return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    @PreAuthorize("hasRole('CLIENT')")
+    public ResponseEntity<PassportRecognitionDto> documentsRecognizePassport(Long docId) {
+        return ResponseEntity.ok(mapper.toDto(recognizePassport.recognize(docId)));
     }
 
     @Override

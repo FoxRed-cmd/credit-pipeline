@@ -34,6 +34,11 @@ interface Documents {
     @statusCode statusCode: 204;
   };
 
+  @doc("Распознать скан паспорта для предзаполнения профиля. Доступно только для PASSPORT в JPEG или PNG; файл остаётся в хранилище и наружу не передаётся.")
+  @post
+  @route("/api/v1/me/documents/{docId}/recognize")
+  recognizePassport(@path docId: int64): PassportRecognitionDto;
+
   @doc("Загрузить документ. Доступно до кредитного решения.")
   @post
   @route("/api/v1/applications/{id}/documents")

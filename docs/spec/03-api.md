@@ -40,6 +40,7 @@
 | 409 | `/errors/documents-required`             | нет полного пакета документов перед отправкой, в ответе `missingDocuments[]` |
 | 413 | `/errors/document-too-large`             | файл больше 10 МБ                                                            |
 | 415 | `/errors/unsupported-media-type`         | MIME не PDF/JPEG/PNG                                                         |
+| 422 | `/errors/passport-not-recognized`        | скан паспорта не удалось распознать; поля заполняются вручную                |
 | 429 | `/errors/otp-rate-limited`               | код запрошен слишком часто или исчерпаны попытки ввода                       |
 | 503 | `/errors/keycloak-unavailable`           | Admin API Keycloak недоступен                                                |
 
@@ -219,6 +220,15 @@
 документа дубликат не создаёт. Отправка без паспорта, подтверждения дохода и занятости
 возвращает `409 /errors/documents-required` с `missingDocuments[]`; конвейер не
 запускается.
+
+`POST /me/documents/{docId}/recognize` распознаёт скан паспорта локальным Tesseract:
+только `PASSPORT` в JPEG/PNG, только свой документ. Ответ `PassportRecognitionDto`:
+`lastName?`, `firstName?`, `middleName?`, `birthDate?`, `passportSeries?`,
+`passportNumber?`, `confident`. Нормализация — ФИО в регистре «Фамилия Имя Отчество»,
+дата по ISO, серия и номер только цифрами; MRZ TD3 используется, если читается.
+Непрочитанные и неуверенные поля не выдумываются. Нераспознанный скан —
+`422 /errors/passport-not-recognized`, заблокированный профиль —
+`409 /errors/profile-locked`, файл остаётся в хранилище и наружу не отправляется.
 
 ### 3.5. Уведомления и доставки
 

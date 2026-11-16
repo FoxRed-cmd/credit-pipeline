@@ -37,4 +37,16 @@ public interface ApplicationDocumentFlow {
      * ядро само выполняет {@code resubmit} и продолжает конвейер.
      */
     void documentUploaded(long applicationId, boolean packageComplete);
+
+    /**
+     * Заявка ждёт документы ({@code NEEDS_DOCUMENTS}): загруженный файл сразу попадает
+     * и в личную библиотеку клиента (ADR 0024).
+     */
+    boolean awaitingDocuments(long applicationId);
+
+    /**
+     * Владелец заявки — клиент, в чью библиотеку переносятся документы. Проверка текущего
+     * пользователя не нужна: сценарий вызывается из события подачи, а не из запроса клиента.
+     */
+    long requireOwnerUserId(long applicationId);
 }

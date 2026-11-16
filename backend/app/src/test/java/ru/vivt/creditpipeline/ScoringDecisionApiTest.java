@@ -86,7 +86,7 @@ class ScoringDecisionApiTest extends ApiIntegrationTest {
                 OffsetDateTime.now().minusMonths(1),
                 previousApplicationId);
         jdbc.update(
-                "update clients.clients set documents_verified_at = ? where id = ?",
+                "update clients.clients set documents_verified_at = ?, documents_changed_at = null where id = ?",
                 OffsetDateTime.now().minusMonths(1),
                 clientId);
 
@@ -114,7 +114,7 @@ class ScoringDecisionApiTest extends ApiIntegrationTest {
         long previousApplicationId = submitWithPackage(token, APPLICATION, BORROWER_PROFILE);
         forceStatus(previousApplicationId, "ISSUED", OffsetDateTime.now().minusMonths(1));
         jdbc.update(
-                "update clients.clients set documents_verified_at = ? where id = ?",
+                "update clients.clients set documents_verified_at = ?, documents_changed_at = null where id = ?",
                 OffsetDateTime.now().minusMonths(1),
                 clientId);
         jdbc.update(
