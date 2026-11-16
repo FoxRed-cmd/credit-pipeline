@@ -28,14 +28,11 @@ class PendingEmailChangeTest {
     }
 
     @Test
-    void usedChangeKeepsTheMomentAndIgnoresTheSecondUse() {
-        PendingEmailChange change = PendingEmailChange.pending(7L, "new@example.com", "hash", NOW);
-
-        PendingEmailChange used = change.markUsed(NOW.plusMinutes(5));
-        PendingEmailChange again = used.markUsed(NOW.plusHours(1));
+    void usedChangeKeepsTheMomentOfConfirmation() {
+        PendingEmailChange used =
+                new PendingEmailChange(1L, 7L, "new@example.com", "hash", NOW.plusHours(24), NOW.plusMinutes(5), NOW);
 
         assertThat(used.isUsed()).isTrue();
         assertThat(used.usedAt()).isEqualTo(NOW.plusMinutes(5));
-        assertThat(again.usedAt()).isEqualTo(NOW.plusMinutes(5));
     }
 }

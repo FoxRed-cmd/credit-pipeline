@@ -515,14 +515,6 @@ a:hover {
   color: var(--ink-400);
   cursor: not-allowed;
 }
-/* Поле только для просмотра (например, почта учётной записи в профиле): не редактируется,
-   но остаётся доступным для выделения и копирования. */
-.input[readonly],
-.textarea[readonly] {
-  background: var(--surface-sunken);
-  color: var(--ink-500);
-  cursor: default;
-}
 .textarea {
   min-height: 88px;
   resize: vertical;

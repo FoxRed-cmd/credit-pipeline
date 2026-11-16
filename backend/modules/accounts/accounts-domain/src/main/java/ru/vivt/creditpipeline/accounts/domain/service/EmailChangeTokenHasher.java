@@ -2,7 +2,6 @@ package ru.vivt.creditpipeline.accounts.domain.service;
 
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Objects;
 import javax.crypto.Mac;
@@ -36,13 +35,5 @@ public final class EmailChangeTokenHasher {
         } catch (GeneralSecurityException exception) {
             throw new IllegalStateException("HMAC-SHA256 недоступен", exception);
         }
-    }
-
-    public boolean matches(String token, String expectedHash) {
-        if (expectedHash == null) {
-            return false;
-        }
-        byte[] actual = hash(token).getBytes(StandardCharsets.US_ASCII);
-        return MessageDigest.isEqual(actual, expectedHash.getBytes(StandardCharsets.US_ASCII));
     }
 }

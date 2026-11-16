@@ -29,9 +29,4 @@ public record PendingEmailChange(
     public boolean isExpired(OffsetDateTime now) {
         return !expiresAt.isAfter(now);
     }
-
-    /** Отметка использования одноразовая: подтверждённая ссылка больше не действует. */
-    public PendingEmailChange markUsed(OffsetDateTime at) {
-        return isUsed() ? this : new PendingEmailChange(id, userId, newEmail, tokenHash, expiresAt, at, createdAt);
-    }
 }

@@ -30,12 +30,11 @@ class EmailChangeTokenHasherTest {
     }
 
     @Test
-    void matchesAcceptsTheSameTokenOnly() {
+    void aDifferentTokenGivesADifferentHash() {
         String hash = hasher.hash(TOKEN);
 
-        assertThat(hasher.matches(TOKEN, hash)).isTrue();
-        assertThat(hasher.matches(TOKEN + "x", hash)).isFalse();
-        assertThat(hasher.matches(TOKEN, null)).isFalse();
+        assertThat(hasher.hash(TOKEN)).isEqualTo(hash);
+        assertThat(hasher.hash(TOKEN + "x")).isNotEqualTo(hash);
     }
 
     @Test

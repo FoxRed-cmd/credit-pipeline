@@ -104,7 +104,16 @@ final class EmailChangeTestDoubles {
         @Override
         public void markUsed(long id, OffsetDateTime usedAt) {
             PendingEmailChange change = saved.get(id);
-            saved.put(id, change.markUsed(usedAt));
+            saved.put(
+                    id,
+                    new PendingEmailChange(
+                            change.id(),
+                            change.userId(),
+                            change.newEmail(),
+                            change.tokenHash(),
+                            change.expiresAt(),
+                            usedAt,
+                            change.createdAt()));
         }
     }
 
