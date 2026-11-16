@@ -143,21 +143,7 @@ class ScoringDecisionApiTest extends ApiIntegrationTest {
         var firstCard = get("/api/v1/applications/" + firstApplicationId, token);
         assertThat((String) JsonPath.read(firstCard.body(), "$.status")).isEqualTo("UNDER_REVIEW");
 
-        String officer = token(
-                UUID.randomUUID(),
-                "officer-" + UUID.randomUUID() + "@example.com",
-                "OFFICER",
-                Instant.now().plusSeconds(3600));
-        var approved = post("/api/v1/applications/" + firstApplicationId + "/decision", officer, """
-                {
-                  "decision": "APPROVED",
-                  "reason": "Документы проверены, доход подтверждён",
-                  "approvedAmount": 450000.00,
-                  "approvedTermMonths": 36
-                }
-                """);
-        assertThat(approved.statusCode()).isEqualTo(200);
-        assertThat((String) JsonPath.read(approved.body(), "$.decision")).isEqualTo("APPROVED");
+        approveAsOfficer(firstApplicationId);
 
         var declined = post("/api/v1/applications/" + firstApplicationId + "/decline", token, """
                 { "reason": "Не подходит ставка" }
@@ -168,6 +154,54 @@ class ScoringDecisionApiTest extends ApiIntegrationTest {
         long secondApplicationId = submitWithPackage(token, APPLICATION, BORROWER_PROFILE);
 
         assertAutoApproved(secondApplicationId, token);
+    }
+
+    @Test
+    void expiredApprovedOfferKeepsClientKnownForNextApplication() throws Exception {
+        String email = "expired-" + UUID.randomUUID() + "@example.com";
+        String token = token(UUID.randomUUID(), email, "CLIENT");
+        createProfile(token);
+
+        long firstApplicationId = submitWithPackage(token, APPLICATION, BORROWER_PROFILE);
+        approveAsOfficer(firstApplicationId);
+        jdbc.update(
+                "update applications.credit_applications " + "set approval_expires_at = ?, updated_at = ? where id = ?",
+                OffsetDateTime.now().minusSeconds(1),
+                OffsetDateTime.now().minusSeconds(1),
+                firstApplicationId);
+
+        var expired = post("/api/v1/applications/" + firstApplicationId + "/decline", token, """
+                { "reason": "Не успел подписать" }
+                """);
+        assertThat(expired.statusCode()).isEqualTo(409);
+
+        var firstCard = get("/api/v1/applications/" + firstApplicationId, token);
+        assertThat((String) JsonPath.read(firstCard.body(), "$.status")).isEqualTo("EXPIRED");
+
+        long secondApplicationId = submitWithPackage(token, APPLICATION, BORROWER_PROFILE);
+
+        assertAutoApproved(secondApplicationId, token);
+    }
+
+    @Test
+    void bankRejectionAloneDoesNotMakeClientKnown() throws Exception {
+        String email = "rejected-only-" + UUID.randomUUID() + "@example.com";
+        String token = token(UUID.randomUUID(), email, "CLIENT");
+        createProfile(token);
+
+        long firstApplicationId = submitWithPackage(token, APPLICATION, BORROWER_PROFILE);
+        var rejected = post("/api/v1/applications/" + firstApplicationId + "/decision", officerToken(), """
+                { "decision": "REJECTED", "reason": "Недостаточно подтверждённого дохода" }
+                """);
+        assertThat(rejected.statusCode()).isEqualTo(200);
+        assertThat((String) JsonPath.read(rejected.body(), "$.decision")).isEqualTo("REJECTED");
+
+        long secondApplicationId = submitWithPackage(token, APPLICATION, BORROWER_PROFILE);
+
+        var secondCard = get("/api/v1/applications/" + secondApplicationId, token);
+        assertThat((String) JsonPath.read(secondCard.body(), "$.status")).isEqualTo("UNDER_REVIEW");
+        assertThat((String) JsonPath.read(secondCard.body(), "$.history[-1].comment"))
+                .contains("новый клиент");
     }
 
     @Test
@@ -218,6 +252,27 @@ class ScoringDecisionApiTest extends ApiIntegrationTest {
         assertThat(audit.get("action")).isEqualTo("DECISION");
         assertThat(audit.get("actor")).isEqualTo("система");
         assertThat(audit.get("recommendation")).isEqualTo("AUTO_APPROVE");
+    }
+
+    private String officerToken() throws Exception {
+        return token(
+                UUID.randomUUID(),
+                "officer-" + UUID.randomUUID() + "@example.com",
+                "OFFICER",
+                Instant.now().plusSeconds(3600));
+    }
+
+    private void approveAsOfficer(long applicationId) throws Exception {
+        var approved = post("/api/v1/applications/" + applicationId + "/decision", officerToken(), """
+                {
+                  "decision": "APPROVED",
+                  "reason": "Документы проверены, доход подтверждён",
+                  "approvedAmount": 450000.00,
+                  "approvedTermMonths": 36
+                }
+                """);
+        assertThat(approved.statusCode()).isEqualTo(200);
+        assertThat((String) JsonPath.read(approved.body(), "$.decision")).isEqualTo("APPROVED");
     }
 
     private String clientToken() throws Exception {

@@ -90,9 +90,10 @@ class CreditApplicationPersistenceAdapter implements CreditApplicationRepository
 
     /**
      * Возвращает истину, если у клиента была выдача или одобрение за период. Текущие статусы
-     * покрывают действующие заявки, история — одобренные, которые клиент затем отклонил
-     * или которые истекли: после перехода в {@code CANCELLED}/{@code EXPIRED} сам статус
-     * уже не говорит об одобрении.
+     * покрывают действующие заявки: у {@code ISSUED}/{@code APPROVED} после перехода нет
+     * других записей, поэтому {@code updated_at} — это время перехода. История нужна для
+     * одобренных заявок, которые клиент затем отклонил или которые истекли: после перехода
+     * в {@code CANCELLED}/{@code EXPIRED} сам статус уже не говорит об одобрении.
      */
     @Override
     public boolean hasIssuedOrApprovedSince(long clientId, OffsetDateTime since) {
