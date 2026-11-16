@@ -191,8 +191,8 @@ export function ProfileEmailSection({ email, pendingEmail }: ProfileEmailSection
             банка используется {email}.
           </p>
           <p style={{ marginTop: "var(--space-2)" }}>
-            После подтверждения на прежний адрес придёт письмо о смене — так владелец аккаунта
-            заметит попытку угона.
+            После подтверждения на прежний адрес придёт письмо о смене — так владелец учётной
+            записи заметит попытку угона.
           </p>
           <div className="ds-row ds-row--wrap" style={{ marginTop: "var(--space-3)" }}>
             <button
