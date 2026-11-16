@@ -4,6 +4,10 @@ package ru.vivt.creditpipeline.documents.api.error;
 public class UnsupportedMediaTypeException extends RuntimeException {
 
     public UnsupportedMediaTypeException() {
-        super("Поддерживаются только PDF, JPEG и PNG");
+        this("Поддерживаются только PDF, JPEG и PNG");
+    }
+
+    public UnsupportedMediaTypeException(String message) {
+        super(message);
     }
 }

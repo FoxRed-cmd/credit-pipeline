@@ -7,6 +7,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import ru.vivt.creditpipeline.clients.api.error.ProfileLockedException;
+import ru.vivt.creditpipeline.documents.api.error.PassportNotRecognizedException;
 
 /**
  * Конфликт версий — ожидаемый исход гонки переходов, а не серверная ошибка: REST отвечает
@@ -37,5 +38,17 @@ class ApiExceptionHandlerTest {
         assertThat(problem.getType()).hasToString("/errors/profile-locked");
         assertThat(problem.getTitle()).isEqualTo("Профиль заблокирован");
         assertThat(problem.getDetail()).contains("через банк");
+    }
+
+    @Test
+    void unrecognizedPassportIsUnprocessableEntityWithMachineType() {
+        var response = new ApiExceptionHandler().passportNotRecognized(new PassportNotRecognizedException());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        ProblemDetail problem = response.getBody();
+        assertThat(problem).isNotNull();
+        assertThat(problem.getType()).hasToString("/errors/passport-not-recognized");
+        assertThat(problem.getTitle()).isEqualTo("Паспорт не распознан");
+        assertThat(problem.getDetail()).contains("вручную");
     }
 }

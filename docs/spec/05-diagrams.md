@@ -281,7 +281,7 @@ Maven-раскладку и Clean-кольца. Исходники — `diagrams
 | `accounts`      | `-api`, `-domain`, `-usecase`, `-adapter-web`, `-adapter-security`, `-adapter-persistence`                  |
 | `clients`       | `-api`, `-domain`, `-usecase`, `-adapter-web`, `-adapter-persistence`                                       |
 | `applications`  | `-api`, `-domain`, `-usecase`, `-adapter-web`, `-adapter-persistence`                                       |
-| `documents`     | `-api`, `-domain`, `-usecase`, `-adapter-web`, `-adapter-persistence`, `-adapter-storage`, `-adapter-event` |
+| `documents`     | `-api`, `-domain`, `-usecase`, `-adapter-web`, `-adapter-persistence`, `-adapter-storage`, `-adapter-ocr`, `-adapter-event` |
 | `notifications` | `-domain`, `-usecase`, `-adapter-persistence`, `-adapter-event`                                             |
 
 Стрелки: `app` зависит от всех адаптеров и `contract`; адаптер — от своего `usecase`;
@@ -292,7 +292,7 @@ Maven-раскладку и Clean-кольца. Исходники — `diagrams
 
 ```
 app
- └─→ <module>.adapter.web | persistence | storage | event | security
+ └─→ <module>.adapter.web | persistence | storage | ocr | event | security
         └─→ <module>.usecase.service / port
                ├─→ <module>.domain.model / service
                └─→ <module>.api            (лист)

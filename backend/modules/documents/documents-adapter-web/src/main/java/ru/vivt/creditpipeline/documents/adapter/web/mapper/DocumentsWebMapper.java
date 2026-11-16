@@ -7,8 +7,10 @@ import org.mapstruct.NullValuePropertyMappingStrategy;
 import org.mapstruct.ReportingPolicy;
 import ru.vivt.creditpipeline.api.model.DocumentDto;
 import ru.vivt.creditpipeline.api.model.DocumentType;
+import ru.vivt.creditpipeline.api.model.PassportRecognitionDto;
 import ru.vivt.creditpipeline.documents.domain.model.Document;
 import ru.vivt.creditpipeline.documents.domain.model.ProfileDocument;
+import ru.vivt.creditpipeline.documents.domain.model.RecognizedPassport;
 import ru.vivt.creditpipeline.documents.usecase.port.out.PresignedUrl;
 
 /**
@@ -41,6 +43,9 @@ public interface DocumentsWebMapper {
     @Mapping(target = "downloadUrlExpiresAt", source = "link.expiresAt")
     @Mapping(target = "sourceProfileDocumentId", ignore = true)
     DocumentDto toDto(ProfileDocument document, PresignedUrl link);
+
+    @Mapping(target = "confident", expression = "java(passport.confident())")
+    PassportRecognitionDto toDto(RecognizedPassport passport);
 
     default ru.vivt.creditpipeline.documents.domain.model.DocumentType toDomainType(DocumentType docType) {
         return docType == null

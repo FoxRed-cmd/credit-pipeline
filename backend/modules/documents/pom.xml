@@ -22,6 +22,7 @@
     <module>documents-usecase</module>
     <module>documents-adapter-persistence</module>
     <module>documents-adapter-storage</module>
+    <module>documents-adapter-ocr</module>
     <module>documents-adapter-web</module>
     <module>documents-adapter-event</module>
   </modules>
