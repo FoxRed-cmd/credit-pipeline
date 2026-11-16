@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -120,6 +121,20 @@ public class KeycloakIdentityAdmin implements IdentityAdmin {
                 .headers(headers -> headers.setBearerAuth(accessToken()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("enabled", enabled))
+                .retrieve()
+                .toBodilessEntity());
+    }
+
+    @Override
+    public void updateNames(UUID keycloakId, String firstName, String lastName) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("firstName", firstName);
+        body.put("lastName", lastName);
+        call(() -> http.put()
+                .uri(uri -> uri.path(adminBase + "/users/{id}").build(keycloakId))
+                .headers(headers -> headers.setBearerAuth(accessToken()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
                 .retrieve()
                 .toBodilessEntity());
     }

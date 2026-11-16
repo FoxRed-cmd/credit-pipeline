@@ -45,7 +45,13 @@ public class JwtCurrentUserProvider implements CurrentUserProvider {
         if (email.isBlank()) {
             throw new AccessDeniedException("В токене нет email");
         }
-        return new AuthenticatedUser(keycloakId, email, resolveRole(jwt.getClaimAsMap("realm_access")), authTime(jwt));
+        return new AuthenticatedUser(
+                keycloakId,
+                email,
+                resolveRole(jwt.getClaimAsMap("realm_access")),
+                authTime(jwt),
+                jwt.getClaimAsString("given_name"),
+                jwt.getClaimAsString("family_name"));
     }
 
     /** Keycloak кладёт {@code auth_time} числом секунд; без него step-up всегда требуется. */

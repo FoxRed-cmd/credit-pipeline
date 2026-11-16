@@ -62,6 +62,52 @@ class MeApiTest extends ApiIntegrationTest {
     }
 
     @Test
+    void clientWithoutProfileGetsNoClientRowAndNoProfileInMe() throws Exception {
+        UUID subject = UUID.randomUUID();
+        String email = "client-" + subject + "@example.com";
+
+        var me = get("/api/v1/me", tokenWithName(subject, email, "CLIENT", "Мария", "Петрова"));
+
+        assertThat(me.statusCode()).isEqualTo(200);
+        assertThat((Object) JsonPath.read(me.body(), "$.clientProfile")).isNull();
+        long userId = ((Number) JsonPath.read(me.body(), "$.id")).longValue();
+        assertThat(jdbc.queryForObject("select count(*) from clients.clients where user_id = ?", Long.class, userId))
+                .isZero();
+    }
+
+    @Test
+    void meShowsProfileNameWhileKeycloakStillHasTheOldOne() throws Exception {
+        UUID subject = UUID.randomUUID();
+        String email = "client-" + subject + "@example.com";
+        String token = tokenWithName(subject, email, "CLIENT", "Мария", "Петрова");
+        String profile = """
+                {
+                  "lastName": "Иванов",
+                  "firstName": "Иван",
+                  "birthDate": "1998-04-12",
+                  "phone": "+79001234567",
+                  "passportSeries": "1234",
+                  "passportNumber": "%s"
+                }
+                """.formatted(nextPassportNumber());
+
+        var saved = put("/api/v1/me/profile", token, profile);
+        assertThat(saved.statusCode())
+                .as("недоступный Keycloak не отменяет сохранение профиля")
+                .isEqualTo(200);
+
+        var me = get("/api/v1/me", token);
+
+        assertThat(me.statusCode())
+                .as("сбой синхронизации с Keycloak не ломает /me")
+                .isEqualTo(200);
+        assertThat((String) JsonPath.read(me.body(), "$.clientProfile.lastName"))
+                .isEqualTo("Иванов");
+        assertThat((String) JsonPath.read(me.body(), "$.clientProfile.firstName"))
+                .isEqualTo("Иван");
+    }
+
+    @Test
     void meSyncsChangedEmailFromToken() throws Exception {
         UUID subject = UUID.randomUUID();
         String oldEmail = "client-" + subject + "@example.com";

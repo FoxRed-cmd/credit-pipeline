@@ -117,6 +117,11 @@ class ListUsersServiceTest {
         }
 
         @Override
+        public void updateNames(UUID keycloakId, String firstName, String lastName) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public void assignRole(UUID keycloakId, Role role) {
             throw new UnsupportedOperationException();
         }

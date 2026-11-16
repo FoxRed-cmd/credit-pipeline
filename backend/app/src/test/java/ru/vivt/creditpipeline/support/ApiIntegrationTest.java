@@ -330,15 +330,46 @@ public abstract class ApiIntegrationTest {
 
     protected String token(String issuer, UUID subject, String email, String role, Instant authTime, Instant expiresAt)
             throws Exception {
-        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+        return sign(claims(issuer, subject, email, role, authTime, expiresAt, null, null));
+    }
+
+    /**
+     * Токен с {@code given_name}/{@code family_name}: так Keycloak отдаёт имя зарегистрированного
+     * клиента. Нужен, чтобы проверить расхождение claims и профиля банка.
+     */
+    protected String tokenWithName(UUID subject, String email, String role, String givenName, String familyName)
+            throws Exception {
+        Instant now = Instant.now();
+        return sign(claims(ISSUER, subject, email, role, now, now.plusSeconds(300), givenName, familyName));
+    }
+
+    private static JWTClaimsSet claims(
+            String issuer,
+            UUID subject,
+            String email,
+            String role,
+            Instant authTime,
+            Instant expiresAt,
+            String givenName,
+            String familyName) {
+        JWTClaimsSet.Builder claims = new JWTClaimsSet.Builder()
                 .issuer(issuer)
                 .subject(subject.toString())
                 .issueTime(Date.from(Instant.now()))
                 .expirationTime(Date.from(expiresAt))
                 .claim("email", email)
                 .claim("realm_access", Map.of("roles", List.of(role)))
-                .claim("auth_time", authTime.getEpochSecond())
-                .build();
+                .claim("auth_time", authTime.getEpochSecond());
+        if (givenName != null) {
+            claims.claim("given_name", givenName);
+        }
+        if (familyName != null) {
+            claims.claim("family_name", familyName);
+        }
+        return claims.build();
+    }
+
+    private static String sign(JWTClaimsSet claims) throws JOSEException {
         SignedJWT jwt = new SignedJWT(
                 new JWSHeader.Builder(JWSAlgorithm.RS256)
                         .keyID(SIGNING_KEY.getKeyID())
