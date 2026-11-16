@@ -1,42 +1,26 @@
 package ru.vivt.creditpipeline.notifications.adapter.mail;
 
-import jakarta.mail.MessagingException;
-import org.springframework.mail.MailPreparationException;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
-import ru.vivt.creditpipeline.notifications.adapter.mail.config.MailProperties;
 import ru.vivt.creditpipeline.notifications.usecase.port.out.EmailSender;
 
 /**
- * SMTP-реализация почтового шва: рендерит шаблон и отправляет HTML-письмо через Spring Mail.
- * Ошибки транспорта вылетают как runtime-исключения, их ловит outbox и превращает в
- * {@code FAILED} с паузой перед повтором.
+ * SMTP-реализация почтового шва: рендерит шаблон уведомления и отдаёт письмо общему
+ * отправщику. Ошибки транспорта вылетают как runtime-исключения, их ловит outbox и
+ * превращает в {@code FAILED} с паузой перед повтором.
  */
 @Component
 class SmtpEmailSender implements EmailSender {
 
-    private final JavaMailSender mailSender;
     private final NotificationEmailRenderer renderer;
-    private final MailProperties properties;
+    private final SmtpLetterSender letters;
 
-    SmtpEmailSender(JavaMailSender mailSender, NotificationEmailRenderer renderer, MailProperties properties) {
-        this.mailSender = mailSender;
+    SmtpEmailSender(NotificationEmailRenderer renderer, SmtpLetterSender letters) {
         this.renderer = renderer;
-        this.properties = properties;
+        this.letters = letters;
     }
 
     @Override
     public void send(EmailLetter letter) {
-        MimeMessageHelper message = new MimeMessageHelper(mailSender.createMimeMessage(), "UTF-8");
-        try {
-            message.setFrom(properties.from());
-            message.setTo(letter.to());
-            message.setSubject(letter.subject());
-            message.setText(renderer.render(letter), true);
-        } catch (MessagingException failure) {
-            throw new MailPreparationException("Не удалось собрать письмо для " + letter.to(), failure);
-        }
-        mailSender.send(message.getMimeMessage());
+        letters.send(letter.to(), letter.subject(), renderer.render(letter));
     }
 }
