@@ -23,6 +23,7 @@ import ru.vivt.creditpipeline.applications.api.error.DocumentsRequiredException;
 import ru.vivt.creditpipeline.applications.api.error.IdentityVerificationRequiredException;
 import ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException;
 import ru.vivt.creditpipeline.applications.api.error.OfferExpiredException;
+import ru.vivt.creditpipeline.clients.api.error.ProfileLockedException;
 import ru.vivt.creditpipeline.clients.api.error.ProfileRequiredException;
 import ru.vivt.creditpipeline.decision.api.error.ContractNotFoundException;
 import ru.vivt.creditpipeline.documents.api.error.DocumentNotFoundException;
@@ -81,6 +82,12 @@ class ApiExceptionHandler {
                 "Заполните профиль клиента, чтобы создавать заявки");
         problem.setProperty("profileUrl", "/profile");
         return response(problem);
+    }
+
+    @ExceptionHandler(ProfileLockedException.class)
+    ResponseEntity<ProblemDetail> profileLocked(ProfileLockedException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.CONFLICT, "/errors/profile-locked", "Профиль заблокирован", exception.getMessage()));
     }
 
     @ExceptionHandler(BorrowerProfileRequiredException.class)

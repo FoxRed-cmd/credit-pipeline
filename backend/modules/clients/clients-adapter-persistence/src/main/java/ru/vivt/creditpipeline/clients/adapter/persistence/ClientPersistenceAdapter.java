@@ -64,6 +64,7 @@ class ClientPersistenceAdapter implements ClientRepository {
         entity.setPassportSeries(client.passportSeries());
         entity.setPassportNumber(client.passportNumber());
         entity.setDocumentsVerifiedAt(client.documentsVerifiedAt());
+        entity.setProfileLockedAt(client.profileLockedAt());
         return mapper.toDomain(repository.saveAndFlush(entity));
     }
 }

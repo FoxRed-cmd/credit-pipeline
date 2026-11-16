@@ -64,6 +64,7 @@ class SubmitApplicationServiceTest {
             "1234",
             "567890",
             "**** 567890",
+            null,
             null);
     private final InMemoryClients clients = new InMemoryClients(client);
     private final InMemoryApplications applications = new InMemoryApplications();

@@ -19,7 +19,8 @@ public record ClientProfile(
         String passportSeries,
         String passportNumber,
         String passportMasked,
-        OffsetDateTime documentsVerifiedAt) {
+        OffsetDateTime documentsVerifiedAt,
+        OffsetDateTime profileLockedAt) {
 
     public String fullName() {
         StringBuilder name = new StringBuilder(lastName).append(' ').append(firstName);

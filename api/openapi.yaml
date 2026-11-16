@@ -1241,6 +1241,10 @@ components:
           type: string
           format: date-time
           description: Когда специалист проверил пакет документов; null — пакет ещё не проверяли.
+        profileLockedAt:
+          type: string
+          format: date-time
+          description: Когда профиль заблокирован после первого ручного решения; null — данные ещё можно менять.
       description: Клиент в карточке заявки; паспорт замаскирован.
     ClientProfileDto:
       type: object
@@ -1271,6 +1275,10 @@ components:
           type: string
           format: date-time
           description: Когда сотрудник проверил пакет документов; актуальность — 12 месяцев.
+        profileLockedAt:
+          type: string
+          format: date-time
+          description: 'Когда профиль заблокирован после первого ручного решения: ФИО, дата рождения и паспорт больше не меняются.'
       description: Профиль клиента — физического лица, подающего заявку.
     ConfirmIdentityRequest:
       type: object

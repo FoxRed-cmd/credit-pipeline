@@ -29,6 +29,7 @@ const ACTIONS: { value: string; label: string }[] = [
   { value: "IDENTITY_CODE_SENT", label: "Код подтверждения отправлен" },
   { value: "IDENTITY_CONFIRMED", label: "Личность подтверждена" },
   { value: "IDENTITY_FAILED", label: "Подтверждение личности не удалось" },
+  { value: "PROFILE_LOCKED", label: "Профиль заблокирован" },
 ];
 
 const ACTION_LABEL = new Map(ACTIONS.map((action) => [action.value, action.label]));

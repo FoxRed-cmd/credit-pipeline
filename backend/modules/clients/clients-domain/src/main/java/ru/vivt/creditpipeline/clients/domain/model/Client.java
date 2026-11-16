@@ -6,6 +6,10 @@ import java.time.OffsetDateTime;
 /**
  * Профиль клиента — физического лица. Ссылка на учётную запись хранится идентификатором:
  * учётные записи принадлежат соседнему модулю, и профиль не тянет его модель.
+ *
+ * <p>{@code profileLockedAt} — замок профиля (ADR 0022): после первого ручного решения
+ * специалиста ФИО, дата рождения и паспорт клиентом не меняются. Отметка не зависит от
+ * {@code documentsVerifiedAt}.
  */
 public record Client(
         Long id,
@@ -17,7 +21,8 @@ public record Client(
         String phone,
         String passportSeries,
         String passportNumber,
-        OffsetDateTime documentsVerifiedAt) {
+        OffsetDateTime documentsVerifiedAt,
+        OffsetDateTime profileLockedAt) {
 
     public String fullName() {
         StringBuilder name = new StringBuilder(lastName).append(' ').append(firstName);
@@ -45,6 +50,7 @@ public record Client(
                 newPhone,
                 newPassportSeries,
                 newPassportNumber,
-                documentsVerifiedAt);
+                documentsVerifiedAt,
+                profileLockedAt);
     }
 }
