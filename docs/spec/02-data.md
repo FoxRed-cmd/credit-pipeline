@@ -1,16 +1,22 @@
 # Спецификация 02. Модель данных
 
-Выводится из [`01-domain.md`](01-domain.md). 15 бизнес-таблиц в целевой модели и
-отдельная инфраструктурная таблица outbox команд `pipeline.workflow_commands` (ADR
+Выводится из [`01-domain.md`](01-domain.md); термины — [GLOSSARY.md](../../GLOSSARY.md).
+18 бизнес-таблиц в целевой модели и отдельная инфраструктурная таблица outbox команд
+`pipeline.workflow_commands` (ADR
 [0018](../adr/0018-temporal-for-pipeline-orchestration.md)), PostgreSQL 16, миграции
 Flyway по схемам модулей (ADR
-[0017](../adr/0017-maven-modules-and-schema-per-module.md)). Созданы все 15 бизнес-таблиц;
-`credit_contracts` появилась вместе с договорами, `identity_verifications` — тикетом 20.
-В плане (п. 5.3) значилось 11 таблиц: добавлены `interest_rates` (ставки по скоринговому
-диапазону), `scoring_runs` (история расчётов, нужна из-за перезапуска скоринга),
-`notification_deliveries` (outbox почтовых отправлений с повторами) и
-`identity_verifications` (подтверждение личности перед подписанием) — это пойдёт в раздел 7
-ПЗ «Корректировка проекта» как фактическое уточнение модели.
+[0017](../adr/0017-maven-modules-and-schema-per-module.md)). Созданы все 18 бизнес-таблиц;
+`credit_contracts` появилась вместе с договорами, `identity_verifications` — тикетом 20,
+`profile_documents` — личной библиотекой документов, `pending_email_changes` и
+`transactional_emails` — сменой почты. В плане (п. 5.3) значилось 11 таблиц: добавлены
+`interest_rates` (ставки по скоринговому диапазону), `scoring_runs` (история расчётов, нужна
+из-за перезапуска скоринга), `notification_deliveries` (outbox почтовых отправлений с
+повторами), `profile_documents` (личная библиотека), `pending_email_changes` (ожидание смены
+почты), `transactional_emails` (письма подтверждения) и `identity_verifications`
+(подтверждение личности перед подписанием) — это пойдёт в раздел 7 ПЗ «Корректировка
+проекта» как фактическое уточнение модели. Транзакционные письма (`transactional_emails`) —
+отдельная очередь, а не «Уведомление»: в личный список они не попадают (ADR
+[0023](../adr/0023-email-change-with-step-up.md)).
 
 ## 1. Обзор
 
@@ -33,13 +39,17 @@ Flyway по схемам модулей (ADR
 | 15  | `identity_verifications`     | `identity_verification` | `identity-verification` | подтверждения личности перед подписанием | создана |
 | 16  | `workflow_commands`          | `pipeline`              | `pipeline`              | outbox команд воркфлоу и повторы         | создана |
 | 17  | `profile_documents`          | `documents`             | `documents`             | личная библиотека документов клиента     | создана |
+| 18  | `pending_email_changes`      | `accounts`              | `accounts`              | ожидающие подтверждения смены почты      | создана |
+| 19  | `transactional_emails`       | `notifications`         | `notifications`         | транзакционные письма вне списка уведомлений | создана |
 
 Связи логические: `users 1—1 clients`, `users 1—1 employees`,
 `clients 1—N credit_applications`, `credit_applications 1—1 borrower_profiles`,
 `1—N application_documents`, `users 1—N profile_documents`, `1—N scoring_runs`, `1—N credit_decisions`,
 `1—1 credit_contracts`, `1—N application_status_history`, `users 1—N notifications`,
 `notifications 1—N notification_deliveries`, `users 1—N audit_log`,
-`clients 1—N identity_verifications`, `credit_applications 1—N identity_verifications`.
+`clients 1—N identity_verifications`, `credit_applications 1—N identity_verifications`,
+`users 1—N pending_email_changes` (активное ожидание — одно). `transactional_emails` не связана
+с `users` и `notifications`: это очередь писем, у которых нет строки уведомления.
 Между схемами внешних ключей нет: ссылки хранятся идентификаторами и проверяются
 сервисами. Внутри одной схемы FK остаются.
 
@@ -74,13 +84,26 @@ Flyway по схемам модулей (ADR
 | `phone`                   | `VARCHAR(20)`  | NOT NULL                                                                  |
 | `passport_series`         | `CHAR(4)`      | NOT NULL                                                                  |
 | `passport_number`         | `CHAR(6)`      | NOT NULL                                                                  |
-| `documents_verified_at`   | `TIMESTAMPTZ`  | NULL — когда сотрудник проверил пакет документов; актуальность 12 месяцев |
+| `documents_verified_at`   | `TIMESTAMPTZ`  | NULL — когда сотрудник проверил текущий набор документов; актуальность 12 месяцев |
+| `documents_changed_at`    | `TIMESTAMPTZ`  | NULL — когда набор обязательных документов последний раз менялся          |
+| `profile_locked_at`       | `TIMESTAMPTZ`  | NULL — когда профиль заблокирован после первого ручного решения           |
 
 UNIQUE (`passport_series`, `passport_number`). Паспортные данные — персональные данные,
 поэтому в API они маскируются (`**** 123456`) для всех, кроме владельца и специалиста.
-`documents_verified_at` выставляется при ручном одобрении заявки и является условием
-автоодобрения следующей заявки этого клиента. `phone` — единственный канал подтверждения
-личности перед подписанием, поэтому он обязателен и меняется только через профиль.
+`documents_verified_at` выставляется при **любом** ручном решении специалиста — и при
+одобрении, и при отказе (ADR
+[0024](../adr/0024-document-verification-resets-on-change.md)); автоотказ проверку не ставит.
+Это дата проверки, а не замок профиля. Документы считаются актуальными (`documentsCurrent`),
+если проверка есть, набор не менялся после неё (`documents_changed_at IS NULL` или не позже
+`documents_verified_at`) и прошло не больше 12 месяцев. Только по такому набору возможно
+автоодобрение следующей заявки.
+
+`profile_locked_at` — независимая от проверки отметка замка (ADR
+[0022](../adr/0022-permanent-profile-lock.md), миграция `V2001`): после неё клиент не может
+менять ФИО, дату рождения и паспорт, но телефон и почта остаются доступными. Замок не
+снимается ни истечением 12 месяцев, ни изменением набора документов. `phone` — единственный
+канал подтверждения личности перед подписанием, поэтому он обязателен и меняется только через
+профиль.
 
 ### 2.3. `accounts.employees`
 
@@ -179,11 +202,19 @@ CHECK: `employment_type = 'UNEMPLOYED' OR employment_start_date IS NOT NULL`.
 | `size_bytes`  | `INTEGER`      | NOT NULL, CHECK 1…10 485 760                                                 |
 | `storage_key` | `VARCHAR(255)` | NOT NULL, UNIQUE — ключ объекта `profiles/<userId>/...` в MinIO              |
 | `uploaded_at` | `TIMESTAMPTZ`  | NOT NULL                                                                     |
+| `content_sha256` | `CHAR(64)` | NULL — SHA-256 содержимого (`V4002`); у строк, загруженных до миграции, пусто |
 
 Индекс: (`user_id`). Клиент загружает паспорт и справки один раз в профиль; при создании
 заявки документы копируются в `application_documents` (объект копируется в хранилище,
 метаданные связываются через `source_profile_document_id`). Копия живёт независимо от
 профиля: удаление файла из библиотеки не ломает уже отправленную заявку.
+
+`content_sha256` считается при загрузке и служит для двух правил: повторная загрузка того же
+файла не считается изменением набора документов, а дедупликация при переносе документа из
+заявки ищет совпадение по (`user_id`, `doc_type`, `content_sha256`) (ADR
+[0024](../adr/0024-document-verification-resets-on-change.md)). Колонка nullable, чтобы
+существующие строки не ломались: правило «изменилось / не изменилось» для них опирается на
+факт новой загрузки.
 
 ### 2.7. `scoring.scoring_runs`
 
@@ -317,7 +348,7 @@ JPA-связью с `accounts.users`: история должна читатьс
 | ------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `id`          | `BIGSERIAL`   | PK                                                                                                                                                                                                     |
 | `actor_id`    | `BIGINT`      | NULL, ссылка на `accounts.users` без FK                                                                                                                                                                |
-| `action`      | `VARCHAR(48)` | NOT NULL, CHECK IN (`LOGIN`, `LOGOUT`, `CREATE`, `UPDATE`, `DELETE`, `STATUS_CHANGE`, `DECISION`, `SIGN`, `DECLINE`, `EXPIRE`, `ISSUE`, `IDENTITY_CODE_SENT`, `IDENTITY_CONFIRMED`, `IDENTITY_FAILED`) |
+| `action`      | `VARCHAR(48)` | NOT NULL, CHECK IN (`LOGIN`, `LOGOUT`, `CREATE`, `UPDATE`, `DELETE`, `STATUS_CHANGE`, `DECISION`, `SIGN`, `DECLINE`, `EXPIRE`, `ISSUE`, `IDENTITY_CODE_SENT`, `IDENTITY_CONFIRMED`, `IDENTITY_FAILED`, `PROFILE_LOCKED`) |
 | `entity_type` | `VARCHAR(48)` | NOT NULL                                                                                                                                                                                               |
 | `entity_id`   | `BIGINT`      | NULL                                                                                                                                                                                                   |
 | `details`     | `JSONB`       | NULL                                                                                                                                                                                                   |
@@ -325,6 +356,13 @@ JPA-связью с `accounts.users`: история должна читатьс
 
 Индексы: (`created_at` DESC), (`actor_id`). Аудит отвечает на три вопроса: кто, что и над
 чем сделал; содержимое — в `details`.
+
+Новое действие `PROFILE_LOCKED` добавлено миграцией `V8001`: оно фиксируется в момент, когда
+ручное решение специалиста впервые поставило замок профиля (ADR
+[0022](../adr/0022-permanent-profile-lock.md)); в `details` — актор, номер заявки и решение.
+Повторные решения, когда замок уже стоит, новой записи не создают. Отдельных действий для
+смены почты и распознавания паспорта нет: это операции над учётной записью и документом, а не
+новые виды аудита.
 
 ### 2.13. `decision.interest_rates`
 
@@ -429,6 +467,55 @@ SHA-256 здесь недостаточен: у шестизначного ко�
 `DEAD`. Гарантия — at-least-once: повторная команда идемпотентна благодаря фиксированному
 `Workflow ID`, `REJECT_DUPLICATE` и сигналу, который лишь будит воркфлоу.
 
+### 2.17. `accounts.pending_email_changes`
+
+Ожидание подтверждения нового адреса (ADR
+[0023](../adr/0023-email-change-with-step-up.md), миграция `V1001`). Строка создаётся
+запросом `POST /me/email`; до перехода по ссылке действует прежний адрес из `users.email`.
+
+| Поле         | Тип            | Ограничения                                                          |
+| ------------ | -------------- | -------------------------------------------------------------------- |
+| `id`         | `BIGSERIAL`    | PK                                                                   |
+| `user_id`    | `BIGINT`       | NOT NULL, FK → `accounts.users` (внутри схемы)                       |
+| `new_email`  | `VARCHAR(255)` | NOT NULL — будущий адрес и логин                                     |
+| `token_hash` | `CHAR(64)`     | NOT NULL, UNIQUE — HMAC-SHA256 токена с серверным секретом           |
+| `expires_at` | `TIMESTAMPTZ`  | NOT NULL — ссылка живёт 24 часа                                      |
+| `used_at`    | `TIMESTAMPTZ`  | NULL — когда токен использован или ожидание заменено новым запросом  |
+| `created_at` | `TIMESTAMPTZ`  | NOT NULL                                                             |
+
+Частичный UNIQUE (`user_id`) WHERE `used_at IS NULL` держит одно активное ожидание на
+пользователя: новый запрос закрывает предыдущий. Уникальность `token_hash` не даёт двум
+ожиданиям получить один токен. Использованные строки не удаляются, чтобы повторный переход по
+ссылке давал `410 /errors/email-change-token-used`, а не «не найдено». Индекс
+(`user_id`, `used_at` DESC) обслуживает выборку ожидания. Сам токен в базе не хранится —
+только HMAC с секретом приложения (`APP_EMAIL_CHANGE_SECRET`), поэтому по дампу его не
+подобрать.
+
+### 2.18. `notifications.transactional_emails`
+
+Очередь транзакционных писем (ADR [0023](../adr/0023-email-change-with-step-up.md), миграция
+`V5001`): подтверждение нового адреса и уведомление на старый. Это не «Уведомление»: строки в
+`notifications.notifications` нет, в личном списке письмо не появляется, а `notification_id`
+в `notification_deliveries` обязателен, поэтому понадобилась отдельная очередь.
+
+| Поле              | Тип            | Ограничения                                                                 |
+| ----------------- | -------------- | --------------------------------------------------------------------------- |
+| `id`              | `BIGSERIAL`    | PK                                                                          |
+| `recipient`       | `VARCHAR(255)` | NOT NULL — адрес получателя                                                 |
+| `template`        | `VARCHAR(40)`  | NOT NULL, CHECK IN (`EMAIL_CHANGE_CONFIRMATION`, `EMAIL_CHANGED_NOTICE`)    |
+| `parameters`      | `TEXT`         | NOT NULL — JSON-параметры шаблона, включая токен подтверждения               |
+| `status`          | `VARCHAR(16)`  | NOT NULL, DEFAULT `PENDING`, CHECK IN (`PENDING`, `SENDING`, `SENT`, `FAILED`, `DEAD`) |
+| `attempts`        | `SMALLINT`     | NOT NULL, DEFAULT 0                                                         |
+| `next_attempt_at` | `TIMESTAMPTZ`  | NOT NULL, DEFAULT `now()`                                                   |
+| `last_error`      | `TEXT`         | NULL                                                                        |
+| `sent_at`         | `TIMESTAMPTZ`  | NULL                                                                        |
+| `created_at`      | `TIMESTAMPTZ`  | NOT NULL                                                                    |
+
+Индекс: (`status`, `next_attempt_at`) — по нему шедуллер забирает пачку через
+`SELECT … FOR UPDATE SKIP LOCKED`, как и для `notification_deliveries` (ADR
+[0011](../adr/0011-email-outbox-with-retries.md)). Шаблоны лежат в
+`notifications/mail/transactional/`, retry-политика повторяет доставки уведомлений.
+
 ## 3. Миграции и демо-данные
 
 Миграции лежат в `<module>-adapter-persistence/src/main/resources/db/migration/<module>/`
@@ -441,20 +528,27 @@ SHA-256 здесь недостаточен: у шестизначного ко�
 | Миграция                                  | Модуль                  | Схема                   | Содержимое                                                                                                                             |
 | ----------------------------------------- | ----------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `V1000__accounts_schema.sql`              | `accounts`              | `accounts`              | `CREATE SCHEMA`; `users`, `employees`; FK внутри схемы                                                                                 |
+| `V1001__pending_email_changes.sql`        | `accounts`              | `accounts`              | `pending_email_changes`; частичный UNIQUE активного ожидания; FK → `users`                                                              |
 | `V2000__clients_schema.sql`               | `clients`               | `clients`               | `CREATE SCHEMA`; `clients`; `user_id` без FK                                                                                           |
+| `V2001__profile_lock.sql`                 | `clients`               | `clients`               | `profile_locked_at` — замок профиля (ADR 0022)                                                                                         |
+| `V2002__documents_changed_at.sql`         | `clients`               | `clients`               | `documents_changed_at` — момент последнего изменения набора документов (ADR 0024)                                                      |
 | `V3000__applications_schema.sql`          | `applications`          | `applications`          | `CREATE SCHEMA`; последовательность номеров, `credit_applications`, `borrower_profiles`, `application_status_history`; FK внутри схемы |
 | `V3001__application_scoring_snapshot.sql` | `applications`          | `applications`          | `current_pdn`, `current_rate`, `monthly_payment` в `credit_applications`                                                               |
 | `V3002__application_decision_mode.sql`    | `applications`          | `applications`          | `decision_mode` в `credit_applications`                                                                                                |
 | `V3003__application_version.sql`          | `applications`          | `applications`          | `version` в `credit_applications` (оптимистичная блокировка)                                                                           |
 | `V4000__documents_schema.sql`             | `documents`             | `documents`             | `CREATE SCHEMA`; `application_documents` без cross-schema FK                                                                           |
+| `V4001__profile_documents.sql`            | `documents`             | `documents`             | `profile_documents`; `application_documents.source_profile_document_id` + частичный UNIQUE                                             |
+| `V4002__profile_document_content_hash.sql` | `documents`            | `documents`             | `profile_documents.content_sha256` (nullable) — хеш содержимого для правила изменения набора                                          |
 | `V5000__notifications_schema.sql`         | `notifications`         | `notifications`         | `CREATE SCHEMA`; `notifications`, `notification_deliveries`; FK внутри схемы                                                           |
+| `V5001__transactional_emails.sql`         | `notifications`         | `notifications`         | `transactional_emails` — отдельная очередь писем подтверждения почты, без строки уведомления                                          |
 | `V6000__scoring_schema.sql`               | `scoring`               | `scoring`               | `CREATE SCHEMA`; `scoring_runs` без cross-schema FK                                                                                    |
 | `V6001__scoring_recommendation.sql`       | `scoring`               | `scoring`               | `recommendation`, `recommendation_reason` в `scoring_runs`                                                                             |
 | `V7000__decision_schema.sql`              | `decision`              | `decision`              | `CREATE SCHEMA`; `credit_decisions`, `interest_rates` и ставки по диапазонам                                                           |
+| `V7001__credit_contracts.sql`             | `decision`              | `decision`              | `credit_contracts` — договоры из одобренного решения; график не хранится                                                              |
 | `V8000__audit_schema.sql`                 | `audit`                 | `audit`                 | `CREATE SCHEMA`; `audit_log`                                                                                                           |
+| `V8001__profile_locked_action.sql`        | `audit`                 | `audit`                 | действие `PROFILE_LOCKED` в CHECK `audit_log.action`                                                                                   |
 | `V9000__identity_verification_schema.sql` | `identity-verification` | `identity_verification` | `CREATE SCHEMA`; `identity_verifications` без cross-schema FK                                                                          |
 | `V10000__workflow_commands.sql`           | `pipeline`              | `pipeline`              | `CREATE SCHEMA`; `workflow_commands` — outbox команд Temporal; `application_id` без FK                                                 |
-| `V4001__profile_documents.sql`           | `documents`             | `documents`             | `profile_documents`; `application_documents.source_profile_document_id` + частичный UNIQUE                                             |
 
 Правила:
 
@@ -510,3 +604,12 @@ SQL-сида в репозитории нет: `V2__seed.sql` не сущест�
     вычисление из `id`: номер нужен в реестре, ссылках и договоре и не должен меняться.
 11. `requires_coapproval` удалено из модели: сценария второго согласующего в курсовой нет,
     мёртвое поле только путало бы описание решения.
+12. Проверка документов и замок профиля хранятся разными колонками (`documents_verified_at` и
+    `profile_locked_at`): у них разные правила и сроки, а совмещение сделало бы невозможным
+    «заблокирован, но документы не проверены» (ADR 0022, 0024).
+13. Изменение набора документов определяется по `documents_changed_at` и хешу содержимого
+    `profile_documents.content_sha256`, а не по имени файла: повторная загрузка того же файла
+    не должна сбрасывать проверку (ADR 0024).
+14. Ожидание смены почты — отдельная таблица с частичным UNIQUE активной записи и хешем
+    токена; транзакционные письма — отдельная очередь `transactional_emails`, потому что
+    `notification_deliveries` требует видимой строки уведомления (ADR 0023).
