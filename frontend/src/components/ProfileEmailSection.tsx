@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useSearchParams } from "react-router-dom";
 import { z } from "zod";
@@ -48,10 +48,20 @@ interface ProfileEmailSectionProps {
 export function ProfileEmailSection({ email, pendingEmail }: ProfileEmailSectionProps) {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [editing, setEditing] = useState(false);
+  // Возврат из step-up приходит с ?email=change: форма открывается сразу при монтировании.
+  // Параметр не сбрасывается в эффекте: StrictMode монтирует компонент дважды, и очистка URL
+  // в первом проходе оставила бы второй проход без формы (пользователь видел бы, что шаг
+  // «ничего не сделал»). URL очищается, когда форма закрывается или письмо запрошено.
+  const reopenedAfterStepUp = searchParams.get(STEP_UP_PARAM) === STEP_UP_VALUE;
+  const [editing, setEditing] = useState(() => reopenedAfterStepUp && !needsStepUp());
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [cancelled, setCancelled] = useState(false);
-  const autoOpened = useRef(false);
+
+  const clearStepUpParam = () => {
+    if (reopenedAfterStepUp) {
+      setSearchParams({}, { replace: true });
+    }
+  };
 
   const {
     register,
@@ -82,6 +92,7 @@ export function ProfileEmailSection({ email, pendingEmail }: ProfileEmailSection
       setCancelled(false);
       setEditing(false);
       reset(EMPTY_FORM);
+      clearStepUpParam();
       rememberPending(pending);
     },
     onError: async (error) => {
@@ -126,21 +137,8 @@ export function ProfileEmailSection({ email, pendingEmail }: ProfileEmailSection
     setEditing(false);
     setProblem(null);
     reset(EMPTY_FORM);
+    clearStepUpParam();
   };
-
-  useEffect(() => {
-    if (searchParams.get(STEP_UP_PARAM) !== STEP_UP_VALUE || autoOpened.current) {
-      return;
-    }
-    autoOpened.current = true;
-    setSearchParams({}, { replace: true });
-    if (needsStepUp()) {
-      return;
-    }
-    // setTimeout выводит установку состояния из тела эффекта: lint запрещает синхронный setState.
-    const timer = window.setTimeout(() => setEditing(true), 0);
-    return () => window.clearTimeout(timer);
-  }, [searchParams, setSearchParams]);
 
   return (
     <div className="stack">

@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { StrictMode } from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -32,15 +33,21 @@ function problemResponse(status: number, body: Record<string, unknown>): Respons
   } as unknown as Response;
 }
 
-function setup(props: { email: string; pendingEmail?: PendingEmailDto }) {
+function setup(
+  props: { email: string; pendingEmail?: PendingEmailDto },
+  options: { initialEntries?: string[]; strict?: boolean } = {},
+) {
   const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
-  const tree = (next: { email: string; pendingEmail?: PendingEmailDto }) => (
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
-        <ProfileEmailSection {...next} />
-      </MemoryRouter>
-    </QueryClientProvider>
-  );
+  const tree = (next: { email: string; pendingEmail?: PendingEmailDto }) => {
+    const content = (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={options.initialEntries}>
+          <ProfileEmailSection {...next} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    return options.strict ? <StrictMode>{content}</StrictMode> : content;
+  };
   const view = render(tree(props));
   return { ...view, rerender: (next: typeof props) => view.rerender(tree(next)) };
 }
@@ -75,6 +82,16 @@ describe("ProfileEmailSection", () => {
     await user.click(screen.getByRole("button", { name: "Изменить" }));
 
     expect(stepUp).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Отправить ссылку" })).not.toBeNull();
+  });
+
+  it("после step-up открывает форму по параметру email=change (в том числе в StrictMode)", () => {
+    vi.mocked(needsStepUp).mockReturnValue(false);
+    setup(
+      { email: "old@example.com" },
+      { initialEntries: ["/profile?email=change"], strict: true },
+    );
+
     expect(screen.getByRole("button", { name: "Отправить ссылку" })).not.toBeNull();
   });
 
