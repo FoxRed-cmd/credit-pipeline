@@ -212,6 +212,19 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
     </span>
   );
 
+  // Замок профиля и проверенность документов — независимые отметки (ADR 0022, 0024).
+  const profileBadge = client.profileLockedAt ? (
+    <span className="badge badge--warn">
+      <span className="badge__dot" aria-hidden="true" />
+      профиль заблокирован {formatDate(client.profileLockedAt)}
+    </span>
+  ) : (
+    <span className="badge badge--neutral">
+      <span className="badge__dot" aria-hidden="true" />
+      не заблокирован
+    </span>
+  );
+
   const contractBadge = contract ? (
     contract.signedAt ? (
       <span className="badge badge--ok">
@@ -596,6 +609,8 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
               <dd className="mono">{client.passportMasked}</dd>
               <dt>Документы</dt>
               <dd>{documentsBadge}</dd>
+              <dt>Профиль</dt>
+              <dd>{profileBadge}</dd>
             </dl>
 
             <div className="section-label" style={{ marginTop: "var(--space-5)" }}>

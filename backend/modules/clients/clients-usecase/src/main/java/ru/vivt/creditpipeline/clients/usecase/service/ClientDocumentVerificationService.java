@@ -43,6 +43,7 @@ public class ClientDocumentVerificationService implements ClientDocumentVerifica
                 client.phone(),
                 client.passportSeries(),
                 client.passportNumber(),
-                verifiedAt);
+                verifiedAt,
+                client.profileLockedAt());
     }
 }

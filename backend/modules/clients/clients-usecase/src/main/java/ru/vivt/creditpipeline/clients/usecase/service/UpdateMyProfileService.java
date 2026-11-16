@@ -1,11 +1,13 @@
 package ru.vivt.creditpipeline.clients.usecase.service;
 
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.vivt.creditpipeline.accounts.api.model.CurrentUser;
 import ru.vivt.creditpipeline.accounts.api.model.Role;
 import ru.vivt.creditpipeline.accounts.api.port.CurrentUserQuery;
+import ru.vivt.creditpipeline.clients.api.error.ProfileLockedException;
 import ru.vivt.creditpipeline.clients.domain.model.Client;
 import ru.vivt.creditpipeline.clients.usecase.command.UpdateClientProfileCommand;
 import ru.vivt.creditpipeline.clients.usecase.port.in.UpdateMyProfile;
@@ -43,6 +45,7 @@ public class UpdateMyProfileService implements UpdateMyProfile {
 
         UpdateClientProfileCommand normalized = normalized(command);
         Client current = clients.findByUserId(account.id()).orElse(null);
+        assertLockedFieldsUnchanged(normalized, current);
         assertPassportIsFree(normalized, current);
 
         Client candidate = current == null
@@ -56,6 +59,7 @@ public class UpdateMyProfileService implements UpdateMyProfile {
                         normalized.phone(),
                         normalized.passportSeries(),
                         normalized.passportNumber(),
+                        null,
                         null)
                 : current.withProfile(
                         normalized.lastName(),
@@ -66,6 +70,26 @@ public class UpdateMyProfileService implements UpdateMyProfile {
                         normalized.passportSeries(),
                         normalized.passportNumber());
         return clients.save(candidate);
+    }
+
+    /**
+     * Замок профиля (ADR 0022): после первого ручного решения специалиста ФИО, дата рождения
+     * и паспорт не меняются. Телефон остаётся доступным. Проверка идёт до любых записей,
+     * поэтому отклонённая попытка не портит профиль.
+     */
+    private static void assertLockedFieldsUnchanged(UpdateClientProfileCommand command, Client current) {
+        if (current == null || current.profileLockedAt() == null) {
+            return;
+        }
+        boolean changed = !Objects.equals(current.lastName(), command.lastName())
+                || !Objects.equals(current.firstName(), command.firstName())
+                || !Objects.equals(current.middleName(), command.middleName())
+                || !Objects.equals(current.birthDate(), command.birthDate())
+                || !Objects.equals(current.passportSeries(), command.passportSeries())
+                || !Objects.equals(current.passportNumber(), command.passportNumber());
+        if (changed) {
+            throw new ProfileLockedException();
+        }
     }
 
     private void assertPassportIsFree(UpdateClientProfileCommand command, Client current) {

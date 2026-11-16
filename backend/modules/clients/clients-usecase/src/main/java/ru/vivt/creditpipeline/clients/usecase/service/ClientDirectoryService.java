@@ -94,6 +94,7 @@ public class ClientDirectoryService implements ClientDirectory {
                 client.passportSeries(),
                 client.passportNumber(),
                 PassportMasker.mask(client.passportNumber()),
-                client.documentsVerifiedAt());
+                client.documentsVerifiedAt(),
+                client.profileLockedAt());
     }
 }

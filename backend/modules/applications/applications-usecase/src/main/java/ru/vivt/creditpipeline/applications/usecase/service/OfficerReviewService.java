@@ -2,6 +2,7 @@ package ru.vivt.creditpipeline.applications.usecase.service;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.context.ApplicationEventPublisher;
@@ -26,10 +27,13 @@ import ru.vivt.creditpipeline.applications.domain.service.ApplicationTransitions
 import ru.vivt.creditpipeline.applications.usecase.port.in.RequestDocumentsUseCase;
 import ru.vivt.creditpipeline.applications.usecase.port.out.CreditApplicationRepository;
 import ru.vivt.creditpipeline.applications.usecase.port.out.StatusHistoryRepository;
+import ru.vivt.creditpipeline.audit.api.model.AuditAction;
+import ru.vivt.creditpipeline.audit.api.model.AuditEntry;
 import ru.vivt.creditpipeline.audit.api.port.AuditRecorder;
 import ru.vivt.creditpipeline.clients.api.model.ClientProfile;
 import ru.vivt.creditpipeline.clients.api.port.ClientDirectory;
 import ru.vivt.creditpipeline.clients.api.port.ClientDocumentVerification;
+import ru.vivt.creditpipeline.clients.api.port.ClientProfileLock;
 import ru.vivt.creditpipeline.sharedkernel.ForbiddenOperationException;
 
 /**
@@ -45,6 +49,7 @@ public class OfficerReviewService implements RequestDocumentsUseCase, OfficerRev
     private final ApplicationAccessService access;
     private final ClientDirectory clients;
     private final ClientDocumentVerification clientDocuments;
+    private final ClientProfileLock profileLocks;
     private final CreditApplicationRepository applications;
     private final StatusHistoryRepository history;
     private final ApplicationEventPublisher events;
@@ -56,6 +61,7 @@ public class OfficerReviewService implements RequestDocumentsUseCase, OfficerRev
             ApplicationAccessService access,
             ClientDirectory clients,
             ClientDocumentVerification clientDocuments,
+            ClientProfileLock profileLocks,
             CreditApplicationRepository applications,
             StatusHistoryRepository history,
             ApplicationEventPublisher events,
@@ -65,6 +71,7 @@ public class OfficerReviewService implements RequestDocumentsUseCase, OfficerRev
         this.access = access;
         this.clients = clients;
         this.clientDocuments = clientDocuments;
+        this.profileLocks = profileLocks;
         this.applications = applications;
         this.history = history;
         this.events = events;
@@ -124,6 +131,25 @@ public class OfficerReviewService implements RequestDocumentsUseCase, OfficerRev
             events.publishEvent(new ApplicationDecisionMadeEvent(
                     saved.id(), saved.clientId(), saved.number(), false, false, decision.reason()));
         }
+        // Ручное решение — и одобрение, и отказ — означает, что человек посмотрел документы:
+        // профиль получает постоянный замок (ADR 0022). Автоотказ сюда не попадает.
+        lockProfile(saved, decision);
+    }
+
+    private void lockProfile(CreditApplication application, ManualDecision decision) {
+        if (!profileLocks.lockProfile(application.clientId(), OffsetDateTime.now(clock))) {
+            return;
+        }
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("actor", decision.decidedByEmail());
+        details.put("applicationNumber", application.number());
+        details.put("decision", decision.approved() ? "APPROVED" : "REJECTED");
+        audit.record(new AuditEntry(
+                decision.decidedByUserId(),
+                AuditAction.PROFILE_LOCKED,
+                "ClientProfile",
+                application.clientId(),
+                details));
     }
 
     private CreditApplication transition(

@@ -78,6 +78,7 @@ class ClientDirectoryServiceTest {
                 "+79990000000",
                 "1234",
                 passportNumber,
+                null,
                 null);
     }
 

@@ -119,6 +119,7 @@ interface MaskedInputProps {
   autoComplete?: string;
   placeholder?: string;
   invalid?: boolean;
+  disabled?: boolean;
 }
 
 /** Маска телефона и паспорта с сохранением позиции каретки. */
@@ -133,6 +134,7 @@ function MaskedInput({
   autoComplete,
   placeholder,
   invalid,
+  disabled,
 }: MaskedInputProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const pendingDigits = useRef<number | null>(null);
@@ -157,6 +159,7 @@ function MaskedInput({
       autoComplete={autoComplete}
       placeholder={placeholder}
       aria-invalid={invalid}
+      disabled={disabled}
       value={value}
       onBlur={onBlur}
       onChange={(event) => {
@@ -253,6 +256,8 @@ export function ProfilePage() {
   }
 
   const verifiedAt = profile?.documentsVerifiedAt;
+  // Замок профиля и проверенность документов — независимые отметки (ADR 0022, 0024).
+  const locked = Boolean(profile?.profileLockedAt);
 
   return (
     <>
@@ -265,6 +270,17 @@ export function ProfilePage() {
         <div className="mb-4">
           <Notice variant="ok" title="Профиль сохранён">
             <p>Новые данные уже подставятся в следующую заявку и договор.</p>
+          </Notice>
+        </div>
+      ) : null}
+
+      {locked ? (
+        <div className="mb-4">
+          <Notice variant="warn" title="Профиль заблокирован, изменения — через банк">
+            <p>
+              ФИО, дату рождения и паспорт проверил сотрудник банка, поэтому изменить их здесь
+              нельзя. Телефон по-прежнему можно менять самостоятельно.
+            </p>
           </Notice>
         </div>
       ) : null}
@@ -320,6 +336,7 @@ export function ProfilePage() {
                     className="input"
                     autoComplete="family-name"
                     aria-invalid={Boolean(errors.lastName)}
+                    disabled={locked}
                     {...register("lastName")}
                   />
                 </Field>
@@ -330,6 +347,7 @@ export function ProfilePage() {
                     className="input"
                     autoComplete="given-name"
                     aria-invalid={Boolean(errors.firstName)}
+                    disabled={locked}
                     {...register("firstName")}
                   />
                 </Field>
@@ -340,6 +358,7 @@ export function ProfilePage() {
                     className="input"
                     autoComplete="additional-name"
                     aria-invalid={Boolean(errors.middleName)}
+                    disabled={locked}
                     {...register("middleName")}
                   />
                 </Field>
@@ -358,6 +377,7 @@ export function ProfilePage() {
                     min={isoDateYearsAgo(70)}
                     max={isoDateYearsAgo(18)}
                     aria-invalid={Boolean(errors.birthDate)}
+                    disabled={locked}
                     {...register("birthDate")}
                   />
                 </Field>
@@ -406,6 +426,7 @@ export function ProfilePage() {
                         autoComplete="off"
                         placeholder="4508 123456"
                         invalid={Boolean(errors.passport)}
+                        disabled={locked}
                         value={field.value}
                         onBlur={field.onBlur}
                         onChange={field.onChange}
@@ -433,6 +454,40 @@ export function ProfilePage() {
         </div>
 
         <aside className="stack">
+          <div className="panel">
+            <div className="panel__head">
+              <div className="panel__title">Профиль</div>
+            </div>
+            <div className="panel__body">
+              {locked ? (
+                <>
+                  <div className="ds-row">
+                    <span className="badge badge--warn">
+                      <span className="badge__dot" aria-hidden="true" />
+                      Заблокирован
+                    </span>
+                  </div>
+                  <p className="meta" style={{ marginTop: "var(--space-3)" }}>
+                    ФИО, дата рождения и паспорт проверены сотрудником банка. Изменения — через
+                    банк, телефон можно менять здесь.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="ds-row">
+                    <span className="badge badge--neutral">
+                      <span className="badge__dot" aria-hidden="true" />
+                      Можно менять
+                    </span>
+                  </div>
+                  <p className="meta" style={{ marginTop: "var(--space-3)" }}>
+                    Правки открыты, пока сотрудник банка не проверил документы.
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+
           <div className="panel">
             <div className="panel__head">
               <div className="panel__title">Статус документов</div>

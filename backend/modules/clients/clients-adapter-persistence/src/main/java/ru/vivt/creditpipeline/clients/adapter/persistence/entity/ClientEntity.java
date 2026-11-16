@@ -48,6 +48,9 @@ public class ClientEntity {
     @Column(name = "documents_verified_at")
     private OffsetDateTime documentsVerifiedAt;
 
+    @Column(name = "profile_locked_at")
+    private OffsetDateTime profileLockedAt;
+
     protected ClientEntity() {}
 
     public ClientEntity(Long userId) {
@@ -124,5 +127,13 @@ public class ClientEntity {
 
     public void setDocumentsVerifiedAt(OffsetDateTime documentsVerifiedAt) {
         this.documentsVerifiedAt = documentsVerifiedAt;
+    }
+
+    public OffsetDateTime getProfileLockedAt() {
+        return profileLockedAt;
+    }
+
+    public void setProfileLockedAt(OffsetDateTime profileLockedAt) {
+        this.profileLockedAt = profileLockedAt;
     }
 }
