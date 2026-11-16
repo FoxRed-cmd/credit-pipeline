@@ -378,14 +378,21 @@ export function ProfilePage() {
   const documentsCurrent = Boolean(profile?.documentsCurrent);
   const documentsChangedAt = profile?.documentsChangedAt;
   const locked = Boolean(profile?.profileLockedAt);
+  // Значения, которые всё ещё пришли из скана: правка снимает отметку и требование галочки.
+  const appliedFields = recognition
+    ? RECOGNIZED_FIELDS.filter((field) => {
+        const applied = recognition.applied[field];
+        return applied !== undefined && values[field] === applied;
+      })
+    : [];
+  const recognitionActive = appliedFields.length > 0;
   // Галочка действует, пока распознанные поля не изменились после подтверждения.
   const attested =
     attestedValues !== null &&
     RECOGNIZED_FIELDS.every((field) => attestedValues[field] === values[field]);
   // После распознавания без отметки «Сверено с паспортом» сохранять нельзя. Замок профиля
   // снимает требование: ФИО, дату рождения и паспорт всё равно не изменить.
-  const appliedCount = recognition ? Object.keys(recognition.applied).length : 0;
-  const requiresAttestation = !locked && appliedCount > 0;
+  const requiresAttestation = !locked && recognitionActive;
   const hasFilledFields =
     values.lastName.trim().length > 0 ||
     values.firstName.trim().length > 0 ||
@@ -393,12 +400,8 @@ export function ProfilePage() {
     values.birthDate.length > 0 ||
     values.passport.replace(/\D/g, "").length > 0;
 
-  const recognizedBadge = (field: RecognizedField) => {
-    const applied = recognition?.applied[field];
-    return applied !== undefined && values[field] === applied ? (
-      <span className="badge badge--accent">Распознано</span>
-    ) : null;
-  };
+  const recognizedBadge = (field: RecognizedField) =>
+    appliedFields.includes(field) ? <span className="badge badge--accent">Распознано</span> : null;
 
   return (
     <>
@@ -480,7 +483,7 @@ export function ProfilePage() {
               </div>
             ) : null}
 
-            {recognition ? (
+            {recognition && recognitionActive ? (
               <div className="stack stack--tight" style={{ marginBottom: "var(--space-5)" }}>
                 {recognition.confident ? null : (
                   <Notice variant="warn" title="Проверьте поля вручную">
