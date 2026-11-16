@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="UTF-8" />
+    <title th:text="${subject}">Почта изменена</title>
+  </head>
+  <body style="margin: 0; padding: 24px; background: #f4f5f7; font-family: Arial, sans-serif; color: #1f2328">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="560" cellpadding="0" cellspacing="0"
+                 style="background: #ffffff; border-radius: 12px; padding: 32px">
+            <tr>
+              <td>
+                <p style="margin: 0 0 8px; font-size: 13px; color: #6b7280">Кредитный конвейер</p>
+                <h1 th:text="${subject}" style="margin: 0 0 16px; font-size: 20px">Почта изменена</h1>
+                <p style="margin: 0 0 16px; font-size: 15px; line-height: 1.5">
+                  Адрес почты вашей учётной записи изменён на
+                  <strong th:text="${newEmail}">new@example.com</strong>. Вход в личный кабинет
+                  теперь выполняется по новому адресу и паролю, который вы задали раньше.
+                </p>
+                <a th:href="${loginUrl}" style="display: inline-block; padding: 12px 20px; background: #1f6feb;
+                   color: #ffffff; border-radius: 8px; text-decoration: none; font-size: 15px">
+                  Войти
+                </a>
+                <p style="margin: 24px 0 0; font-size: 14px; line-height: 1.5">
+                  Это письмо отправлено на прежний адрес, чтобы его владелец знал о смене:
+                  с этого момента вход по нему больше не работает.
+                </p>
+                <p style="margin: 16px 0 0; font-size: 13px; line-height: 1.5; color: #6b7280">
+                  Если вы не меняли почту, немедленно свяжитесь с банком: учётной записью мог
+                  воспользоваться кто-то другой.
+                </p>
+                <p style="margin: 24px 0 0; font-size: 13px; color: #6b7280">
+                  Письмо отправлено автоматически, отвечать на него не нужно.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

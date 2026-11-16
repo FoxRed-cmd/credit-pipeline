@@ -137,6 +137,30 @@ class KeycloakIdentityAdminTest {
     }
 
     @Test
+    void changingEmailSendsBothEmailAndUsernameBecauseLoginIsTheAddress() {
+        adapter.changeEmail(USER_ID, "new@example.com");
+
+        assertThat(keycloak.puts).singleElement().satisfies(put -> {
+            assertThat(put.path()).isEqualTo("/admin/realms/credit-pipeline/users/" + USER_ID);
+            assertThat(put.body()).contains("\"email\":\"new@example.com\"", "\"username\":\"new@example.com\"");
+        });
+    }
+
+    @Test
+    void emailTakenComparesAddressesIgnoringCaseAndSpaces() {
+        keycloak.users = """
+                [{"id":"%s","username":"client1@example.com","email":"Client1@Example.com"}]
+                """.formatted(USER_ID);
+
+        assertThat(adapter.emailTaken(" client1@example.com ")).isTrue();
+        assertThat(keycloak.userQueries)
+                .singleElement()
+                .satisfies(query -> assertThat(query).contains("email=client1"));
+        assertThat(adapter.emailTaken("free@example.com")).isFalse();
+        assertThat(adapter.emailTaken("  ")).isFalse();
+    }
+
+    @Test
     void assigningRoleRemovesOldBusinessRolesAndAddsTheNewOne() {
         keycloak.roleMappings = """
                 [{"id":"role-client","name":"CLIENT"},{"id":"role-other","name":"offline_access"}]

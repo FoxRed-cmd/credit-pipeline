@@ -22,6 +22,15 @@ public interface IdentityAdmin {
     /** Обновляет {@code given_name}/{@code family_name}; остальные поля учётной записи не трогает. */
     void updateNames(UUID keycloakId, String firstName, String lastName);
 
+    /**
+     * Меняет e-mail и имя пользователя. При {@code registrationEmailAsUsername} логин — это
+     * почта, поэтому без смены {@code username} вход по новому адресу не заработает.
+     */
+    void changeEmail(UUID keycloakId, String newEmail);
+
+    /** Адрес занят любой другой учётной записью Keycloak (сравнение без учёта регистра). */
+    boolean emailTaken(String email);
+
     /** Заменяет роль CLIENT/OFFICER/ADMIN, не трогая остальные realm-роли. */
     void assignRole(UUID keycloakId, Role role);
 }

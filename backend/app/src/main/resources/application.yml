@@ -121,3 +121,6 @@ app:
   identity-verification:
     # Серверный секрет HMAC для OTP; в демо задаётся в compose, в бою — из окружения.
     secret: ${APP_IDENTITY_VERIFICATION_SECRET:}
+  email-change:
+    # Серверный секрет HMAC для токена из письма о смене почты (ADR 0023).
+    secret: ${APP_EMAIL_CHANGE_SECRET:}

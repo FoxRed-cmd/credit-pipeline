@@ -122,6 +122,16 @@ class ListUsersServiceTest {
         }
 
         @Override
+        public void changeEmail(UUID keycloakId, String newEmail) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean emailTaken(String email) {
+            return false;
+        }
+
+        @Override
         public void assignRole(UUID keycloakId, Role role) {
             throw new UnsupportedOperationException();
         }

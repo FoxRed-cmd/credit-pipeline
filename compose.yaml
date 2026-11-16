@@ -133,6 +133,7 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
       APP_SMS_MOCK: ${APP_SMS_MOCK:-true}
       APP_IDENTITY_VERIFICATION_SECRET: ${APP_IDENTITY_VERIFICATION_SECRET:-local-demo-identity-secret}
+      APP_EMAIL_CHANGE_SECRET: ${APP_EMAIL_CHANGE_SECRET:-local-demo-email-change-secret}
       APP_FRONTEND_BASE_URL: http://localhost:5173
       SPRING_MAIL_HOST: mailpit
       SPRING_MAIL_PORT: 1025
