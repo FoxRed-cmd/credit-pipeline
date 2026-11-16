@@ -39,19 +39,16 @@ class TransactionalEmailRenderer {
     }
 
     String subject(TransactionalEmailTemplate template) {
-        return switch (template) {
-            case EMAIL_CHANGE_CONFIRMATION -> "Подтвердите новый адрес почты";
-            case EMAIL_CHANGED_NOTICE -> "Почта изменена";
-        };
+        return template.subject();
     }
 
     String render(TransactionalEmailTemplate template, Map<String, String> parameters) {
         Context context = new Context(Locale.forLanguageTag("ru"));
-        context.setVariable("subject", subject(template));
+        context.setVariable("subject", template.subject());
         context.setVariable("loginUrl", frontendBaseUrl + "/login");
         parameters.forEach(context::setVariable);
         context.setVariable("confirmUrl", confirmUrl(parameters.get("token")));
-        return engine.process(file(template), context);
+        return engine.process(template.fileName(), context);
     }
 
     private String confirmUrl(String token) {
@@ -59,12 +56,5 @@ class TransactionalEmailRenderer {
             return frontendBaseUrl + "/login";
         }
         return frontendBaseUrl + "/email/confirm?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
-    }
-
-    private static String file(TransactionalEmailTemplate template) {
-        return switch (template) {
-            case EMAIL_CHANGE_CONFIRMATION -> "email-change-confirmation";
-            case EMAIL_CHANGED_NOTICE -> "email-changed-notice";
-        };
     }
 }
