@@ -1,0 +1,224 @@
+/* ==========================================================================
+   Кредитный конвейер — скелетон первого рендера
+   Показывается, пока main.tsx ждёт initKeycloak(). Подключается ссылкой из
+   index.html до JS-бандла, поэтому опирается только на токены и не задаёт
+   глобальных стилей приложения.
+   ========================================================================== */
+
+html,
+body {
+  margin: 0;
+}
+
+.boot-skeleton,
+.boot-skeleton *,
+.boot-skeleton *::before,
+.boot-skeleton *::after {
+  box-sizing: border-box;
+}
+
+.boot-skeleton {
+  display: flex;
+  min-height: 100vh;
+  background: var(--paper);
+  /* Не мигаем на быстрой загрузке: показываемся, только если ждём дольше 300 мс. */
+  opacity: 0;
+  animation: boot-skeleton-reveal var(--dur-base) var(--ease-out) 300ms forwards;
+}
+
+.boot-skeleton__content {
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-8);
+}
+
+.boot-skeleton__bone {
+  display: block;
+  height: 12px;
+  border-radius: var(--radius-xs);
+  background-image: linear-gradient(
+    90deg,
+    var(--surface-sunken) 0%,
+    var(--ink-050) 40%,
+    var(--surface-sunken) 80%
+  );
+  background-size: 200% 100%;
+  animation: boot-skeleton-shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes boot-skeleton-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes boot-skeleton-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* --- Заголовок страницы ---------------------------------------------------- */
+.boot-skeleton__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-6);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-6);
+}
+.boot-skeleton__head-text {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 10px;
+}
+.boot-skeleton__title {
+  width: min(260px, 60%);
+  height: 30px;
+  border-radius: var(--radius-sm);
+}
+.boot-skeleton__subtitle {
+  width: min(460px, 100%);
+  height: 14px;
+}
+.boot-skeleton__action {
+  width: 168px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+}
+
+/* --- Показатели ------------------------------------------------------------ */
+.boot-skeleton__stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+.boot-skeleton__stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.boot-skeleton__stat-label {
+  width: 88px;
+  height: 10px;
+}
+.boot-skeleton__stat-value {
+  width: 108px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+}
+.boot-skeleton__stat-hint {
+  width: 64px;
+  height: 10px;
+}
+
+/* --- Список ----------------------------------------------------------------- */
+.boot-skeleton__panel {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.boot-skeleton__panel-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-6);
+  border-bottom: 1px solid var(--line);
+}
+.boot-skeleton__panel-title {
+  width: 164px;
+  height: 16px;
+}
+.boot-skeleton__panel-sub {
+  width: 104px;
+}
+.boot-skeleton__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+}
+.boot-skeleton__row + .boot-skeleton__row {
+  border-top: 1px solid var(--line);
+}
+.boot-skeleton__row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.boot-skeleton__row-title {
+  width: 96px;
+  height: 11px;
+}
+.boot-skeleton__row-value {
+  width: 218px;
+  height: 16px;
+}
+.boot-skeleton__row-meta {
+  width: 168px;
+  height: 11px;
+}
+.boot-skeleton__row-side {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.boot-skeleton__badge {
+  width: 104px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+}
+.boot-skeleton__cta {
+  width: 58px;
+  height: 11px;
+}
+
+@media (max-width: 1240px) {
+  .boot-skeleton__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1024px) {
+  .boot-skeleton__content {
+    padding: var(--space-6) var(--space-5);
+  }
+}
+
+@media (max-width: 760px) {
+  .boot-skeleton__stats {
+    grid-template-columns: 1fr;
+  }
+  .boot-skeleton__head {
+    align-items: flex-start;
+  }
+  .boot-skeleton__action {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-skeleton {
+    opacity: 1;
+    animation: none;
+  }
+  .boot-skeleton__bone {
+    animation: none;
+  }
+}

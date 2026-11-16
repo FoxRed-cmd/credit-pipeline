@@ -1,7 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "bootstrap/dist/css/bootstrap.min.css";
-import "./styles/tokens.css";
+// Токены подключены ссылкой в index.html: скелетон первого рендера
+// должен получить палитру до загрузки этого бандла.
 import "./styles/design-system.css";
 import "./styles/app.css";
 import "./styles/bridge.css";

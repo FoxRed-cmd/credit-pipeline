@@ -5,53 +5,114 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light" />
     <title>Кредитный конвейер</title>
-    <style>
-      html,
-      body {
-        margin: 0;
-        min-height: 100%;
-      }
-      .boot-splash {
-        display: grid;
-        min-height: 100vh;
-        place-items: center;
-        background: #f6f4ef;
-        color: #5c6670;
-        font:
-          1rem/1.5 system-ui,
-          sans-serif;
-      }
-      .boot-splash__card {
-        text-align: center;
-      }
-      .boot-splash__mark {
-        display: block;
-        width: 42px;
-        height: 42px;
-        margin: 0 auto 1rem;
-        border-radius: 12px;
-        background: #0f6b5c;
-        animation: boot-pulse 1.4s ease-in-out infinite;
-      }
-      @keyframes boot-pulse {
-        0%,
-        100% {
-          opacity: 1;
-          transform: scale(1);
-        }
-        50% {
-          opacity: 0.55;
-          transform: scale(0.92);
-        }
-      }
-    </style>
+    <!--
+      Скелетон первого рендера живёт до загрузки JS-бандла и инициализации
+      Keycloak, поэтому токены и его стили подключены ссылками.
+    -->
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/boot.css" />
   </head>
   <body>
     <div id="root">
-      <div class="boot-splash">
-        <div class="boot-splash__card">
-          <span class="boot-splash__mark" aria-hidden="true"></span>
-          <span>Загружаем кредитный конвейер…</span>
+      <div class="boot-skeleton" role="status" aria-label="Загружаем кредитный конвейер…">
+        <div class="boot-skeleton__content" aria-hidden="true">
+          <div class="boot-skeleton__head">
+            <div class="boot-skeleton__head-text">
+              <span class="boot-skeleton__bone boot-skeleton__title"></span>
+              <span class="boot-skeleton__bone boot-skeleton__subtitle"></span>
+            </div>
+            <span class="boot-skeleton__bone boot-skeleton__action"></span>
+          </div>
+
+          <div class="boot-skeleton__stats">
+            <div class="boot-skeleton__stat">
+              <span class="boot-skeleton__bone boot-skeleton__stat-label"></span>
+              <span class="boot-skeleton__bone boot-skeleton__stat-value"></span>
+              <span class="boot-skeleton__bone boot-skeleton__stat-hint"></span>
+            </div>
+            <div class="boot-skeleton__stat">
+              <span class="boot-skeleton__bone boot-skeleton__stat-label"></span>
+              <span class="boot-skeleton__bone boot-skeleton__stat-value"></span>
+              <span class="boot-skeleton__bone boot-skeleton__stat-hint"></span>
+            </div>
+            <div class="boot-skeleton__stat">
+              <span class="boot-skeleton__bone boot-skeleton__stat-label"></span>
+              <span class="boot-skeleton__bone boot-skeleton__stat-value"></span>
+              <span class="boot-skeleton__bone boot-skeleton__stat-hint"></span>
+            </div>
+            <div class="boot-skeleton__stat">
+              <span class="boot-skeleton__bone boot-skeleton__stat-label"></span>
+              <span class="boot-skeleton__bone boot-skeleton__stat-value"></span>
+              <span class="boot-skeleton__bone boot-skeleton__stat-hint"></span>
+            </div>
+          </div>
+
+          <div class="boot-skeleton__panel">
+            <div class="boot-skeleton__panel-head">
+              <span class="boot-skeleton__bone boot-skeleton__panel-title"></span>
+              <span class="boot-skeleton__bone boot-skeleton__panel-sub"></span>
+            </div>
+
+            <div class="boot-skeleton__row">
+              <div class="boot-skeleton__row-text">
+                <span class="boot-skeleton__bone boot-skeleton__row-title"></span>
+                <span class="boot-skeleton__bone boot-skeleton__row-value"></span>
+                <span class="boot-skeleton__bone boot-skeleton__row-meta"></span>
+              </div>
+              <div class="boot-skeleton__row-side">
+                <span class="boot-skeleton__bone boot-skeleton__badge"></span>
+                <span class="boot-skeleton__bone boot-skeleton__cta"></span>
+              </div>
+            </div>
+
+            <div class="boot-skeleton__row">
+              <div class="boot-skeleton__row-text">
+                <span class="boot-skeleton__bone boot-skeleton__row-title"></span>
+                <span class="boot-skeleton__bone boot-skeleton__row-value"></span>
+                <span class="boot-skeleton__bone boot-skeleton__row-meta"></span>
+              </div>
+              <div class="boot-skeleton__row-side">
+                <span class="boot-skeleton__bone boot-skeleton__badge"></span>
+                <span class="boot-skeleton__bone boot-skeleton__cta"></span>
+              </div>
+            </div>
+
+            <div class="boot-skeleton__row">
+              <div class="boot-skeleton__row-text">
+                <span class="boot-skeleton__bone boot-skeleton__row-title"></span>
+                <span class="boot-skeleton__bone boot-skeleton__row-value"></span>
+                <span class="boot-skeleton__bone boot-skeleton__row-meta"></span>
+              </div>
+              <div class="boot-skeleton__row-side">
+                <span class="boot-skeleton__bone boot-skeleton__badge"></span>
+                <span class="boot-skeleton__bone boot-skeleton__cta"></span>
+              </div>
+            </div>
+
+            <div class="boot-skeleton__row">
+              <div class="boot-skeleton__row-text">
+                <span class="boot-skeleton__bone boot-skeleton__row-title"></span>
+                <span class="boot-skeleton__bone boot-skeleton__row-value"></span>
+                <span class="boot-skeleton__bone boot-skeleton__row-meta"></span>
+              </div>
+              <div class="boot-skeleton__row-side">
+                <span class="boot-skeleton__bone boot-skeleton__badge"></span>
+                <span class="boot-skeleton__bone boot-skeleton__cta"></span>
+              </div>
+            </div>
+
+            <div class="boot-skeleton__row">
+              <div class="boot-skeleton__row-text">
+                <span class="boot-skeleton__bone boot-skeleton__row-title"></span>
+                <span class="boot-skeleton__bone boot-skeleton__row-value"></span>
+                <span class="boot-skeleton__bone boot-skeleton__row-meta"></span>
+              </div>
+              <div class="boot-skeleton__row-side">
+                <span class="boot-skeleton__bone boot-skeleton__badge"></span>
+                <span class="boot-skeleton__bone boot-skeleton__cta"></span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
