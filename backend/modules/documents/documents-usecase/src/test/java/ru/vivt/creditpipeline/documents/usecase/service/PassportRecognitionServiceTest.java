@@ -237,8 +237,9 @@ class PassportRecognitionServiceTest {
         }
 
         @Override
-        public boolean existsSameContent(long userId, DocumentType docType, String contentSha256) {
-            return false;
+        public Optional<ProfileDocument> findByUserIdAndDocTypeAndContentSha256(
+                long userId, DocumentType docType, String contentSha256) {
+            return Optional.empty();
         }
 
         @Override
