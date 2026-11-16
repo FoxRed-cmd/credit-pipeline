@@ -12,6 +12,7 @@
     "gen:api": "openapi-generator-cli generate -i ../api/openapi.yaml -g typescript-fetch -o src/api/generated --additional-properties=supportsES6=true,withInterfaces=true,typescriptThreePlus=true --global-property=apiTests=false,modelTests=false",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
+    "pretest": "npm run gen:api",
     "test": "vitest run",
     "format:check": "prettier --check .",
     "format": "prettier --write ."
