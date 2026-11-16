@@ -458,309 +458,324 @@ export function ProfilePage() {
         />
       </div>
 
-      <div className="split">
-        <div className="panel">
-          <div className="panel__head">
-            <div>
-              <div className="panel__title">Личные данные</div>
-              <div className="panel__sub">Поля с отметкой * обязательны</div>
+      <form noValidate onSubmit={handleSubmit((formValues) => mutation.mutate(formValues))}>
+        <div className="split">
+          <div className="stack">
+            <div className="panel">
+              <div className="panel__head">
+                <div>
+                  <div className="panel__title">Личные данные</div>
+                  <div className="panel__sub">Поля с отметкой * обязательны</div>
+                </div>
+              </div>
+              <div className="panel__body">
+                {profile ? (
+                  <div className="profile-head" style={{ marginBottom: "var(--space-5)" }}>
+                    <span className="avatar avatar--accent">
+                      {formatInitials(`${profile.firstName} ${profile.lastName}`)}
+                    </span>
+                    <div>
+                      <div className="title-md">
+                        {[profile.lastName, profile.firstName, profile.middleName]
+                          .filter(Boolean)
+                          .join(" ")}
+                      </div>
+                      <div className="meta">Клиент банка</div>
+                    </div>
+                  </div>
+                ) : null}
+
+                {recognition && recognitionActive ? (
+                  <div className="stack stack--tight" style={{ marginBottom: "var(--space-5)" }}>
+                    {recognition.confident ? null : (
+                      <Notice variant="warn" title="Проверьте поля вручную">
+                        <p>
+                          Часть данных на фото не распознана или распознана неуверенно — проверьте
+                          каждое поле перед сохранением.
+                        </p>
+                      </Notice>
+                    )}
+                    {recognition.nameDiffers ? (
+                      <Notice variant="info" title="Профиль обновит имя в Keycloak">
+                        <p>
+                          Распознанное ФИО отличается от имени учётной записи. После сохранения
+                          профиль станет источником имени, и Keycloak обновится.
+                        </p>
+                      </Notice>
+                    ) : null}
+                    {recognition.nothingApplied ? (
+                      <Notice variant="info" title="Все поля уже заполнены">
+                        <p>
+                          Чтобы подставить данные из скана, включите «Заменить заполненные поля» в
+                          блоке «Паспорт» и нажмите «Распознать» ещё раз.
+                        </p>
+                      </Notice>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className="form-grid">
+                  <Field
+                    id="lastName"
+                    label="Фамилия"
+                    required
+                    badge={recognizedBadge("lastName")}
+                    error={errors.lastName?.message}
+                  >
+                    <input
+                      id="lastName"
+                      className="input"
+                      autoComplete="family-name"
+                      aria-invalid={Boolean(errors.lastName)}
+                      disabled={locked}
+                      {...register("lastName")}
+                    />
+                  </Field>
+
+                  <Field
+                    id="firstName"
+                    label="Имя"
+                    required
+                    badge={recognizedBadge("firstName")}
+                    error={errors.firstName?.message}
+                  >
+                    <input
+                      id="firstName"
+                      className="input"
+                      autoComplete="given-name"
+                      aria-invalid={Boolean(errors.firstName)}
+                      disabled={locked}
+                      {...register("firstName")}
+                    />
+                  </Field>
+
+                  <Field
+                    id="middleName"
+                    label="Отчество"
+                    badge={recognizedBadge("middleName")}
+                    error={errors.middleName?.message}
+                  >
+                    <input
+                      id="middleName"
+                      className="input"
+                      autoComplete="additional-name"
+                      aria-invalid={Boolean(errors.middleName)}
+                      disabled={locked}
+                      {...register("middleName")}
+                    />
+                  </Field>
+
+                  <Field
+                    id="birthDate"
+                    label="Дата рождения"
+                    required
+                    badge={recognizedBadge("birthDate")}
+                    hint="Возраст от 18 до 70 лет"
+                    error={errors.birthDate?.message}
+                  >
+                    <input
+                      id="birthDate"
+                      className="input"
+                      type="date"
+                      min={isoDateYearsAgo(70)}
+                      max={isoDateYearsAgo(18)}
+                      aria-invalid={Boolean(errors.birthDate)}
+                      disabled={locked}
+                      {...register("birthDate")}
+                    />
+                  </Field>
+
+                  <Controller
+                    control={control}
+                    name="passport"
+                    render={({ field }) => (
+                      <Field
+                        id="passport"
+                        label="Паспорт"
+                        required
+                        badge={recognizedBadge("passport")}
+                        hint="Серия и номер: 4 цифры, пробел, 6 цифр"
+                        error={errors.passport?.message}
+                      >
+                        <MaskedInput
+                          id="passport"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          placeholder="4508 123456"
+                          invalid={Boolean(errors.passport)}
+                          disabled={locked}
+                          value={field.value}
+                          onBlur={field.onBlur}
+                          onChange={field.onChange}
+                          format={formatPassport}
+                        />
+                      </Field>
+                    )}
+                  />
+                </div>
+
+                {requiresAttestation ? (
+                  <div style={{ marginTop: "var(--space-5)" }}>
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={attested}
+                        onChange={(event) =>
+                          setAttestedValues(event.target.checked ? { ...values } : null)
+                        }
+                      />
+                      <span>
+                        <strong>Сверено с паспортом</strong> — распознанные поля проверены. Без этой
+                        отметки профиль не сохранить.
+                      </span>
+                    </label>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="panel">
+              <div className="panel__head">
+                <div>
+                  <div className="panel__title">Контакты</div>
+                  <div className="panel__sub">
+                    Телефон меняется сразу, почта — после подтверждения ссылкой из письма
+                  </div>
+                </div>
+              </div>
+              <div className="panel__body stack">
+                <div className="form-grid">
+                  <Controller
+                    control={control}
+                    name="phone"
+                    render={({ field }) => (
+                      <Field
+                        id="phone"
+                        label="Телефон"
+                        required
+                        className="span-2"
+                        hint="Формат +7 916 204-45-67 подставляется автоматически"
+                        error={errors.phone?.message}
+                      >
+                        <MaskedInput
+                          id="phone"
+                          type="tel"
+                          inputMode="tel"
+                          autoComplete="tel"
+                          placeholder="+7 916 000-00-00"
+                          invalid={Boolean(errors.phone)}
+                          value={field.value}
+                          onBlur={field.onBlur}
+                          onChange={field.onChange}
+                          format={formatPhone}
+                        />
+                      </Field>
+                    )}
+                  />
+                </div>
+
+                <ProfileEmailSection email={me?.email ?? ""} pendingEmail={me?.pendingEmail} />
+              </div>
             </div>
           </div>
-          <div className="panel__body">
-            {profile ? (
-              <div className="profile-head" style={{ marginBottom: "var(--space-5)" }}>
-                <span className="avatar avatar--accent">
-                  {formatInitials(`${profile.firstName} ${profile.lastName}`)}
-                </span>
-                <div>
-                  <div className="title-md">
-                    {[profile.lastName, profile.firstName, profile.middleName]
-                      .filter(Boolean)
-                      .join(" ")}
-                  </div>
-                  <div className="meta">Клиент банка</div>
-                </div>
-              </div>
-            ) : null}
 
-            {recognition && recognitionActive ? (
-              <div className="stack stack--tight" style={{ marginBottom: "var(--space-5)" }}>
-                {recognition.confident ? null : (
-                  <Notice variant="warn" title="Проверьте поля вручную">
-                    <p>
-                      Часть данных на фото не распознана или распознана неуверенно — проверьте
-                      каждое поле перед сохранением.
+          <aside className="stack">
+            <div className="panel">
+              <div className="panel__head">
+                <div className="panel__title">Профиль</div>
+              </div>
+              <div className="panel__body">
+                {locked ? (
+                  <>
+                    <div className="ds-row">
+                      <span className="badge badge--warn">
+                        <span className="badge__dot" aria-hidden="true" />
+                        Заблокирован
+                      </span>
+                    </div>
+                    <p className="meta" style={{ marginTop: "var(--space-3)" }}>
+                      ФИО, дата рождения и паспорт проверены сотрудником банка. Изменения — через
+                      банк, телефон можно менять здесь.
                     </p>
-                  </Notice>
+                  </>
+                ) : (
+                  <>
+                    <div className="ds-row">
+                      <span className="badge badge--neutral">
+                        <span className="badge__dot" aria-hidden="true" />
+                        Можно менять
+                      </span>
+                    </div>
+                    <p className="meta" style={{ marginTop: "var(--space-3)" }}>
+                      Правки открыты, пока сотрудник банка не проверил документы.
+                    </p>
+                  </>
                 )}
-                {recognition.nameDiffers ? (
-                  <Notice variant="info" title="Профиль обновит имя в Keycloak">
-                    <p>
-                      Распознанное ФИО отличается от имени учётной записи. После сохранения профиль
-                      станет источником имени, и Keycloak обновится.
+              </div>
+            </div>
+
+            <div className="panel">
+              <div className="panel__head">
+                <div className="panel__title">Статус документов</div>
+              </div>
+              <div className="panel__body">
+                {documentsCurrent ? (
+                  <>
+                    <div className="ds-row">
+                      <span className="badge badge--ok">
+                        <span className="badge__dot" aria-hidden="true" />
+                        Проверены
+                      </span>
+                      <span className="meta">{formatDate(verifiedAt)}</span>
+                    </div>
+                  </>
+                ) : verifiedAt ? (
+                  <>
+                    <div className="ds-row">
+                      <span className="badge badge--warn">
+                        <span className="badge__dot" aria-hidden="true" />
+                        Не проверены
+                      </span>
+                    </div>
+                    <p className="meta" style={{ marginTop: "var(--space-3)" }}>
+                      Документы проверяли {formatDate(verifiedAt)}, но набор изменился
+                      {documentsChangedAt ? ` ${formatDate(documentsChangedAt)}` : ""} — следующую
+                      заявку рассмотрит кредитный специалист. Замок профиля при этом остаётся.
                     </p>
-                  </Notice>
-                ) : null}
-                {recognition.nothingApplied ? (
-                  <Notice variant="info" title="Все поля уже заполнены">
-                    <p>
-                      Чтобы подставить данные из скана, включите «Заменить заполненные поля» в блоке
-                      «Паспорт» и нажмите «Распознать» ещё раз.
+                  </>
+                ) : (
+                  <>
+                    <div className="ds-row">
+                      <span className="badge badge--neutral">
+                        <span className="badge__dot" aria-hidden="true" />
+                        Не проверены
+                      </span>
+                    </div>
+                    <p className="meta" style={{ marginTop: "var(--space-3)" }}>
+                      Пакет документов проверит кредитный специалист при рассмотрении заявки.
                     </p>
-                  </Notice>
-                ) : null}
+                  </>
+                )}
               </div>
-            ) : null}
-
-            <form noValidate onSubmit={handleSubmit((formValues) => mutation.mutate(formValues))}>
-              <div className="form-grid">
-                <Field
-                  id="lastName"
-                  label="Фамилия"
-                  required
-                  badge={recognizedBadge("lastName")}
-                  error={errors.lastName?.message}
-                >
-                  <input
-                    id="lastName"
-                    className="input"
-                    autoComplete="family-name"
-                    aria-invalid={Boolean(errors.lastName)}
-                    disabled={locked}
-                    {...register("lastName")}
-                  />
-                </Field>
-
-                <Field
-                  id="firstName"
-                  label="Имя"
-                  required
-                  badge={recognizedBadge("firstName")}
-                  error={errors.firstName?.message}
-                >
-                  <input
-                    id="firstName"
-                    className="input"
-                    autoComplete="given-name"
-                    aria-invalid={Boolean(errors.firstName)}
-                    disabled={locked}
-                    {...register("firstName")}
-                  />
-                </Field>
-
-                <Field
-                  id="middleName"
-                  label="Отчество"
-                  badge={recognizedBadge("middleName")}
-                  error={errors.middleName?.message}
-                >
-                  <input
-                    id="middleName"
-                    className="input"
-                    autoComplete="additional-name"
-                    aria-invalid={Boolean(errors.middleName)}
-                    disabled={locked}
-                    {...register("middleName")}
-                  />
-                </Field>
-
-                <Field
-                  id="birthDate"
-                  label="Дата рождения"
-                  required
-                  badge={recognizedBadge("birthDate")}
-                  hint="Возраст от 18 до 70 лет"
-                  error={errors.birthDate?.message}
-                >
-                  <input
-                    id="birthDate"
-                    className="input"
-                    type="date"
-                    min={isoDateYearsAgo(70)}
-                    max={isoDateYearsAgo(18)}
-                    aria-invalid={Boolean(errors.birthDate)}
-                    disabled={locked}
-                    {...register("birthDate")}
-                  />
-                </Field>
-
-                <Controller
-                  control={control}
-                  name="phone"
-                  render={({ field }) => (
-                    <Field
-                      id="phone"
-                      label="Телефон"
-                      required
-                      hint="Формат +7 916 204-45-67 подставляется автоматически"
-                      error={errors.phone?.message}
-                    >
-                      <MaskedInput
-                        id="phone"
-                        type="tel"
-                        inputMode="tel"
-                        autoComplete="tel"
-                        placeholder="+7 916 000-00-00"
-                        invalid={Boolean(errors.phone)}
-                        value={field.value}
-                        onBlur={field.onBlur}
-                        onChange={field.onChange}
-                        format={formatPhone}
-                      />
-                    </Field>
-                  )}
-                />
-
-                <Controller
-                  control={control}
-                  name="passport"
-                  render={({ field }) => (
-                    <Field
-                      id="passport"
-                      label="Паспорт"
-                      required
-                      badge={recognizedBadge("passport")}
-                      hint="Серия и номер: 4 цифры, пробел, 6 цифр"
-                      error={errors.passport?.message}
-                    >
-                      <MaskedInput
-                        id="passport"
-                        inputMode="numeric"
-                        autoComplete="off"
-                        placeholder="4508 123456"
-                        invalid={Boolean(errors.passport)}
-                        disabled={locked}
-                        value={field.value}
-                        onBlur={field.onBlur}
-                        onChange={field.onChange}
-                        format={formatPassport}
-                      />
-                    </Field>
-                  )}
-                />
-              </div>
-
-              {requiresAttestation ? (
-                <div style={{ marginTop: "var(--space-5)" }}>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={attested}
-                      onChange={(event) =>
-                        setAttestedValues(event.target.checked ? { ...values } : null)
-                      }
-                    />
-                    <span>
-                      <strong>Сверено с паспортом</strong> — распознанные поля проверены. Без этой
-                      отметки профиль не сохранить.
-                    </span>
-                  </label>
-                </div>
-              ) : null}
-
-              <div className="form-actions">
-                <span className="meta">
-                  {requiresAttestation && !attested
-                    ? "Поставьте галочку «Сверено с паспортом», чтобы сохранить профиль."
-                    : "Данные защищены и видны только вам и сотрудникам банка."}
-                </span>
-                <button
-                  type="submit"
-                  className="btn btn--primary"
-                  disabled={
-                    isSubmitting || mutation.isPending || (requiresAttestation && !attested)
-                  }
-                >
-                  {mutation.isPending ? "Сохраняем…" : "Сохранить профиль"}
-                </button>
-              </div>
-            </form>
-          </div>
+            </div>
+          </aside>
         </div>
 
-        <aside className="stack">
-          <div className="panel">
-            <div className="panel__head">
-              <div className="panel__title">Профиль</div>
-            </div>
-            <div className="panel__body">
-              {locked ? (
-                <>
-                  <div className="ds-row">
-                    <span className="badge badge--warn">
-                      <span className="badge__dot" aria-hidden="true" />
-                      Заблокирован
-                    </span>
-                  </div>
-                  <p className="meta" style={{ marginTop: "var(--space-3)" }}>
-                    ФИО, дата рождения и паспорт проверены сотрудником банка. Изменения — через
-                    банк, телефон можно менять здесь.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <div className="ds-row">
-                    <span className="badge badge--neutral">
-                      <span className="badge__dot" aria-hidden="true" />
-                      Можно менять
-                    </span>
-                  </div>
-                  <p className="meta" style={{ marginTop: "var(--space-3)" }}>
-                    Правки открыты, пока сотрудник банка не проверил документы.
-                  </p>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="panel">
-            <div className="panel__head">
-              <div className="panel__title">Статус документов</div>
-            </div>
-            <div className="panel__body">
-              {documentsCurrent ? (
-                <>
-                  <div className="ds-row">
-                    <span className="badge badge--ok">
-                      <span className="badge__dot" aria-hidden="true" />
-                      Проверены
-                    </span>
-                    <span className="meta">{formatDate(verifiedAt)}</span>
-                  </div>
-                </>
-              ) : verifiedAt ? (
-                <>
-                  <div className="ds-row">
-                    <span className="badge badge--warn">
-                      <span className="badge__dot" aria-hidden="true" />
-                      Не проверены
-                    </span>
-                  </div>
-                  <p className="meta" style={{ marginTop: "var(--space-3)" }}>
-                    Документы проверяли {formatDate(verifiedAt)}, но набор изменился
-                    {documentsChangedAt ? ` ${formatDate(documentsChangedAt)}` : ""} — следующую
-                    заявку рассмотрит кредитный специалист. Замок профиля при этом остаётся.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <div className="ds-row">
-                    <span className="badge badge--neutral">
-                      <span className="badge__dot" aria-hidden="true" />
-                      Не проверены
-                    </span>
-                  </div>
-                  <p className="meta" style={{ marginTop: "var(--space-3)" }}>
-                    Пакет документов проверит кредитный специалист при рассмотрении заявки.
-                  </p>
-                </>
-              )}
-            </div>
-          </div>
-        </aside>
-      </div>
-
-      <ProfileEmailSection email={me?.email ?? ""} pendingEmail={me?.pendingEmail} />
+        <div className="form-actions" style={{ marginTop: "var(--space-6)" }}>
+          <span className="meta">
+            {requiresAttestation && !attested
+              ? "Поставьте галочку «Сверено с паспортом», чтобы сохранить профиль."
+              : "Данные защищены и видны только вам и сотрудникам банка."}
+          </span>
+          <button
+            type="submit"
+            className="btn btn--primary"
+            disabled={isSubmitting || mutation.isPending || (requiresAttestation && !attested)}
+          >
+            {mutation.isPending ? "Сохраняем…" : "Сохранить профиль"}
+          </button>
+        </div>
+      </form>
 
       <section className="panel" style={{ marginTop: "var(--space-6)" }}>
         <div className="panel__head">

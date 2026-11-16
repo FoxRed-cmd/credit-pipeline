@@ -40,6 +40,10 @@ interface ProfileEmailSectionProps {
  * Почта учётной записи — логин клиента. Смена идёт в два шага (ADR 0023): повторный вход
  * (step-up, свежий {@code auth_time}) и подтверждение ссылкой из письма на новый адрес.
  * До перехода по ссылке действует прежний адрес, поэтому ожидание видно отдельным блоком.
+ *
+ * Живёт внутри карточки «Контакты» рядом с телефоном, поэтому не рисует собственный panel
+ * и не заводит вложенную форму: сохранение профиля отправляет внешняя форма, а смена почты —
+ * отдельный запрос по кнопке.
  */
 export function ProfileEmailSection({ email, pendingEmail }: ProfileEmailSectionProps) {
   const queryClient = useQueryClient();
@@ -59,6 +63,9 @@ export function ProfileEmailSection({ email, pendingEmail }: ProfileEmailSection
     resolver: zodResolver(emailSchema),
     defaultValues: EMPTY_FORM,
   });
+
+  // Форма почты живёт внутри формы профиля, поэтому отправляется кнопкой, а не submit-событием.
+  const submit = handleSubmit((values) => request.mutate(values));
 
   const rememberPending = (pending?: PendingEmailDto) => {
     queryClient.setQueryData<MeDto>(["me"], (current) =>
@@ -136,120 +143,123 @@ export function ProfileEmailSection({ email, pendingEmail }: ProfileEmailSection
   }, [searchParams, setSearchParams]);
 
   return (
-    <section className="panel" style={{ marginTop: "var(--space-6)" }}>
-      <div className="panel__head">
+    <div className="stack">
+      <div className="ds-row ds-row--between">
         <div>
-          <div className="panel__title">Почта учётной записи</div>
-          <div className="panel__sub">
-            Почта служит логином; смена подтверждается ссылкой из письма
-          </div>
+          <div className="body">{email}</div>
+          <div className="meta">Почта учётной записи, она же логин</div>
         </div>
         {editing ? null : (
-          <button type="button" className="btn btn--secondary" onClick={() => void startEditing()}>
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            onClick={() => void startEditing()}
+          >
             Изменить
           </button>
         )}
       </div>
-      <div className="panel__body stack">
-        <div className="ds-row ds-row--between">
-          <div>
-            <div className="body">{email}</div>
-            <div className="meta">Действующий адрес</div>
-          </div>
-        </div>
 
-        {cancelled && !pendingEmail ? (
-          <Notice variant="ok" title="Смена почты отменена">
-            <p>Действует прежний адрес. Новую ссылку можно запросить в любой момент.</p>
-          </Notice>
-        ) : null}
+      {cancelled && !pendingEmail ? (
+        <Notice variant="ok" title="Смена почты отменена">
+          <p>Действует прежний адрес. Новую ссылку можно запросить в любой момент.</p>
+        </Notice>
+      ) : null}
 
-        {problem && problem.type !== "/errors/validation-failed" ? (
-          <Notice variant="danger" title={problem.title}>
-            {problem.detail ? <p>{problem.detail}</p> : null}
-            {problem.type === "/errors/reauthentication-required" ? (
-              <p style={{ marginTop: "var(--space-3)" }}>
-                <button
-                  type="button"
-                  className="btn btn--secondary btn--sm"
-                  onClick={() => void startEditing()}
-                >
-                  Войти заново
-                </button>
-              </p>
-            ) : null}
-          </Notice>
-        ) : null}
-
-        {pendingEmail && !editing ? (
-          <Notice variant="info" title={`Ожидает подтверждения: ${pendingEmail.newEmail}`}>
-            <p>
-              Мы отправили письмо со ссылкой на новый адрес: она действует до{" "}
-              {formatDateTime(pendingEmail.expiresAt)}. Пока вы не перейдёте по ней, для входа и
-              писем банка используется {email}.
-            </p>
-            <p style={{ marginTop: "var(--space-2)" }}>
-              После подтверждения на прежний адрес придёт письмо о смене — так владелец аккаунта
-              заметит попытку угона.
-            </p>
-            <div className="ds-row ds-row--wrap" style={{ marginTop: "var(--space-3)" }}>
+      {problem && problem.type !== "/errors/validation-failed" ? (
+        <Notice variant="danger" title={problem.title}>
+          {problem.detail ? <p>{problem.detail}</p> : null}
+          {problem.type === "/errors/reauthentication-required" ? (
+            <p style={{ marginTop: "var(--space-3)" }}>
               <button
                 type="button"
                 className="btn btn--secondary btn--sm"
-                disabled={cancel.isPending}
-                onClick={() => cancel.mutate()}
+                onClick={() => void startEditing()}
               >
-                {cancel.isPending ? "Отменяем…" : "Отменить"}
+                Войти заново
+              </button>
+            </p>
+          ) : null}
+        </Notice>
+      ) : null}
+
+      {pendingEmail && !editing ? (
+        <Notice variant="info" title={`Ожидает подтверждения: ${pendingEmail.newEmail}`}>
+          <p>
+            Мы отправили письмо со ссылкой на новый адрес: она действует до{" "}
+            {formatDateTime(pendingEmail.expiresAt)}. Пока вы не перейдёте по ней, для входа и писем
+            банка используется {email}.
+          </p>
+          <p style={{ marginTop: "var(--space-2)" }}>
+            После подтверждения на прежний адрес придёт письмо о смене — так владелец аккаунта
+            заметит попытку угона.
+          </p>
+          <div className="ds-row ds-row--wrap" style={{ marginTop: "var(--space-3)" }}>
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              disabled={cancel.isPending}
+              onClick={() => cancel.mutate()}
+            >
+              {cancel.isPending ? "Отменяем…" : "Отменить"}
+            </button>
+          </div>
+        </Notice>
+      ) : null}
+
+      {editing ? (
+        <div>
+          <div className="form-grid">
+            <Field
+              id="newEmail"
+              label="Новый адрес"
+              required
+              className="span-2"
+              hint="Ссылка для подтверждения придёт на этот адрес и будет действовать 24 часа"
+              error={errors.newEmail?.message}
+            >
+              <input
+                id="newEmail"
+                className="input"
+                type="email"
+                autoComplete="email"
+                autoFocus
+                aria-invalid={Boolean(errors.newEmail)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void submit();
+                  }
+                }}
+                {...register("newEmail")}
+              />
+            </Field>
+          </div>
+          <div className="form-actions">
+            <span className="meta">Логин изменится только после перехода по ссылке из письма.</span>
+            <div className="ds-row">
+              <button type="button" className="btn btn--ghost" onClick={stopEditing}>
+                Отмена
+              </button>
+              <button
+                type="button"
+                className="btn btn--primary"
+                disabled={request.isPending}
+                onClick={() => void submit()}
+              >
+                {request.isPending ? "Отправляем…" : "Отправить ссылку"}
               </button>
             </div>
-          </Notice>
-        ) : null}
+          </div>
+        </div>
+      ) : null}
 
-        {editing ? (
-          <form noValidate onSubmit={handleSubmit((values) => request.mutate(values))}>
-            <div className="form-grid">
-              <Field
-                id="newEmail"
-                label="Новый адрес"
-                required
-                className="span-2"
-                hint="Ссылка для подтверждения придёт на этот адрес и будет действовать 24 часа"
-                error={errors.newEmail?.message}
-              >
-                <input
-                  id="newEmail"
-                  className="input"
-                  type="email"
-                  autoComplete="email"
-                  autoFocus
-                  aria-invalid={Boolean(errors.newEmail)}
-                  {...register("newEmail")}
-                />
-              </Field>
-            </div>
-            <div className="form-actions">
-              <span className="meta">
-                Логин изменится только после перехода по ссылке из письма.
-              </span>
-              <div className="ds-row">
-                <button type="button" className="btn btn--ghost" onClick={stopEditing}>
-                  Отмена
-                </button>
-                <button type="submit" className="btn btn--primary" disabled={request.isPending}>
-                  {request.isPending ? "Отправляем…" : "Отправить ссылку"}
-                </button>
-              </div>
-            </div>
-          </form>
-        ) : null}
-
-        {!pendingEmail && !editing ? (
-          <p className="meta">
-            При смене адреса мы попросим войти заново и пришлём ссылку на новый адрес. Старый адрес
-            продолжит действовать, пока ссылка не подтверждена.
-          </p>
-        ) : null}
-      </div>
-    </section>
+      {!pendingEmail && !editing ? (
+        <p className="meta">
+          При смене адреса мы попросим войти заново и пришлём ссылку на новый адрес. Старый адрес
+          продолжит действовать, пока ссылка не подтверждена.
+        </p>
+      ) : null}
+    </div>
   );
 }
