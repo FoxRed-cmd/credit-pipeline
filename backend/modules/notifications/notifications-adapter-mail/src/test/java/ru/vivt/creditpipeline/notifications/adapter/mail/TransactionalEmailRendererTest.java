@@ -26,8 +26,7 @@ class TransactionalEmailRendererTest {
 
         String html = renderer.render(
                 TransactionalEmailTemplate.EMAIL_CHANGE_CONFIRMATION,
-                Map.of("token", token, "newEmail", "new@example.com"),
-                "new@example.com");
+                Map.of("token", token, "newEmail", "new@example.com"));
 
         assertThat(html)
                 .contains(FRONTEND + "/email/confirm?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8))
@@ -38,10 +37,8 @@ class TransactionalEmailRendererTest {
 
     @Test
     void changedNoticeTellsTheNewAddressAndLinksToLogin() {
-        String html = renderer.render(
-                TransactionalEmailTemplate.EMAIL_CHANGED_NOTICE,
-                Map.of("newEmail", "new@example.com"),
-                "old@example.com");
+        String html =
+                renderer.render(TransactionalEmailTemplate.EMAIL_CHANGED_NOTICE, Map.of("newEmail", "new@example.com"));
 
         assertThat(html)
                 .contains("new@example.com")

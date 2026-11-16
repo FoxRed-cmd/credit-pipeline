@@ -34,7 +34,7 @@ class SmtpTransactionalEmailSender implements TransactionalEmailSender {
             message.setFrom(properties.from());
             message.setTo(letter.to());
             message.setSubject(renderer.subject(letter.template()));
-            message.setText(renderer.render(letter.template(), letter.parameters(), letter.to()), true);
+            message.setText(renderer.render(letter.template(), letter.parameters()), true);
         } catch (MessagingException failure) {
             throw new MailPreparationException("Не удалось собрать письмо для " + letter.to(), failure);
         }

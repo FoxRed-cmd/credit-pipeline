@@ -1,5 +1,6 @@
 package ru.vivt.creditpipeline.notifications.adapter.mail;
 
+import java.util.function.IntSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -34,19 +35,14 @@ class NotificationOutboxRelay {
         dispatch("транзакционных писем", transactionalDispatcher::dispatchBatch);
     }
 
-    private void dispatch(String queue, IntDispatch dispatch) {
+    private void dispatch(String queue, IntSupplier dispatch) {
         try {
-            int sent = dispatch.dispatch();
+            int sent = dispatch.getAsInt();
             if (sent > 0) {
                 log.debug("Outbox {} отправил {} писем", queue, sent);
             }
         } catch (RuntimeException failure) {
             log.warn("Проход почтового outbox ({}) не удался, повторю на следующем интервале", queue, failure);
         }
-    }
-
-    @FunctionalInterface
-    private interface IntDispatch {
-        int dispatch();
     }
 }

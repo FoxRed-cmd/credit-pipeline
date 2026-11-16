@@ -45,10 +45,9 @@ class TransactionalEmailRenderer {
         };
     }
 
-    String render(TransactionalEmailTemplate template, Map<String, String> parameters, String recipient) {
+    String render(TransactionalEmailTemplate template, Map<String, String> parameters) {
         Context context = new Context(Locale.forLanguageTag("ru"));
         context.setVariable("subject", subject(template));
-        context.setVariable("recipient", recipient);
         context.setVariable("loginUrl", frontendBaseUrl + "/login");
         parameters.forEach(context::setVariable);
         context.setVariable("confirmUrl", confirmUrl(parameters.get("token")));
