@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -130,6 +131,43 @@ class ScoringDecisionApiTest extends ApiIntegrationTest {
         long applicationId = submitWithPackage(token, APPLICATION, BORROWER_PROFILE);
 
         assertAutoApproved(applicationId, token);
+    }
+
+    @Test
+    void declinedApprovedOfferKeepsClientKnownForNextApplication() throws Exception {
+        String email = "declined-" + UUID.randomUUID() + "@example.com";
+        String token = token(UUID.randomUUID(), email, "CLIENT");
+        createProfile(token);
+
+        long firstApplicationId = submitWithPackage(token, APPLICATION, BORROWER_PROFILE);
+        var firstCard = get("/api/v1/applications/" + firstApplicationId, token);
+        assertThat((String) JsonPath.read(firstCard.body(), "$.status")).isEqualTo("UNDER_REVIEW");
+
+        String officer = token(
+                UUID.randomUUID(),
+                "officer-" + UUID.randomUUID() + "@example.com",
+                "OFFICER",
+                Instant.now().plusSeconds(3600));
+        var approved = post("/api/v1/applications/" + firstApplicationId + "/decision", officer, """
+                {
+                  "decision": "APPROVED",
+                  "reason": "Документы проверены, доход подтверждён",
+                  "approvedAmount": 450000.00,
+                  "approvedTermMonths": 36
+                }
+                """);
+        assertThat(approved.statusCode()).isEqualTo(200);
+        assertThat((String) JsonPath.read(approved.body(), "$.decision")).isEqualTo("APPROVED");
+
+        var declined = post("/api/v1/applications/" + firstApplicationId + "/decline", token, """
+                { "reason": "Не подходит ставка" }
+                """);
+        assertThat(declined.statusCode()).isEqualTo(200);
+        assertThat((String) JsonPath.read(declined.body(), "$.status")).isEqualTo("CANCELLED");
+
+        long secondApplicationId = submitWithPackage(token, APPLICATION, BORROWER_PROFILE);
+
+        assertAutoApproved(secondApplicationId, token);
     }
 
     @Test

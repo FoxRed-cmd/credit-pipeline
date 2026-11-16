@@ -17,8 +17,10 @@ public interface ApplicationScoringView {
     Optional<BorrowerProfileView> findBorrowerProfile(long applicationId);
 
     /**
-     * Известный клиент — есть хотя бы одна выданная заявка после {@code notBefore}
-     * (спека 01 §3.2). Кредитные отказы банка статус известного клиента не снимают.
+     * Известный клиент — есть хотя бы одна выданная или одобренная заявка после
+     * {@code notBefore} (спека 01 §3.2, ADR 0025). Одобрение учитывается и тогда, когда
+     * клиент потом отказался или срок оферты истёк; кредитные отказы банка статус
+     * известного клиента не снимают.
      */
     boolean isKnownClient(long clientId, OffsetDateTime notBefore);
 

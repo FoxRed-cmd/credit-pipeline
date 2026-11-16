@@ -58,7 +58,7 @@ public class AutoDecisionPolicy {
     private static List<String> manualReasons(DecisionInput input) {
         List<String> reasons = new ArrayList<>();
         if (!input.knownClient()) {
-            reasons.add("новый клиент: нет выданных кредитов за 12 месяцев");
+            reasons.add("новый клиент: нет выданных или одобренных заявок за 12 месяцев");
         }
         if (!input.documentsCurrent()) {
             reasons.add("документы не проверены сотрудником за последние 12 месяцев");

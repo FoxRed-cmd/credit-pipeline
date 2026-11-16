@@ -43,3 +43,7 @@
 (профиль / документы), в карточке специалиста — отдельная строка «Профиль».
 Тесты: `UpdateMyProfileServiceTest`, `ClientProfileLockServiceTest`, `ProfileLockApiTest`,
 обработчик ошибки в `ApiExceptionHandlerTest`. Осталось человеку: визуальная сверка экранов.
+
+- 2026-11-16: в карточке специалиста отметка переименована в «профиль подтверждён /
+  не подтверждён»; смысл `profileLockedAt` не изменился, ADR 0022 дополнен. См. тикет
+  [29](../../credit-pipeline/issues/29-known-client-approved-offer.md).

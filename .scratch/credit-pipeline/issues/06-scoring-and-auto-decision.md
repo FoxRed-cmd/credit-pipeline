@@ -38,3 +38,8 @@
     превышение ПДН или балла ниже 350 — автоотказ.
   - Проверки: `./scripts/check.sh`, включая `ScoringDecisionApiTest` на реальных
     PostgreSQL и MinIO.
+
+- 2026-11-16: правило известного клиента расширено — `ISSUED` или `APPROVED` за 12 месяцев;
+  одобренная заявка считается и после отказа клиента (`CANCELLED`) или истечения оферты
+  (`EXPIRED`) (тикет [29](29-known-client-approved-offer.md), ADR
+  [0025](../../../docs/adr/0025-known-client-includes-approved.md)).
