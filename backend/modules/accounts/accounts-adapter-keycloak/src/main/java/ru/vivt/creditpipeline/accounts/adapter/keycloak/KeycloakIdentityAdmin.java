@@ -116,13 +116,7 @@ public class KeycloakIdentityAdmin implements IdentityAdmin {
 
     @Override
     public void setEnabled(UUID keycloakId, boolean enabled) {
-        call(() -> http.put()
-                .uri(uri -> uri.path(adminBase + "/users/{id}").build(keycloakId))
-                .headers(headers -> headers.setBearerAuth(accessToken()))
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("enabled", enabled))
-                .retrieve()
-                .toBodilessEntity());
+        updateUser(keycloakId, Map.of("enabled", enabled));
     }
 
     @Override
@@ -130,13 +124,7 @@ public class KeycloakIdentityAdmin implements IdentityAdmin {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("firstName", firstName);
         body.put("lastName", lastName);
-        call(() -> http.put()
-                .uri(uri -> uri.path(adminBase + "/users/{id}").build(keycloakId))
-                .headers(headers -> headers.setBearerAuth(accessToken()))
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .retrieve()
-                .toBodilessEntity());
+        updateUser(keycloakId, body);
     }
 
     @Override
@@ -144,6 +132,11 @@ public class KeycloakIdentityAdmin implements IdentityAdmin {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("email", newEmail);
         body.put("username", newEmail);
+        updateUser(keycloakId, body);
+    }
+
+    /** {@code PUT /users/{id}}: Keycloak обновляет только переданные поля. */
+    private void updateUser(UUID keycloakId, Map<String, Object> body) {
         call(() -> http.put()
                 .uri(uri -> uri.path(adminBase + "/users/{id}").build(keycloakId))
                 .headers(headers -> headers.setBearerAuth(accessToken()))
