@@ -127,6 +127,16 @@ class KeycloakIdentityAdminTest {
     }
 
     @Test
+    void updatingNamesSendsFirstNameAndLastName() {
+        adapter.updateNames(USER_ID, "Иван", "Иванов");
+
+        assertThat(keycloak.puts).singleElement().satisfies(put -> {
+            assertThat(put.path()).isEqualTo("/admin/realms/credit-pipeline/users/" + USER_ID);
+            assertThat(put.body()).contains("\"firstName\":\"Иван\"", "\"lastName\":\"Иванов\"");
+        });
+    }
+
+    @Test
     void assigningRoleRemovesOldBusinessRolesAndAddsTheNewOne() {
         keycloak.roleMappings = """
                 [{"id":"role-client","name":"CLIENT"},{"id":"role-other","name":"offline_access"}]

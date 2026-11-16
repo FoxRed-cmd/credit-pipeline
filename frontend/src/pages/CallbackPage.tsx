@@ -1,20 +1,21 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useHomePath } from "../auth/home";
+import { consumeReturnTo } from "../auth/keycloak";
 import { LoadingBlock } from "../components/Feedback";
-import { consumeReturnTo, currentRole, isAuthenticated, ROLE_HOME } from "../auth/keycloak";
 
 export function CallbackPage() {
   const navigate = useNavigate();
+  // Глубокую ссылку читаем один раз: StrictMode в dev дважды запускает эффект.
+  const [returnTo] = useState(() => consumeReturnTo());
+  const home = useHomePath();
 
   useEffect(() => {
-    if (!isAuthenticated()) {
-      navigate("/login", { replace: true });
-      return;
+    const target = returnTo ?? home;
+    if (target) {
+      navigate(target, { replace: true });
     }
-    const role = currentRole();
-    const returnTo = consumeReturnTo();
-    navigate(returnTo ?? (role ? ROLE_HOME[role] : "/403"), { replace: true });
-  }, [navigate]);
+  }, [navigate, returnTo, home]);
 
   return <LoadingBlock label="Завершаем вход…" />;
 }

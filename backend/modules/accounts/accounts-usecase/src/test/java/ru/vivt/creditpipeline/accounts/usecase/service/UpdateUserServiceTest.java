@@ -41,7 +41,8 @@ class UpdateUserServiceTest {
     private final InMemoryUsers users = new InMemoryUsers();
     private final RecordingIdentityAdmin identity = new RecordingIdentityAdmin();
     private final List<AuditEntry> auditEntries = new ArrayList<>();
-    private final CurrentUserQuery currentUser = () -> new CurrentUser(ADMIN_ID, "admin@example.com", Role.ADMIN, null);
+    private final CurrentUserQuery currentUser =
+            () -> new CurrentUser(ADMIN_ID, UUID.randomUUID(), "admin@example.com", Role.ADMIN, null, null, null);
     private final AuditRecorder audit = auditEntries::add;
 
     private UpdateUserService service;
@@ -206,6 +207,11 @@ class UpdateUserServiceTest {
                     enabled,
                     user.role(),
                     user.createdAt());
+        }
+
+        @Override
+        public void updateNames(UUID keycloakId, String firstName, String lastName) {
+            throw new UnsupportedOperationException();
         }
 
         @Override

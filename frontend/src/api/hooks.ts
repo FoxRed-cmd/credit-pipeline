@@ -13,11 +13,13 @@ import {
   type AuditLogQuery,
 } from "./client";
 
-export function useMe() {
+/** `enabled: false` нужен экранам входа: сотруднику профиль клиента не требуется. */
+export function useMe(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ["me"],
     queryFn: fetchMe,
     staleTime: 60_000,
+    enabled: options?.enabled ?? true,
   });
 }
 

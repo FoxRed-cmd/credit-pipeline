@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { useNotifications } from "../api/hooks";
+import { useMe, useNotifications } from "../api/hooks";
 import {
   currentRole,
   keycloak,
@@ -42,6 +42,20 @@ function readClaims(): Claims {
 function displayNameOf(claims: Claims): string {
   const full = [claims.given_name, claims.family_name].filter(Boolean).join(" ");
   return claims.name?.trim() || full || claims.email || "Гость";
+}
+
+interface PersonName {
+  lastName: string;
+  firstName: string;
+}
+
+/** Имя из `/me`: у клиента — профиль банка, у сотрудника — строка `employees`. */
+function profileNameOf(profile: PersonName | undefined): string | undefined {
+  if (!profile) {
+    return undefined;
+  }
+  const full = [profile.lastName, profile.firstName].filter(Boolean).join(" ").trim();
+  return full || undefined;
 }
 
 interface Crumb {
@@ -158,8 +172,9 @@ export function AppShell({ nav }: AppShellProps) {
   const location = useLocation();
   const role = currentRole();
   const claims = readClaims();
-  const email = claims.email ?? "";
+  const claimsEmail = claims.email ?? "";
   const home = role ? ROLE_HOME[role] : "/";
+  const { data: me } = useMe();
   const { data: notifications } = useNotifications();
   const { connectionState } = useNotificationsRealtime();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -169,7 +184,9 @@ export function AppShell({ nav }: AppShellProps) {
   const current = [...nav].reverse().find((item) => location.pathname.startsWith(item.to));
   const isClient = role === "CLIENT";
   const isOfficer = role === "OFFICER";
-  const displayName = role ? displayNameOf(claims) : "Гость";
+  const displayName = role
+    ? profileNameOf(me?.clientProfile ?? me?.employeeProfile) || displayNameOf(claims)
+    : "Гость";
   const initials = formatInitials(displayName);
   const trail = isClient
     ? clientCrumbs(location.pathname, clientDetail)
@@ -177,7 +194,7 @@ export function AppShell({ nav }: AppShellProps) {
       ? officerCrumbs(location.pathname, officerDetail)
       : adminCrumbs(location.pathname, officerDetail);
   const roleLabel = role ? ROLE_LABEL[role] : "";
-  const sideMail = email || roleLabel || "Без роли";
+  const sideMail = me?.email?.trim() || claimsEmail || roleLabel || "Без роли";
 
   const handleLogout = async () => {
     queryClient.clear();

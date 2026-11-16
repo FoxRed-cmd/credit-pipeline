@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import ru.vivt.creditpipeline.accounts.api.model.CurrentUser;
 import ru.vivt.creditpipeline.accounts.api.model.Role;
@@ -106,7 +107,14 @@ class ProfileDocumentsServiceTest {
 
         @Override
         public CurrentUser requireCurrentUser() {
-            return new CurrentUser(USER_ID, "client@example.com", Role.CLIENT, Instant.parse("2026-11-16T11:00:00Z"));
+            return new CurrentUser(
+                    USER_ID,
+                    UUID.randomUUID(),
+                    "client@example.com",
+                    Role.CLIENT,
+                    null,
+                    null,
+                    Instant.parse("2026-11-16T11:00:00Z"));
         }
     }
 
