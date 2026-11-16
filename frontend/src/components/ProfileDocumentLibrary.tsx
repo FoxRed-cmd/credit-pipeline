@@ -8,11 +8,11 @@ import {
   DOCUMENT_ACCEPT,
   DOCUMENT_TYPES,
   DOCUMENT_UPLOAD_HINT,
-  MAX_DOCUMENT_BYTES,
   REQUIRED_DOCUMENT_TYPES,
   guessDocumentType,
   missingRequiredTypes,
   sortDocumentsByType,
+  tooLargeDocumentProblem,
 } from "../documents";
 import { formatBytes, formatDate } from "../format";
 import { DOCUMENT_TYPE_LABELS } from "../status";
@@ -94,15 +94,10 @@ export function ProfileDocumentLibrary({
   });
 
   const startUpload = (files: File[]) => {
-    const tooLarge = files.find((file) => file.size > MAX_DOCUMENT_BYTES);
+    const tooLarge = files.map(tooLargeDocumentProblem).find((item) => item !== null);
     if (tooLarge) {
       setNotice(null);
-      setProblem({
-        type: "/errors/document-too-large",
-        title: "Файл слишком большой",
-        status: 413,
-        detail: `«${tooLarge.name}» больше 10 МБ.`,
-      });
+      setProblem(tooLarge);
       return;
     }
     if (files.length === 0) {

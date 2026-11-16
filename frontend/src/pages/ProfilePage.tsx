@@ -1,18 +1,24 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { saveProfile } from "../api/client";
 import { applyFieldErrors, readProblem, type ApiProblem } from "../api/errors";
 import { useMe, useProfileDocuments } from "../api/hooks";
 import { useProblem } from "../api/useProblem";
-import type { ClientProfileDto, MeDto } from "../api/generated";
+import {
+  serializeDate,
+  type ClientProfileDto,
+  type MeDto,
+  type PassportRecognitionDto,
+} from "../api/generated";
 import { keycloak } from "../auth/keycloak";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
 import { Field } from "../components/Field";
 import { Notice } from "../components/Notice";
 import { PageHeader } from "../components/PageChrome";
+import { PassportRecognitionCard } from "../components/PassportRecognitionCard";
 import { ProfileDocumentLibrary } from "../components/ProfileDocumentLibrary";
 import { formatDate, formatInitials, formatPlural } from "../format";
 
@@ -206,6 +212,32 @@ function claimsName(): Pick<ProfileFormValues, "lastName" | "firstName"> {
   };
 }
 
+/** Поля, которые заполняет распознавание паспорта; телефон оно не трогает. */
+type RecognizedField = "lastName" | "firstName" | "middleName" | "birthDate" | "passport";
+
+const RECOGNIZED_FIELDS: RecognizedField[] = [
+  "lastName",
+  "firstName",
+  "middleName",
+  "birthDate",
+  "passport",
+];
+
+interface RecognitionState {
+  /** Что именно подставлено: по этим значениям рисуются отметки и сбрасывается подтверждение. */
+  applied: Partial<Record<RecognizedField, string>>;
+  /** `false` — часть полей не распознана или распознана неуверенно. */
+  confident: boolean;
+  /** Итоговое ФИО отличается от имени учётной записи: профиль обновит Keycloak (ADR 0021). */
+  nameDiffers: boolean;
+  /** Все поля уже заполнены, а «Заменить заполненные поля» не включено. */
+  nothingApplied: boolean;
+}
+
+function normalizeName(value: string): string {
+  return value.trim().toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ");
+}
+
 export function ProfilePage() {
   const { data: me, isPending, error, refetch } = useMe();
   const loadProblem = useProblem(error);
@@ -213,18 +245,27 @@ export function ProfilePage() {
   const profileDocuments = useProfileDocuments();
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [saved, setSaved] = useState(false);
+  const [recognition, setRecognition] = useState<RecognitionState | null>(null);
+  // Значения на момент галочки «Сверено с паспортом»: правка распознанного поля снимает её.
+  const [attestedValues, setAttestedValues] = useState<ProfileFormValues | null>(null);
+  const [replaceFilled, setReplaceFilled] = useState(false);
 
   const {
     control,
     register,
     handleSubmit,
     reset,
+    getValues,
+    setValue,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: EMPTY_FORM,
   });
+
+  // Отметки «Распознано» и подтверждение должны реагировать на правки полей.
+  const values: ProfileFormValues = { ...EMPTY_FORM, ...useWatch({ control }) };
 
   const profile = me?.clientProfile;
   const initialValues = useMemo(
@@ -235,6 +276,54 @@ export function ProfilePage() {
   useEffect(() => {
     reset(initialValues);
   }, [initialValues, reset]);
+
+  /** Подставляет распознанные данные: по умолчанию только в пустые поля. */
+  const applyRecognition = (recognized: PassportRecognitionDto) => {
+    const current = getValues();
+    const candidates: Array<[RecognizedField, string]> = [
+      ["lastName", recognized.lastName?.trim() ?? ""],
+      ["firstName", recognized.firstName?.trim() ?? ""],
+      ["middleName", recognized.middleName?.trim() ?? ""],
+      ["birthDate", recognized.birthDate ? serializeDate(recognized.birthDate) : ""],
+      [
+        "passport",
+        recognized.passportSeries && recognized.passportNumber
+          ? formatPassport(`${recognized.passportSeries}${recognized.passportNumber}`)
+          : "",
+      ],
+    ];
+    const applied: Partial<Record<RecognizedField, string>> = {};
+    for (const [field, value] of candidates) {
+      if (!value) {
+        continue;
+      }
+      const filled =
+        field === "passport"
+          ? current.passport.replace(/\D/g, "").length > 0
+          : (current[field] ?? "").trim().length > 0;
+      if (filled && !replaceFilled) {
+        continue;
+      }
+      setValue(field, value, { shouldDirty: true });
+      applied[field] = value;
+    }
+
+    const claims = claimsName();
+    const lastName = applied.lastName ?? current.lastName;
+    const firstName = applied.firstName ?? current.firstName;
+    const nameDiffers =
+      (Boolean(claims.lastName) && normalizeName(lastName) !== normalizeName(claims.lastName)) ||
+      (Boolean(claims.firstName) && normalizeName(firstName) !== normalizeName(claims.firstName));
+
+    setRecognition({
+      applied,
+      confident: recognized.confident,
+      nameDiffers,
+      nothingApplied: Object.keys(applied).length === 0,
+    });
+    setAttestedValues(null);
+    setSaved(false);
+  };
 
   const mutation = useMutation({
     mutationFn: (values: ProfileFormValues) => {
@@ -253,6 +342,8 @@ export function ProfilePage() {
     onSuccess: (updated) => {
       setProblem(null);
       setSaved(true);
+      setRecognition(null);
+      setAttestedValues(null);
       queryClient.setQueryData<MeDto>(["me"], (current) =>
         current ? { ...current, clientProfile: updated } : current,
       );
@@ -286,6 +377,27 @@ export function ProfilePage() {
   const documentsCurrent = Boolean(profile?.documentsCurrent);
   const documentsChangedAt = profile?.documentsChangedAt;
   const locked = Boolean(profile?.profileLockedAt);
+  // Галочка действует, пока распознанные поля не изменились после подтверждения.
+  const attested =
+    attestedValues !== null &&
+    RECOGNIZED_FIELDS.every((field) => attestedValues[field] === values[field]);
+  // После распознавания без отметки «Сверено с паспортом» сохранять нельзя. Замок профиля
+  // снимает требование: ФИО, дату рождения и паспорт всё равно не изменить.
+  const appliedCount = recognition ? Object.keys(recognition.applied).length : 0;
+  const requiresAttestation = !locked && appliedCount > 0;
+  const hasFilledFields =
+    values.lastName.trim().length > 0 ||
+    values.firstName.trim().length > 0 ||
+    (values.middleName ?? "").trim().length > 0 ||
+    values.birthDate.length > 0 ||
+    values.passport.replace(/\D/g, "").length > 0;
+
+  const recognizedBadge = (field: RecognizedField) => {
+    const applied = recognition?.applied[field];
+    return applied !== undefined && values[field] === applied ? (
+      <span className="badge badge--accent">Распознано</span>
+    ) : null;
+  };
 
   return (
     <>
@@ -332,6 +444,16 @@ export function ProfilePage() {
         </div>
       ) : null}
 
+      <div style={{ marginBottom: "var(--space-6)" }}>
+        <PassportRecognitionCard
+          locked={locked}
+          hasFilledFields={hasFilledFields}
+          replaceFilled={replaceFilled}
+          onReplaceFilledChange={setReplaceFilled}
+          onRecognized={applyRecognition}
+        />
+      </div>
+
       <div className="split">
         <div className="panel">
           <div className="panel__head">
@@ -357,9 +479,44 @@ export function ProfilePage() {
               </div>
             ) : null}
 
-            <form noValidate onSubmit={handleSubmit((values) => mutation.mutate(values))}>
+            {recognition ? (
+              <div className="stack stack--tight" style={{ marginBottom: "var(--space-5)" }}>
+                {recognition.confident ? null : (
+                  <Notice variant="warn" title="Проверьте поля вручную">
+                    <p>
+                      Часть данных на фото не распознана или распознана неуверенно — проверьте
+                      каждое поле перед сохранением.
+                    </p>
+                  </Notice>
+                )}
+                {recognition.nameDiffers ? (
+                  <Notice variant="info" title="Профиль обновит имя в Keycloak">
+                    <p>
+                      Распознанное ФИО отличается от имени учётной записи. После сохранения профиль
+                      станет источником имени, и Keycloak обновится.
+                    </p>
+                  </Notice>
+                ) : null}
+                {recognition.nothingApplied ? (
+                  <Notice variant="info" title="Все поля уже заполнены">
+                    <p>
+                      Чтобы подставить данные из скана, включите «Заменить заполненные поля» в блоке
+                      «Паспорт» и нажмите «Распознать» ещё раз.
+                    </p>
+                  </Notice>
+                ) : null}
+              </div>
+            ) : null}
+
+            <form noValidate onSubmit={handleSubmit((formValues) => mutation.mutate(formValues))}>
               <div className="form-grid">
-                <Field id="lastName" label="Фамилия" required error={errors.lastName?.message}>
+                <Field
+                  id="lastName"
+                  label="Фамилия"
+                  required
+                  badge={recognizedBadge("lastName")}
+                  error={errors.lastName?.message}
+                >
                   <input
                     id="lastName"
                     className="input"
@@ -370,7 +527,13 @@ export function ProfilePage() {
                   />
                 </Field>
 
-                <Field id="firstName" label="Имя" required error={errors.firstName?.message}>
+                <Field
+                  id="firstName"
+                  label="Имя"
+                  required
+                  badge={recognizedBadge("firstName")}
+                  error={errors.firstName?.message}
+                >
                   <input
                     id="firstName"
                     className="input"
@@ -381,7 +544,12 @@ export function ProfilePage() {
                   />
                 </Field>
 
-                <Field id="middleName" label="Отчество" error={errors.middleName?.message}>
+                <Field
+                  id="middleName"
+                  label="Отчество"
+                  badge={recognizedBadge("middleName")}
+                  error={errors.middleName?.message}
+                >
                   <input
                     id="middleName"
                     className="input"
@@ -396,6 +564,7 @@ export function ProfilePage() {
                   id="birthDate"
                   label="Дата рождения"
                   required
+                  badge={recognizedBadge("birthDate")}
                   hint="Возраст от 18 до 70 лет"
                   error={errors.birthDate?.message}
                 >
@@ -446,6 +615,7 @@ export function ProfilePage() {
                       id="passport"
                       label="Паспорт"
                       required
+                      badge={recognizedBadge("passport")}
                       hint="Серия и номер: 4 цифры, пробел, 6 цифр"
                       error={errors.passport?.message}
                     >
@@ -482,14 +652,36 @@ export function ProfilePage() {
                 </Field>
               </div>
 
+              {requiresAttestation ? (
+                <div style={{ marginTop: "var(--space-5)" }}>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={attested}
+                      onChange={(event) =>
+                        setAttestedValues(event.target.checked ? { ...values } : null)
+                      }
+                    />
+                    <span>
+                      <strong>Сверено с паспортом</strong> — распознанные поля проверены. Без этой
+                      отметки профиль не сохранить.
+                    </span>
+                  </label>
+                </div>
+              ) : null}
+
               <div className="form-actions">
                 <span className="meta">
-                  Данные защищены и видны только вам и сотрудникам банка.
+                  {requiresAttestation && !attested
+                    ? "Поставьте галочку «Сверено с паспортом», чтобы сохранить профиль."
+                    : "Данные защищены и видны только вам и сотрудникам банка."}
                 </span>
                 <button
                   type="submit"
                   className="btn btn--primary"
-                  disabled={isSubmitting || mutation.isPending}
+                  disabled={
+                    isSubmitting || mutation.isPending || (requiresAttestation && !attested)
+                  }
                 >
                   {mutation.isPending ? "Сохраняем…" : "Сохранить профиль"}
                 </button>

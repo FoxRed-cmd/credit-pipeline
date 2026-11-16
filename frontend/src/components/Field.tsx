@@ -7,6 +7,8 @@ interface FieldProps {
   hint?: string;
   error?: string;
   className?: string;
+  /** Отметка рядом с подписью, например «Распознано» у подставленных полей. */
+  badge?: ReactNode;
   children: ReactNode;
 }
 
@@ -21,6 +23,7 @@ export function Field({
   hint,
   error,
   className,
+  badge,
   children,
 }: FieldProps) {
   return (
@@ -32,6 +35,7 @@ export function Field({
             *
           </span>
         ) : null}
+        {badge}
       </label>
       {children}
       {hint ? <div className="field__hint">{hint}</div> : null}

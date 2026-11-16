@@ -1,4 +1,5 @@
 import type { DocumentDto, DocumentType } from "./api/generated";
+import type { ApiProblem } from "./api/errors";
 
 /** Обязательные документы пакета: без них заявку нельзя отправить. */
 export const REQUIRED_DOCUMENT_TYPES: DocumentType[] = [
@@ -14,6 +15,23 @@ export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 export const DOCUMENT_ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
 
 export const DOCUMENT_UPLOAD_HINT = "PDF, JPG или PNG до 10 МБ";
+
+/** Распознаются только фотографии и сканы: бэкенд принимает JPEG и PNG (иначе 415). */
+export const PASSPORT_OCR_ACCEPT = "image/jpeg,image/png";
+export const PASSPORT_OCR_HINT = "JPG или PNG до 10 МБ — PDF распознать нельзя";
+
+/** Лимит проверяется до отправки: сервер тоже ответит 413, но файл незачем гонять зря. */
+export function tooLargeDocumentProblem(file: File): ApiProblem | null {
+  if (file.size <= MAX_DOCUMENT_BYTES) {
+    return null;
+  }
+  return {
+    type: "/errors/document-too-large",
+    title: "Файл слишком большой",
+    status: 413,
+    detail: `«${file.name}» больше 10 МБ.`,
+  };
+}
 
 const TYPE_ORDER: Record<DocumentType, number> = {
   PASSPORT: 0,
