@@ -73,6 +73,20 @@ final class EmailChangeTestDoubles {
         }
 
         @Override
+        public void markActiveUsedByUserId(long userId, OffsetDateTime usedAt) {
+            saved.replaceAll((id, change) -> change.userId() == userId && !change.isUsed()
+                    ? new PendingEmailChange(
+                            change.id(),
+                            change.userId(),
+                            change.newEmail(),
+                            change.tokenHash(),
+                            change.expiresAt(),
+                            usedAt,
+                            change.createdAt())
+                    : change);
+        }
+
+        @Override
         public void deleteActiveByUserId(long userId) {
             deletedForUser.add(userId);
             saved.values().removeIf(change -> change.userId() == userId && !change.isUsed());

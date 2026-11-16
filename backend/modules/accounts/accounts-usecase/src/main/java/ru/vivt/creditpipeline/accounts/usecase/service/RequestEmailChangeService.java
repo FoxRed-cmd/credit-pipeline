@@ -79,9 +79,12 @@ public class RequestEmailChangeService implements RequestEmailChange {
         availability.requireAvailable(newEmail, user.id());
 
         String token = newToken();
-        pendingChanges.deleteActiveByUserId(user.id());
-        PendingEmailChange saved = pendingChanges.save(
-                PendingEmailChange.pending(user.id(), newEmail, hasher.hash(token), OffsetDateTime.now(clock)));
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        // Прежнее ожидание помечается использованным, а не удаляется: переход по старой ссылке
+        // должен объяснять «заменена новым запросом» (410), а не «недействительна» (400).
+        pendingChanges.markActiveUsedByUserId(user.id(), now);
+        PendingEmailChange saved =
+                pendingChanges.save(PendingEmailChange.pending(user.id(), newEmail, hasher.hash(token), now));
         events.publishEvent(new EmailChangeRequestedEvent(user.id(), newEmail, token));
         return PendingEmailChangeView.of(saved);
     }

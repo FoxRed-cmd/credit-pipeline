@@ -41,6 +41,17 @@ class PendingEmailChangePersistenceAdapter implements PendingEmailChangeReposito
     }
 
     @Override
+    public void markActiveUsedByUserId(long userId, OffsetDateTime usedAt) {
+        repository.findFirstByUserIdAndUsedAtIsNullOrderByCreatedAtDesc(userId).ifPresent(change -> {
+            change.markUsed(usedAt);
+            // Отметка обязана попасть в базу до INSERT новой строки: Hibernate на общем flush
+            // выполняет вставки раньше обновлений, и частичный UNIQUE (user_id) WHERE used_at
+            // IS NULL не пропустил бы новый запрос.
+            repository.saveAndFlush(change);
+        });
+    }
+
+    @Override
     public void deleteActiveByUserId(long userId) {
         repository.deleteByUserIdAndUsedAtIsNull(userId);
     }

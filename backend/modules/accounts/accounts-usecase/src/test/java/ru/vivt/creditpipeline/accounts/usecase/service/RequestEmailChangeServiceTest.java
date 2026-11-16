@@ -143,15 +143,27 @@ class RequestEmailChangeServiceTest {
 
     @Test
     void newRequestReplacesThePreviousPendingChange() {
-        pending.deleteActiveByUserId(7L);
-        pending.save(PendingEmailChange.pending(7L, "first@example.com", "old-hash", NOW));
+        PendingEmailChange previous =
+                pending.save(PendingEmailChange.pending(7L, "first@example.com", "old-hash", NOW.minusMinutes(5)));
 
         service.request(new RequestEmailChangeCommand("second@example.com"));
 
-        assertThat(pending.all()).singleElement().satisfies(change -> {
-            assertThat(change.newEmail()).isEqualTo("second@example.com");
-            assertThat(change.tokenHash()).isNotEqualTo("old-hash");
-        });
+        assertThat(pending.all())
+                .satisfiesExactly(
+                        first -> {
+                            assertThat(first.id()).isEqualTo(previous.id());
+                            assertThat(first.newEmail()).isEqualTo("first@example.com");
+                            assertThat(first.isUsed())
+                                    .as("заменённое ожидание остаётся строкой: старая ссылка отвечает «использована»")
+                                    .isTrue();
+                            assertThat(first.usedAt()).isEqualTo(NOW);
+                        },
+                        current -> {
+                            assertThat(current.newEmail()).isEqualTo("second@example.com");
+                            assertThat(current.isUsed()).isFalse();
+                            assertThat(current.tokenHash()).isNotEqualTo("old-hash");
+                        });
+        assertThat(pending.deletedForUser()).isEmpty();
     }
 
     @Test

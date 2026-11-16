@@ -109,6 +109,51 @@ class EmailChangeApiTest extends ApiIntegrationTest {
     }
 
     @Test
+    void secondRequestReplacesThePendingChangeAndTheFirstLinkIsUsed() throws Exception {
+        UUID subject = UUID.randomUUID();
+        String oldEmail = uniqueEmail("replace-old");
+        String client = token(subject, oldEmail, "CLIENT");
+        long userId = userId(client);
+        String firstEmail = uniqueEmail("replace-first");
+        String secondEmail = uniqueEmail("replace-second");
+
+        assertThat(requestChange(client, firstEmail).statusCode()).isEqualTo(202);
+        String firstToken = tokenOf(firstEmail);
+        assertThat(requestChange(client, secondEmail).statusCode()).isEqualTo(202);
+        String secondToken = tokenOf(secondEmail);
+
+        assertThat(activePendingOfUser(userId)).as("активное ожидание одно").isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                        "select new_email from accounts.pending_email_changes where user_id = ? and used_at is null",
+                        String.class,
+                        userId))
+                .isEqualTo(secondEmail);
+        assertThat(jdbc.queryForObject(
+                        "select new_email from accounts.pending_email_changes where user_id = ? and used_at is not null",
+                        String.class,
+                        userId))
+                .as("прежнее ожидание осталось строкой с отметкой использования")
+                .isEqualTo(firstEmail);
+
+        assertThat((String) JsonPath.read(get("/api/v1/me", client).body(), "$.pendingEmail.newEmail"))
+                .isEqualTo(secondEmail);
+        assertThat(lettersTo(firstEmail)).as("письмо ушло на первый адрес").isEqualTo(1);
+        assertThat(lettersTo(secondEmail)).as("письмо ушло на второй адрес").isEqualTo(1);
+
+        var firstLink = post("/api/v1/auth/email/confirm", null, confirmBody(firstToken));
+        assertThat(firstLink.statusCode())
+                .as("заменённая ссылка больше не действует")
+                .isEqualTo(410);
+        assertThat((String) JsonPath.read(firstLink.body(), "$.type")).isEqualTo("/errors/email-change-token-used");
+
+        var confirmed = post("/api/v1/auth/email/confirm", null, confirmBody(secondToken));
+        assertThat(confirmed.statusCode()).isEqualTo(200);
+        assertThat((String) JsonPath.read(confirmed.body(), "$.email")).isEqualTo(secondEmail);
+        assertThat(jdbc.queryForObject("select email from accounts.users where id = ?", String.class, userId))
+                .isEqualTo(secondEmail);
+    }
+
+    @Test
     void takenAddressIsAConflictSeparateFromValidation() throws Exception {
         String client = token("CLIENT");
         String otherEmail = uniqueEmail("taken");
