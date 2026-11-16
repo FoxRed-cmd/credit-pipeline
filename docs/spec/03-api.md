@@ -3,6 +3,7 @@
 Источник истины — TypeSpec в `api/tsp/`; сгенерированный OpenAPI 3.0 лежит в
 `api/openapi.yaml` и коммитится. Из него генерируются Java-интерфейсы и TypeScript-клиент
 (ADR [0007](../adr/0007-openapi-first-typespec.md)). Swagger UI отдаёт тот же файл спеки.
+Термины — [GLOSSARY.md](../../GLOSSARY.md).
 
 ## 1. Общие правила
 
@@ -26,6 +27,7 @@
 | --- | ---------------------------------------- | ---------------------------------------------------------------------------- |
 | 400 | `/errors/validation-failed`              | не прошла Bean Validation, `errors[]` с полями                               |
 | 400 | `/errors/otp-invalid`                    | неверный код подтверждения личности, в ответе `attemptsLeft`                 |
+| 400 | `/errors/email-change-token-invalid`     | токен смены почты не найден, пустой или обрезан                              |
 | 401 | —                                        | нет или просрочен токен (формирует Spring Security)                          |
 | 403 | `/errors/forbidden`                      | роль не позволяет операцию                                                   |
 | 404 | `/errors/not-found`                      | объекта нет или он чужой (не раскрываем существование)                       |
@@ -34,19 +36,25 @@
 | 409 | `/errors/delivery-not-retryable`         | повтор отправленной доставки (`SENT`/`SENDING`) из админки                   |
 | 409 | `/errors/offer-expired`                  | срок действия одобрения истёк, подписание и отказ невозможны                 |
 | 409 | `/errors/identity-verification-required` | подписание без действующего подтверждения личности                           |
-| 409 | `/errors/reauthentication-required`      | вход был больше 5 минут назад, нужен step-up в Keycloak                      |
+| 409 | `/errors/reauthentication-required`      | вход был больше 5 минут назад, нужен step-up в Keycloak: смена почты, начало подтверждения личности |
 | 409 | `/errors/profile-required`               | у клиента нет профиля перед созданием или отправкой заявки                   |
+| 409 | `/errors/profile-locked`                 | профиль заблокирован: меняются только телефон и почта, распознавание недоступно |
 | 409 | `/errors/borrower-profile-required`      | анкета заёмщика не заполнена перед отправкой заявки                          |
 | 409 | `/errors/documents-required`             | нет полного пакета документов перед отправкой, в ответе `missingDocuments[]` |
+| 409 | `/errors/email-already-taken`            | новый адрес почты уже занят в `users` или Keycloak                           |
+| 410 | `/errors/email-change-token-expired`     | ссылка подтверждения почты старше 24 часов                                   |
+| 410 | `/errors/email-change-token-used`        | ссылка уже использована или заменена новым запросом                          |
 | 413 | `/errors/document-too-large`             | файл больше 10 МБ                                                            |
-| 415 | `/errors/unsupported-media-type`         | MIME не PDF/JPEG/PNG                                                         |
+| 415 | `/errors/unsupported-media-type`         | MIME не PDF/JPEG/PNG (для распознавания — не JPEG/PNG)                       |
 | 422 | `/errors/passport-not-recognized`        | скан паспорта не удалось распознать; поля заполняются вручную                |
 | 429 | `/errors/otp-rate-limited`               | код запрошен слишком часто или исчерпаны попытки ввода                       |
 | 503 | `/errors/keycloak-unavailable`           | Admin API Keycloak недоступен                                                |
+| 503 | `/errors/storage-unavailable`            | хранилище документов (MinIO) недоступно                                      |
 
 ## 2. Карта методов
 
-32 метода в 7 группах. Основной путь — автоматический: после `submit` конвейер сам
+36 методов в 8 группах: профиль, заявки, документы, договор, подтверждение почты, дашборд,
+уведомления, администрирование. Основной путь — автоматический: после `submit` конвейер сам
 проходит проверки, скоринг и правила. Ручные операции доступны только для исключений
 (статус `UNDER_REVIEW`). `—` означает, что роль не имеет доступа.
 
@@ -54,38 +62,45 @@
 | --- | ------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------- | -------- | -------------------------------------- |
 | 1   | `GET /me`                                               | свой                                                                        | свой                            | свой     | `MeDto`                                |
 | 2   | `PUT /me/profile`                                       | ✔                                                                           | —                               | —        | `ClientProfileDto`                     |
-| 3   | `GET /applications`                                     | свои                                                                        | ✔, по умолчанию исключения      | ✔        | `Page<ApplicationListItemDto>`         |
-| 4   | `POST /applications`                                    | ✔                                                                           | —                               | —        | 201 `ApplicationDto`                   |
-| 5   | `GET /applications/{id}`                                | своя                                                                        | ✔                               | ✔        | `ApplicationCardDto`                   |
-| 6   | `PATCH /applications/{id}`                              | свой `DRAFT`                                                                | —                               | —        | `ApplicationDto`                       |
-| 7   | `PUT /applications/{id}/profile`                        | своя, только `DRAFT`                                                        | —                               | —        | `BorrowerProfileDto`                   |
-| 8   | `POST /applications/{id}/submit`                        | своя, профиль, анкета и полный пакет документов                             | —                               | —        | `ApplicationDto` (дальше — конвейер)   |
-| 9   | `POST /applications/{id}/request-documents`             | —                                                                           | только `UNDER_REVIEW`           | —        | `ApplicationDto`                       |
-| 10  | `POST /applications/{id}/scoring`                       | —                                                                           | только `UNDER_REVIEW`, пересчёт | —        | `ScoringResultDto`                     |
-| 11  | `POST /applications/{id}/decision`                      | —                                                                           | только `UNDER_REVIEW`           | —        | `DecisionDto`                          |
-| 12  | `POST /applications/{id}/sign`                          | своя; `APPROVED`, срок не истёк, личность подтверждена                      | —                               | —        | `ContractDto` (выдача — автоматически) |
-| 13  | `POST /applications/{id}/issue`                         | —                                                                           | аварийно                        | аварийно | `ApplicationDto`                       |
-| 14  | `POST /applications/{id}/decline`                       | своя, только `APPROVED` и не истёк срок                                     | —                               | —        | `ApplicationDto`                       |
-| 15  | `POST /applications/{id}/identity-verification/start`   | своя, только `APPROVED` и не истёк срок                                     | —                               | —        | `IdentityChallengeDto`                 |
-| 16  | `POST /applications/{id}/identity-verification/confirm` | своя                                                                        | —                               | —        | `IdentityVerificationDto`              |
-| 17  | `GET /me/documents`                                     | ✔                                                                           | —                               | —        | `DocumentDto[]`                        |
-| 18  | `POST /me/documents`                                    | ✔                                                                           | —                               | —        | 201 `DocumentDto`                      |
-| 19  | `DELETE /me/documents/{docId}`                          | ✔, свой                                                                     | —                               | —        | 204                                    |
-| 20  | `POST /applications/{id}/documents/from-profile`        | своя, `DRAFT`/`SUBMITTED`/`DOCUMENT_CHECK`/`NEEDS_DOCUMENTS`/`UNDER_REVIEW` | —                               | —        | 201 `DocumentDto[]`                    |
-| 21  | `POST /applications/{id}/documents`                     | своя, `DRAFT`/`SUBMITTED`/`DOCUMENT_CHECK`/`NEEDS_DOCUMENTS`/`UNDER_REVIEW` | —                               | —        | 201 `DocumentDto`                      |
-| 22  | `GET /applications/{id}/documents/{docId}`              | свой                                                                        | ✔                               | ✔        | `DocumentDto`                          |
-| 23  | `DELETE /applications/{id}/documents/{docId}`           | свой, только `DRAFT`/`NEEDS_DOCUMENTS`                                      | —                               | —        | 204                                    |
-| 24  | `GET /applications/{id}/contract/pdf`                   | свой                                                                        | ✔                               | ✔        | `application/pdf`                      |
-| 25  | `GET /dashboard/summary`                                | —                                                                           | ✔                               | ✔        | `DashboardSummaryDto`                  |
-| 26  | `GET /notifications`                                    | свои                                                                        | свои                            | свои     | `Page<NotificationDto>`                |
-| 27  | `POST /notifications/{id}/read`                         | своё                                                                        | своё                            | своё     | 204                                    |
-| 28  | `GET /admin/users`                                      | —                                                                           | —                               | ✔        | `Page<UserListItemDto>`                |
-| 29  | `PATCH /admin/users/{userId}`                           | —                                                                           | —                               | ✔        | `UserListItemDto`                      |
-| 30  | `GET /admin/audit`                                      | —                                                                           | —                               | ✔        | `Page<AuditEntryDto>`                  |
-| 31  | `GET /admin/deliveries`                                 | —                                                                           | —                               | ✔        | `Page<DeliveryDto>`                    |
-| 32  | `POST /admin/deliveries/{id}/retry`                     | —                                                                           | —                               | ✔        | 202 `DeliveryDto`                      |
+| 3   | `POST /me/email`                                        | ✔, свежий `auth_time`                                                       | —                               | —        | 202 `PendingEmailDto`                  |
+| 4   | `DELETE /me/email`                                      | ✔                                                                           | —                               | —        | 204                                    |
+| 5   | `GET /applications`                                     | свои                                                                        | ✔, по умолчанию исключения      | ✔        | `Page<ApplicationListItemDto>`         |
+| 6   | `POST /applications`                                    | ✔                                                                           | —                               | —        | 201 `ApplicationDto`                   |
+| 7   | `GET /applications/{id}`                                | своя                                                                        | ✔                               | ✔        | `ApplicationCardDto`                   |
+| 8   | `PATCH /applications/{id}`                              | свой `DRAFT`                                                                | —                               | —        | `ApplicationDto`                       |
+| 9   | `PUT /applications/{id}/profile`                        | своя, только `DRAFT`                                                        | —                               | —        | `BorrowerProfileDto`                   |
+| 10  | `POST /applications/{id}/submit`                        | своя, профиль, анкета и полный пакет документов                             | —                               | —        | `ApplicationDto` (дальше — конвейер)   |
+| 11  | `POST /applications/{id}/request-documents`             | —                                                                           | только `UNDER_REVIEW`           | —        | `ApplicationDto`                       |
+| 12  | `POST /applications/{id}/scoring`                       | —                                                                           | только `UNDER_REVIEW`, пересчёт | —        | `ScoringResultDto`                     |
+| 13  | `POST /applications/{id}/decision`                      | —                                                                           | только `UNDER_REVIEW`           | —        | `DecisionDto`                          |
+| 14  | `POST /applications/{id}/sign`                          | своя; `APPROVED`, срок не истёк, личность подтверждена                      | —                               | —        | `ContractDto` (выдача — автоматически) |
+| 15  | `POST /applications/{id}/issue`                         | —                                                                           | аварийно                        | аварийно | `ApplicationDto`                       |
+| 16  | `POST /applications/{id}/decline`                       | своя, только `APPROVED` и не истёк срок                                     | —                               | —        | `ApplicationDto`                       |
+| 17  | `POST /applications/{id}/identity-verification/start`   | своя, только `APPROVED` и не истёк срок                                     | —                               | —        | `IdentityChallengeDto`                 |
+| 18  | `POST /applications/{id}/identity-verification/confirm` | своя                                                                        | —                               | —        | `IdentityVerificationDto`              |
+| 19  | `GET /me/documents`                                     | ✔                                                                           | —                               | —        | `DocumentDto[]`                        |
+| 20  | `POST /me/documents`                                    | ✔                                                                           | —                               | —        | 201 `DocumentDto`                      |
+| 21  | `DELETE /me/documents/{docId}`                          | ✔, свой                                                                     | —                               | —        | 204                                    |
+| 22  | `POST /me/documents/{docId}/recognize`                  | ✔, свой `PASSPORT` в JPEG/PNG, профиль не заблокирован                      | —                               | —        | `PassportRecognitionDto`               |
+| 23  | `POST /applications/{id}/documents/from-profile`        | своя, `DRAFT`/`SUBMITTED`/`DOCUMENT_CHECK`/`NEEDS_DOCUMENTS`/`UNDER_REVIEW` | —                               | —        | 201 `DocumentDto[]`                    |
+| 24  | `POST /applications/{id}/documents`                     | своя, `DRAFT`/`SUBMITTED`/`DOCUMENT_CHECK`/`NEEDS_DOCUMENTS`/`UNDER_REVIEW` | —                               | —        | 201 `DocumentDto`                      |
+| 25  | `GET /applications/{id}/documents/{docId}`              | свой                                                                        | ✔                               | ✔        | `DocumentDto`                          |
+| 26  | `DELETE /applications/{id}/documents/{docId}`           | свой, только `DRAFT`/`NEEDS_DOCUMENTS`                                      | —                               | —        | 204                                    |
+| 27  | `GET /applications/{id}/contract/pdf`                   | свой                                                                        | ✔                               | ✔        | `application/pdf`                      |
+| 28  | `POST /auth/email/confirm`                              | без входа, по токену из письма                                              | без входа                       | без входа | `EmailChangeConfirmationDto`           |
+| 29  | `GET /dashboard/summary`                                | —                                                                           | ✔                               | ✔        | `DashboardSummaryDto`                  |
+| 30  | `GET /notifications`                                    | свои                                                                        | свои                            | свои     | `Page<NotificationDto>`                |
+| 31  | `POST /notifications/{id}/read`                         | своё                                                                        | своё                            | своё     | 204                                    |
+| 32  | `GET /admin/users`                                      | —                                                                           | —                               | ✔        | `Page<UserListItemDto>`                |
+| 33  | `PATCH /admin/users/{userId}`                           | —                                                                           | —                               | ✔        | `UserListItemDto`                      |
+| 34  | `GET /admin/audit`                                      | —                                                                           | —                               | ✔        | `Page<AuditEntryDto>`                  |
+| 35  | `GET /admin/deliveries`                                 | —                                                                           | —                               | ✔        | `Page<DeliveryDto>`                    |
+| 36  | `POST /admin/deliveries/{id}/retry`                     | —                                                                           | —                               | ✔        | 202 `DeliveryDto`                      |
 
-Отдельного `POST /auth/login` нет: токен выдаёт Keycloak по Authorization Code + PKCE.
+Отдельного `POST /auth/login` нет: вход и самостоятельная регистрация клиента происходят на
+страницах Keycloak в теме `credit-pipeline` (ADR
+[0020](../adr/0020-keycloak-theme-for-login-and-registration.md), спека 04, §3.1), а токен
+выдаёт Authorization Code + PKCE. SPA только перенаправляет на тему и принимает возврат;
 `GET /me` заменяет «кто я» и создаёт строку `users` при первом входе.
 
 `GET /applications` по умолчанию возвращает очередь исключений; полный реестр —
@@ -101,15 +116,26 @@
 
 | Модель                         | Поля                                                                                                                     |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `MeDto`                        | `id?`, `email`, `role`, `clientProfile?`, `employeeProfile?`                                                             |
-| `ClientDto`                    | `id`, `fullName`, `phone`, `email`, `passportMasked`, `birthDate?`, `documentsVerifiedAt?`                               |
-| `ClientProfileDto`             | `lastName`, `firstName`, `middleName?`, `birthDate`, `phone`, `passportSeries`, `passportNumber`, `documentsVerifiedAt?` |
+| `MeDto`                        | `id?`, `email`, `role`, `clientProfile?`, `employeeProfile?`, `pendingEmail?`                                            |
+| `ClientDto`                    | `id`, `fullName`, `phone`, `email`, `passportMasked`, `birthDate?`, `documentsVerifiedAt?`, `documentsChangedAt?`, `documentsCurrent`, `profileLockedAt?` |
+| `ClientProfileDto`             | `lastName`, `firstName`, `middleName?`, `birthDate`, `phone`, `passportSeries`, `passportNumber`, `documentsVerifiedAt?`, `documentsChangedAt?`, `documentsCurrent?`, `profileLockedAt?` |
 | `BorrowerProfileDto`           | `monthlyIncome`, `incomeConfirmation`, `employmentType`, `employmentStartDate?`, `existingMonthlyPayments`               |
 | `UpsertBorrowerProfileRequest` | те же пять полей; `employmentStartDate` обязателен, кроме `employmentType = UNEMPLOYED`                                  |
 | `ApplicationDto`               | `id`, `number`, `status`, `amount`, `termMonths`, `purpose`, `createdAt`, `updatedAt`                                    |
 | `StatusChangeDto`              | `from?`, `to`, `event`, `comment?`, `changedBy?`, `changedAt`                                                            |
 
 `MeDto.id` заполняется после ленивого создания строки `users` (тикет 03); в скелете поле может быть `null`.
+`MeDto.pendingEmail` заполняется только клиенту и только при активном ожидании смены почты
+(§3.8): до подтверждения `email` остаётся действующим адресом.
+
+Даты профиля означают разное и не заменяют друг друга: `documentsVerifiedAt` — когда
+сотрудник проверил текущий набор, `documentsChangedAt` — когда набор менялся после проверки,
+`profileLockedAt` — когда профиль заблокирован после первого ручного решения.
+`documentsCurrent` — вычисленное «проверены, не менялись, не старше 12 месяцев»; в
+`ClientDto` и `ApplicationListItemDto` оно обязательно, в `ClientProfileDto` — нет, потому
+что та же модель служит телом `PUT /me/profile`, а в ответе `/me` заполняется всегда.
+Замок профиля (`profileLockedAt != null`) не означает, что документы проверены: после
+изменения набора или истечения 12 месяцев `documentsCurrent = false`, а замок остаётся.
 
 `ApplicationDto` — не карточка: это краткий ответ на создание, правку и отправку.
 `ApplicationCardDto` агрегирует скоринг, договор, документы и историю.
@@ -117,8 +143,10 @@
 ### 3.1. Заявка
 
 `ApplicationListItemDto`: `id`, `number`, `clientName`, `amount`, `termMonths`, `status`,
-`score`, `pdn`, `purpose`, `hasBorrowerProfile`, `documentsVerifiedAt`, `decisionMode`,
-`createdAt`, `updatedAt`, `decidedAt`.
+`score`, `pdn`, `purpose`, `hasBorrowerProfile`, `documentsVerifiedAt`, `documentsCurrent`,
+`decisionMode`, `createdAt`, `updatedAt`, `decidedAt`. `documentsCurrent` показывает, можно ли
+ещё автоодобрить заявку: после изменения набора оно становится `false` сразу, не дожидаясь
+истечения 12 месяцев (спека 01, §3.4).
 
 `ApplicationCardDto` (агрегат для карточки):
 
@@ -221,14 +249,17 @@
 возвращает `409 /errors/documents-required` с `missingDocuments[]`; конвейер не
 запускается.
 
-`POST /me/documents/{docId}/recognize` распознаёт скан паспорта локальным Tesseract:
-только `PASSPORT` в JPEG/PNG, только свой документ. Ответ `PassportRecognitionDto`:
-`lastName?`, `firstName?`, `middleName?`, `birthDate?`, `passportSeries?`,
-`passportNumber?`, `confident`. Нормализация — ФИО в регистре «Фамилия Имя Отчество»,
-дата по ISO, серия и номер только цифрами; MRZ TD3 используется, если читается.
-Непрочитанные и неуверенные поля не выдумываются. Нераспознанный скан —
-`422 /errors/passport-not-recognized`, заблокированный профиль —
-`409 /errors/profile-locked`, файл остаётся в хранилище и наружу не отправляется.
+`POST /me/documents/{docId}/recognize` распознаёт скан паспорта локальным Tesseract
+(ADR [0022](../adr/0022-permanent-profile-lock.md)): только `PASSPORT` в JPEG/PNG, только
+свой документ. Ответ `PassportRecognitionDto`: `lastName?`, `firstName?`, `middleName?`,
+`birthDate?`, `passportSeries?`, `passportNumber?`, `confident`. Нормализация — ФИО в
+регистре «Фамилия Имя Отчество», дата по ISO, серия и номер только цифрами; MRZ TD3
+используется, если читается. Непрочитанные и неуверенные поля не выдумываются. Ошибки:
+нераспознанный скан — `422 /errors/passport-not-recognized`, заблокированный профиль —
+`409 /errors/profile-locked`, не JPEG/PNG — `415 /errors/unsupported-media-type`, не
+`PASSPORT` — `400 /errors/validation-failed`. Файл остаётся в хранилище и наружу не
+отправляется; распознавание не удаляет скан и не меняет профиль само по себе — значения
+подставляет клиент в форме, а сохранение идёт через `PUT /me/profile`.
 
 ### 3.5. Уведомления и доставки
 
@@ -283,6 +314,32 @@ access-токена, то есть не позже 15 минут.
 `GET /admin/audit` принимает `page`, `size`, `createdFrom`, `createdTo` (календарные дни
 UTC, включительно), `actorEmail` и `action` из CHECK-списка `audit_log`; неизвестное действие —
 `400 /errors/validation-failed`. У системных записей `actorEmail` пуст.
+
+### 3.8. Почта учётной записи и её смена
+
+Почта — логин и адрес писем, поэтому меняется в два шага (ADR
+[0023](../adr/0023-email-change-with-step-up.md)); отдельного метода смены пароля или логина
+нет.
+
+`POST /me/email` (`CLIENT`) принимает `RequestEmailChangeRequest { newEmail }`, проверяет
+формат, занятость в `users` и Keycloak и требует `auth_time` не старше 5 минут — иначе
+`409 /errors/reauthentication-required`. Ответ — `202` с `PendingEmailDto` (`newEmail`,
+`requestedAt`, `expiresAt`): новый адрес сохранён как ожидающий, на него ушло транзакционное письмо со
+ссылкой на 24 часа, в базе лежит только хеш токена. Активное ожидание у пользователя одно:
+новый запрос заменяет предыдущее. Ошибки: `400 /errors/validation-failed` с полем `newEmail`,
+`409 /errors/email-already-taken`. `DELETE /me/email` отменяет ожидание и отвечает `204`;
+повторная отмена не падает.
+
+`POST /auth/email/confirm` — публичный метод без токена: принимает `ConfirmEmailRequest`
+(`token`) и отвечает `EmailChangeConfirmationDto` (`email`). Ссылка одноразовая: после
+подтверждения Keycloak меняет e-mail и имя пользователя (логин = почта), зеркало
+`users.email` обновляется, на прежний адрес уходит письмо «почта изменена». Ошибки:
+`400 /errors/email-change-token-invalid` (токен пуст, обрезан или не найден),
+`410 /errors/email-change-token-expired` (старше 24 часов),
+`410 /errors/email-change-token-used` (уже использован или заменён новым запросом),
+`409 /errors/email-already-taken` (адрес заняли между запросом и подтверждением). Сессии не
+отзываются: новый адрес сразу виден в `GET /me`, в токене — после обновления, не позже
+15 минут; до подтверждения действует прежний адрес.
 
 ## 4. Соответствие переходам статусов
 
@@ -494,3 +551,16 @@ options:
    `NEEDS_DOCUMENTS` возможен только по ручному запросу специалиста. Ставка не
    переопределяется в `DecisionRequest`: она следует из балла по справочнику
    `interest_rates`.
+9. Замок профиля виден как `profileLockedAt` и не выводится из `documentsVerifiedAt`: это
+   разные события (ADR 0022). `PUT /me/profile` при замке проверяет ФИО, дату рождения и
+   паспорт и отвечает `409 /errors/profile-locked`, не записывая частичные изменения;
+   телефон и почта остаются доступными.
+10. Проверенность документов отдаётся вычисляемым `documentsCurrent` (проверено, не менялось
+    после проверки, не старше 12 месяцев), а не только датой `documentsVerifiedAt`: после
+    изменения набора `true` невозможно до новой проверки (ADR 0024).
+11. Смена почты — `POST/DELETE /me/email` для клиента и публичный `POST /auth/email/confirm`
+    по токену из письма; step-up проверяется на запросе, подтверждение одноразовое и живёт
+    24 часа, в базе — только хеш токена (ADR 0023).
+12. Распознавание паспорта — отдельный метод над документом профиля, а не часть
+    `PUT /me/profile`: скан уже лежит в библиотеке, результат — подсказка, а сохранение
+    остаётся явным действием клиента с подтверждением «Сверено с паспортом».

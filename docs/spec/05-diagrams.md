@@ -272,17 +272,22 @@ Maven-раскладку и Clean-кольца. Исходники — `diagrams
 
 ### 10.1. Компонентная диаграмма Maven-модулей
 
-Агрегатор `backend/pom.xml` собирает `app`, `contract`, `shared-kernel` и пять
+Агрегатор `backend/pom.xml` собирает `app`, `contract`, `shared-kernel` и десять
 бизнес-модулей. У каждого бизнес-модуля — свой агрегатор `modules/<module>/pom.xml` и
 сабмодули-кольца:
 
-| Модуль          | Сабмодули                                                                                                   |
-| --------------- | ----------------------------------------------------------------------------------------------------------- |
-| `accounts`      | `-api`, `-domain`, `-usecase`, `-adapter-web`, `-adapter-security`, `-adapter-persistence`                  |
-| `clients`       | `-api`, `-domain`, `-usecase`, `-adapter-web`, `-adapter-persistence`                                       |
-| `applications`  | `-api`, `-domain`, `-usecase`, `-adapter-web`, `-adapter-persistence`                                       |
-| `documents`     | `-api`, `-domain`, `-usecase`, `-adapter-web`, `-adapter-persistence`, `-adapter-storage`, `-adapter-ocr`, `-adapter-event` |
-| `notifications` | `-domain`, `-usecase`, `-adapter-persistence`, `-adapter-event`                                             |
+| Модуль                  | Сабмодули                                                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `accounts`              | `-api`, `-domain`, `-usecase`, `-adapter-web`, `-adapter-security`, `-adapter-persistence`, `-adapter-keycloak` |
+| `clients`               | `-api`, `-domain`, `-usecase`, `-adapter-web`, `-adapter-persistence`                                       |
+| `applications`          | `-api`, `-domain`, `-usecase`, `-adapter-web`, `-adapter-persistence`                                       |
+| `documents`             | `-api`, `-domain`, `-usecase`, `-adapter-web`, `-adapter-persistence`, `-adapter-storage`, `-adapter-ocr`, `-adapter-event` |
+| `notifications`         | `-domain`, `-usecase`, `-adapter-web`, `-adapter-persistence`, `-adapter-event`, `-adapter-mail`            |
+| `scoring`               | `-api`, `-domain`, `-usecase`, `-adapter-persistence`, `-adapter-bureau`, `-adapter-event`                  |
+| `decision`              | `-api`, `-domain`, `-usecase`, `-adapter-persistence`, `-adapter-event`, `-adapter-pdf`                     |
+| `audit`                 | `-api`, `-domain`, `-usecase`, `-adapter-persistence`, `-adapter-web`                                       |
+| `identity-verification` | `-api`, `-domain`, `-usecase`, `-adapter-persistence`, `-adapter-sms`                                       |
+| `pipeline`              | `-api`, `-usecase`, `-adapter-event`, `-adapter-persistence`, `-adapter-temporal`                           |
 
 Стрелки: `app` зависит от всех адаптеров и `contract`; адаптер — от своего `usecase`;
 `usecase` — от `domain` и своего `api`; `domain` — только от `shared-kernel`; `api` —
