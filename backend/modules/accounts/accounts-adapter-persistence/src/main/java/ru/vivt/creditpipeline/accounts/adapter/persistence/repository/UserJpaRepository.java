@@ -15,11 +15,17 @@ public interface UserJpaRepository extends JpaRepository<UserEntity, Long> {
 
     Optional<UserEntity> findByEmail(String email);
 
+    /**
+     * Ленивое создание строки при первом запросе. Конфликт ловится по любому уникальному
+     * ключу, а не только по {@code keycloak_id}: параллельные первые запросы (сайдбар,
+     * страница, редирект после входа) вставляют ту же строку с тем же адресом, и второй
+     * INSERT иначе падал бы на {@code users_email_key}.
+     */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = """
                     INSERT INTO accounts.users (keycloak_id, email, created_at)
                     VALUES (:keycloakId, :email, :createdAt)
-                    ON CONFLICT (keycloak_id) DO NOTHING
+                    ON CONFLICT DO NOTHING
                     """, nativeQuery = true)
     void insertIfAbsent(
             @Param("keycloakId") UUID keycloakId,

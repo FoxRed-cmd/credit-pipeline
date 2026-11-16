@@ -3,8 +3,13 @@ package ru.vivt.creditpipeline;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import ru.vivt.creditpipeline.support.ApiIntegrationTest;
 
@@ -25,6 +30,29 @@ class MeApiTest extends ApiIntegrationTest {
         long id = ((Number) JsonPath.read(first.body(), "$.id")).longValue();
         assertThat(id).isPositive();
         assertThat(((Number) JsonPath.read(second.body(), "$.id")).longValue()).isEqualTo(id);
+    }
+
+    @Test
+    void parallelFirstRequestsCreateOneUserRowAndNeverFail() throws Exception {
+        UUID subject = UUID.randomUUID();
+        String token = token(subject, "parallel-" + subject + "@example.com", "CLIENT");
+
+        ExecutorService pool = Executors.newFixedThreadPool(6);
+        try {
+            List<Callable<Integer>> calls = new ArrayList<>();
+            for (int i = 0; i < 6; i++) {
+                calls.add(() -> get("/api/v1/me", token).statusCode());
+            }
+            for (Future<Integer> result : pool.invokeAll(calls)) {
+                assertThat(result.get()).isEqualTo(200);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        Integer rows = jdbc.queryForObject(
+                "select count(*) from accounts.users where keycloak_id = ?", Integer.class, subject);
+        assertThat(rows).isEqualTo(1);
     }
 
     @Test
