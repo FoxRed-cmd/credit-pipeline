@@ -2,11 +2,14 @@
   "realm": "credit-pipeline",
   "displayName": "Кредитный конвейер",
   "enabled": true,
+  "loginTheme": "credit-pipeline",
+  "emailTheme": "credit-pipeline",
   "sslRequired": "external",
-  "registrationAllowed": false,
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
-  "resetPasswordAllowed": false,
+  "resetPasswordAllowed": true,
   "editUsernameAllowed": false,
   "rememberMe": false,
   "verifyEmail": false,
@@ -18,7 +21,20 @@
   "offlineSessionIdleTimeout": 2592000,
   "revokeRefreshToken": false,
   "refreshTokenMaxReuse": 0,
-  "internationalizationEnabled": false,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["ru", "en"],
+  "defaultLocale": "ru",
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "noreply@credit-pipeline.local",
+    "fromDisplayName": "Кредитный конвейер",
+    "replyTo": "noreply@credit-pipeline.local",
+    "replyToDisplayName": "Кредитный конвейер",
+    "auth": "false",
+    "ssl": "false",
+    "starttls": "false"
+  },
   "roles": {
     "realm": [
       {
@@ -34,6 +50,9 @@
         "description": "Администратор"
       }
     ]
+  },
+  "defaultRole": {
+    "name": "CLIENT"
   },
   "clients": [
     {
