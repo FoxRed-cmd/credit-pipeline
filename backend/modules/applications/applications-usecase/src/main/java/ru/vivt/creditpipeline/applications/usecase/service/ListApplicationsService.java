@@ -102,7 +102,8 @@ public class ListApplicationsService implements ListApplicationsUseCase {
                             application,
                             clientName(client),
                             withProfile.contains(application.id()),
-                            client == null ? null : client.documentsVerifiedAt());
+                            client == null ? null : client.documentsVerifiedAt(),
+                            client != null && client.documentsCurrent());
                 })
                 .toList();
         return new ApplicationPage(content, rows.page(), rows.size(), rows.totalElements(), rows.totalPages());

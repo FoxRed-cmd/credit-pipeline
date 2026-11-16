@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import ru.vivt.creditpipeline.documents.adapter.persistence.entity.ProfileDocumentEntity;
+import ru.vivt.creditpipeline.documents.domain.model.DocumentType;
 
 public interface ProfileDocumentJpaRepository extends JpaRepository<ProfileDocumentEntity, Long> {
 
@@ -13,4 +14,6 @@ public interface ProfileDocumentJpaRepository extends JpaRepository<ProfileDocum
     List<ProfileDocumentEntity> findByUserIdAndIdIn(Long userId, Collection<Long> ids);
 
     Optional<ProfileDocumentEntity> findByIdAndUserId(Long id, Long userId);
+
+    boolean existsByUserIdAndDocTypeAndContentSha256(Long userId, DocumentType docType, String contentSha256);
 }

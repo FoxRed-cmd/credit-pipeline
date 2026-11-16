@@ -76,6 +76,51 @@ class MeApiTest extends ApiIntegrationTest {
     }
 
     @Test
+    void clientWithoutProfileGetsProfileAfterFirstSaveWithoutDuplicatingUser() throws Exception {
+        UUID subject = UUID.randomUUID();
+        String email = "client-" + subject + "@example.com";
+        String token = tokenWithName(subject, email, "CLIENT", "Мария", "Петрова");
+
+        var before = get("/api/v1/me", token);
+
+        assertThat(before.statusCode()).isEqualTo(200);
+        assertThat((Object) JsonPath.read(before.body(), "$.clientProfile"))
+                .as("чтение /me не создаёт профиль клиента")
+                .isNull();
+        assertThat((String) JsonPath.read(before.body(), "$.email")).isEqualTo(email);
+        long userId = ((Number) JsonPath.read(before.body(), "$.id")).longValue();
+        assertThat(usersWithKeycloakId(subject)).isEqualTo(1);
+        assertThat(clientRowsOf(userId)).isZero();
+
+        var saved = put("/api/v1/me/profile", token, clientProfileJson(nextPassportNumber()));
+
+        assertThat(saved.statusCode()).isEqualTo(200);
+        var after = get("/api/v1/me", token);
+        assertThat((String) JsonPath.read(after.body(), "$.clientProfile.lastName"))
+                .isEqualTo("Блинов");
+        assertThat((String) JsonPath.read(after.body(), "$.clientProfile.firstName"))
+                .isEqualTo("Кирилл");
+        assertThat(((Number) JsonPath.read(after.body(), "$.id")).longValue())
+                .as("сохранение профиля не создаёт вторую учётную запись")
+                .isEqualTo(userId);
+        assertThat(usersWithKeycloakId(subject)).isEqualTo(1);
+        assertThat(usersWithEmail(email)).isEqualTo(1);
+        assertThat(clientRowsOf(userId)).isEqualTo(1);
+    }
+
+    private long usersWithKeycloakId(UUID subject) {
+        return jdbc.queryForObject("select count(*) from accounts.users where keycloak_id = ?", Long.class, subject);
+    }
+
+    private long usersWithEmail(String email) {
+        return jdbc.queryForObject("select count(*) from accounts.users where email = ?", Long.class, email);
+    }
+
+    private long clientRowsOf(long userId) {
+        return jdbc.queryForObject("select count(*) from clients.clients where user_id = ?", Long.class, userId);
+    }
+
+    @Test
     void meShowsProfileNameWhileKeycloakStillHasTheOldOne() throws Exception {
         UUID subject = UUID.randomUUID();
         String email = "client-" + subject + "@example.com";

@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { saveProfile } from "../api/client";
@@ -8,6 +8,7 @@ import { applyFieldErrors, readProblem, type ApiProblem } from "../api/errors";
 import { useMe, useProfileDocuments } from "../api/hooks";
 import { useProblem } from "../api/useProblem";
 import type { ClientProfileDto, MeDto } from "../api/generated";
+import { keycloak } from "../auth/keycloak";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
 import { Field } from "../components/Field";
 import { Notice } from "../components/Notice";
@@ -188,6 +189,23 @@ function isoDateYearsAgo(years: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+interface AccountClaims {
+  given_name?: string;
+  family_name?: string;
+}
+
+/**
+ * Имя из учётной записи: при регистрации Keycloak спрашивает имя и фамилию, поэтому
+ * форма профиля предзаполняется ими до первого сохранения (ADR 0021).
+ */
+function claimsName(): Pick<ProfileFormValues, "lastName" | "firstName"> {
+  const claims = (keycloak.tokenParsed ?? {}) as AccountClaims;
+  return {
+    lastName: claims.family_name?.trim() ?? "",
+    firstName: claims.given_name?.trim() ?? "",
+  };
+}
+
 export function ProfilePage() {
   const { data: me, isPending, error, refetch } = useMe();
   const loadProblem = useProblem(error);
@@ -209,10 +227,14 @@ export function ProfilePage() {
   });
 
   const profile = me?.clientProfile;
+  const initialValues = useMemo(
+    () => (profile ? toFormValues(profile) : { ...EMPTY_FORM, ...claimsName() }),
+    [profile],
+  );
 
   useEffect(() => {
-    reset(profile ? toFormValues(profile) : EMPTY_FORM);
-  }, [profile, reset]);
+    reset(initialValues);
+  }, [initialValues, reset]);
 
   const mutation = useMutation({
     mutationFn: (values: ProfileFormValues) => {
@@ -234,6 +256,9 @@ export function ProfilePage() {
       queryClient.setQueryData<MeDto>(["me"], (current) =>
         current ? { ...current, clientProfile: updated } : current,
       );
+      // Кэш уже обновлён, но перечитываем /me: сайдбар берёт имя из него (ADR 0021),
+      // а отметки проверки и замка приходят только с сервера.
+      void queryClient.invalidateQueries({ queryKey: ["me"] });
     },
     onError: async (error) => {
       setSaved(false);
@@ -256,7 +281,10 @@ export function ProfilePage() {
   }
 
   const verifiedAt = profile?.documentsVerifiedAt;
-  // Замок профиля и проверенность документов — независимые отметки (ADR 0022, 0024).
+  // Проверенность считается сервером: проверено, не менялось после проверки, не старше
+  // 12 месяцев (ADR 0024). Замок профиля — независимая отметка (ADR 0022).
+  const documentsCurrent = Boolean(profile?.documentsCurrent);
+  const documentsChangedAt = profile?.documentsChangedAt;
   const locked = Boolean(profile?.profileLockedAt);
 
   return (
@@ -287,9 +315,10 @@ export function ProfilePage() {
 
       {!profile ? (
         <div className="mb-4">
-          <Notice variant="warn" title="Профиль ещё не заполнен">
+          <Notice variant="warn" title="Заполните профиль">
             <p>
-              Заполните паспортные данные и телефон — после этого станут доступны заявки на кредит.
+              Имя и фамилия подставлены из учётной записи — проверьте их. Укажите дату рождения,
+              телефон и паспорт: после сохранения станут доступны заявки на кредит.
             </p>
           </Notice>
         </div>
@@ -435,6 +464,22 @@ export function ProfilePage() {
                     </Field>
                   )}
                 />
+
+                <Field
+                  id="email"
+                  label="Почта"
+                  className="span-2"
+                  hint="Почта учётной записи: здесь только просмотр, изменить её можно будет отдельно."
+                >
+                  <input
+                    id="email"
+                    className="input"
+                    type="email"
+                    autoComplete="email"
+                    value={me?.email ?? ""}
+                    readOnly
+                  />
+                </Field>
               </div>
 
               <div className="form-actions">
@@ -493,7 +538,7 @@ export function ProfilePage() {
               <div className="panel__title">Статус документов</div>
             </div>
             <div className="panel__body">
-              {verifiedAt ? (
+              {documentsCurrent ? (
                 <>
                   <div className="ds-row">
                     <span className="badge badge--ok">
@@ -502,6 +547,20 @@ export function ProfilePage() {
                     </span>
                     <span className="meta">{formatDate(verifiedAt)}</span>
                   </div>
+                </>
+              ) : verifiedAt ? (
+                <>
+                  <div className="ds-row">
+                    <span className="badge badge--warn">
+                      <span className="badge__dot" aria-hidden="true" />
+                      Не проверены
+                    </span>
+                  </div>
+                  <p className="meta" style={{ marginTop: "var(--space-3)" }}>
+                    Документы проверяли {formatDate(verifiedAt)}, но набор изменился
+                    {documentsChangedAt ? ` ${formatDate(documentsChangedAt)}` : ""} — следующую
+                    заявку рассмотрит кредитный специалист. Замок профиля при этом остаётся.
+                  </p>
                 </>
               ) : (
                 <>

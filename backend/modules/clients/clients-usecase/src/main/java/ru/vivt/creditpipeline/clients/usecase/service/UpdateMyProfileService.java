@@ -66,6 +66,7 @@ public class UpdateMyProfileService implements UpdateMyProfile {
                         normalized.passportSeries(),
                         normalized.passportNumber(),
                         null,
+                        null,
                         null)
                 : current.withProfile(
                         normalized.lastName(),

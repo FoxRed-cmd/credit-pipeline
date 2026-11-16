@@ -22,7 +22,7 @@ public class ClientDocumentVerificationService implements ClientDocumentVerifica
     public void markVerified(long clientId, OffsetDateTime verifiedAt) {
         clients.findById(clientId)
                 .filter(client -> isNewer(client, verifiedAt))
-                .map(client -> withVerifiedAt(client, verifiedAt))
+                .map(client -> client.withDocumentsVerifiedAt(verifiedAt))
                 .ifPresent(clients::save);
     }
 
@@ -30,20 +30,5 @@ public class ClientDocumentVerificationService implements ClientDocumentVerifica
     private static boolean isNewer(Client client, OffsetDateTime verifiedAt) {
         return client.documentsVerifiedAt() == null
                 || !client.documentsVerifiedAt().isAfter(verifiedAt);
-    }
-
-    private static Client withVerifiedAt(Client client, OffsetDateTime verifiedAt) {
-        return new Client(
-                client.id(),
-                client.userId(),
-                client.lastName(),
-                client.firstName(),
-                client.middleName(),
-                client.birthDate(),
-                client.phone(),
-                client.passportSeries(),
-                client.passportNumber(),
-                verifiedAt,
-                client.profileLockedAt());
     }
 }

@@ -24,22 +24,7 @@ public class ClientProfileLockService implements ClientProfileLock {
         if (client == null || client.profileLockedAt() != null) {
             return false;
         }
-        clients.save(locked(client, lockedAt));
+        clients.save(client.withProfileLockedAt(lockedAt));
         return true;
-    }
-
-    private static Client locked(Client client, OffsetDateTime lockedAt) {
-        return new Client(
-                client.id(),
-                client.userId(),
-                client.lastName(),
-                client.firstName(),
-                client.middleName(),
-                client.birthDate(),
-                client.phone(),
-                client.passportSeries(),
-                client.passportNumber(),
-                client.documentsVerifiedAt(),
-                lockedAt);
     }
 }

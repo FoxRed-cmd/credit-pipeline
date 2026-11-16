@@ -1,10 +1,11 @@
 import { Navigate } from "react-router-dom";
-import { currentRole, isAuthenticated, ROLE_HOME } from "../auth/keycloak";
+import { useHomePath } from "../auth/home";
+import { LoadingBlock } from "../components/Feedback";
 
 export function HomeRedirect() {
-  if (!isAuthenticated()) {
-    return <Navigate to="/login" replace />;
+  const home = useHomePath();
+  if (home === null) {
+    return <LoadingBlock label="Открываем профиль…" />;
   }
-  const role = currentRole();
-  return <Navigate to={role ? ROLE_HOME[role] : "/403"} replace />;
+  return <Navigate to={home} replace />;
 }

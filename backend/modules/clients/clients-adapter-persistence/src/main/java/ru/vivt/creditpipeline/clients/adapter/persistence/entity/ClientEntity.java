@@ -48,6 +48,10 @@ public class ClientEntity {
     @Column(name = "documents_verified_at")
     private OffsetDateTime documentsVerifiedAt;
 
+    /** Когда клиент последний раз менял набор документов (ADR 0024). */
+    @Column(name = "documents_changed_at")
+    private OffsetDateTime documentsChangedAt;
+
     @Column(name = "profile_locked_at")
     private OffsetDateTime profileLockedAt;
 
@@ -127,6 +131,14 @@ public class ClientEntity {
 
     public void setDocumentsVerifiedAt(OffsetDateTime documentsVerifiedAt) {
         this.documentsVerifiedAt = documentsVerifiedAt;
+    }
+
+    public OffsetDateTime getDocumentsChangedAt() {
+        return documentsChangedAt;
+    }
+
+    public void setDocumentsChangedAt(OffsetDateTime documentsChangedAt) {
+        this.documentsChangedAt = documentsChangedAt;
     }
 
     public OffsetDateTime getProfileLockedAt() {

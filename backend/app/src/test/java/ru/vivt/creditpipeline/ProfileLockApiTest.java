@@ -146,7 +146,7 @@ class ProfileLockApiTest extends ApiIntegrationTest {
     }
 
     @Test
-    void manualRejectionLocksProfileButKeepsDocumentsUnverified() throws Exception {
+    void manualRejectionLocksProfileAndMarksDocumentsVerified() throws Exception {
         Session client = newClient();
         long applicationId = submitWithPackage(client, APPLICATION, BORROWER_PROFILE);
         String officer = officerToken();
@@ -158,15 +158,16 @@ class ProfileLockApiTest extends ApiIntegrationTest {
                 .isEqualTo(200);
 
         assertThat(profileLockedAt(client)).isNotNull();
-        // Проверенность документов — отдельная отметка; её меняет тикет 05, здесь поведение прежнее.
+        // Ручное решение проверяет документы независимо от исхода (ADR 0024): набор никто
+        // не менял после проверки, поэтому он актуален.
         assertThat(jdbc.queryForObject(
                         "select documents_verified_at from clients.clients where id = ?",
                         OffsetDateTime.class,
                         clientId(client.email())))
-                .isNull();
-        assertThat(JsonPath.<Object>read(
-                        get("/api/v1/me", client.token()).body(), "$.clientProfile.documentsVerifiedAt"))
-                .isNull();
+                .isNotNull();
+        assertThat((Boolean)
+                        JsonPath.read(get("/api/v1/me", client.token()).body(), "$.clientProfile.documentsCurrent"))
+                .isTrue();
     }
 
     @Test

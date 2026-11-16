@@ -1,17 +1,14 @@
 import { Button, Card } from "react-bootstrap";
 import { Navigate, useLocation } from "react-router-dom";
-import { currentRole, isAuthenticated, login, ROLE_HOME } from "../auth/keycloak";
+import { isAuthenticated, login } from "../auth/keycloak";
 
 export function LoginPage() {
   const location = useLocation();
-  const role = currentRole();
   const from = (location.state as { from?: string } | null)?.from;
 
-  if (isAuthenticated() && role) {
-    return <Navigate to={ROLE_HOME[role]} replace />;
-  }
+  // Домашний маршрут зависит от профиля клиента (см. HomeRedirect), поэтому не решаем его здесь.
   if (isAuthenticated()) {
-    return <Navigate to="/403" replace />;
+    return <Navigate to="/" replace />;
   }
 
   return (

@@ -145,6 +145,7 @@ class UpdateMyProfileServiceTest {
                 "1234",
                 "123456",
                 null,
+                null,
                 lockedAt);
     }
 
@@ -253,6 +254,7 @@ class UpdateMyProfileServiceTest {
                             client.passportSeries(),
                             client.passportNumber(),
                             client.documentsVerifiedAt(),
+                            client.documentsChangedAt(),
                             client.profileLockedAt())
                     : client;
             storage.put(stored.id(), stored);

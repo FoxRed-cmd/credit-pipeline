@@ -29,4 +29,9 @@ public class DocumentPackagePolicy {
     public boolean isComplete(Collection<DocumentType> present) {
         return present.containsAll(REQUIRED);
     }
+
+    /** Обязательный тип: его добавление, удаление и замена меняют набор (ADR 0024). */
+    public static boolean isRequired(DocumentType type) {
+        return REQUIRED.contains(type);
+    }
 }

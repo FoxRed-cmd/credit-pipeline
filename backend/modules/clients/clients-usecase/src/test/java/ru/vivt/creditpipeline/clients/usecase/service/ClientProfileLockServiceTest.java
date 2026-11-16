@@ -54,6 +54,7 @@ class ClientProfileLockServiceTest {
                 "1234",
                 "123456",
                 null,
+                null,
                 lockedAt);
     }
 
