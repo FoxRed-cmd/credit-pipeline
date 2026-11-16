@@ -12,6 +12,7 @@
     "gen:api": "openapi-generator-cli generate -i ../api/openapi.yaml -g typescript-fetch -o src/api/generated --additional-properties=supportsES6=true,withInterfaces=true,typescriptThreePlus=true --global-property=apiTests=false,modelTests=false",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
+    "test": "vitest run",
     "format:check": "prettier --check .",
     "format": "prettier --write ."
   },
@@ -32,6 +33,9 @@
   "devDependencies": {
     "@eslint/js": "^9.39.2",
     "@openapitools/openapi-generator-cli": "^2.42.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.12",
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
@@ -41,9 +45,11 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
+    "jsdom": "^31.0.1",
     "prettier": "^3.7.4",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.48.1",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0"
   }
 }

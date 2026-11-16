@@ -40,8 +40,12 @@
 `cancelEmailChange`, `confirmEmailChange`), `frontend/src/api/hooks.ts` (`useEmailConfirmation`),
 `frontend/src/pages/ProfilePage.tsx` (read-only поле почты заменено панелью).
 
-Автотестов фронта в проекте нет (раннер не добавляли) — бэкендные сценарии покрыты
-`EmailChangeApiTest` тикета 07. На человеке: ручной прогон на демо-стенде и визуальная сверка.
+Автотесты фронта появились вместе с этим тикетом: `vitest` + `jsdom` + Testing Library,
+`npm --prefix frontend run test` (шаг в `scripts/check.sh`). Покрыто: `ProfileEmailSection` —
+старый `auth_time` уводит на повторный вход и не открывает форму, успешная отмена ожидания,
+`409 /errors/email-already-taken` показывается ошибкой поля; `EmailConfirmPage` —
+подтверждение без входа и экран заменённой ссылки. Бэкендные сценарии — `EmailChangeApiTest`
+тикета 07. На человеке: ручной прогон на демо-стенде и визуальная сверка.
 Сценарий:
 
 1. Войти клиентом, `/profile` → «Изменить» при старом `auth_time` — Keycloak спрашивает пароль
