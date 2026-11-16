@@ -1,17 +1,17 @@
 package ru.vivt.creditpipeline.accounts.adapter.web.mapper;
 
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.ReportingPolicy;
 import ru.vivt.creditpipeline.accounts.usecase.result.PendingEmailChangeView;
 import ru.vivt.creditpipeline.api.model.PendingEmailDto;
 
 /**
  * Ожидающая смена почты в контракте {@code /me}: адрес, когда запросили и до какого момента
- * действует ссылка из письма.
+ * действует ссылка из письма. Имена полей совпадают, поэтому маппинг описания не требует
+ * (ADR 0008).
  */
-@Component
-public class PendingEmailWebMapper {
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+public interface PendingEmailWebMapper {
 
-    public PendingEmailDto toDto(PendingEmailChangeView pending) {
-        return new PendingEmailDto(pending.newEmail(), pending.requestedAt(), pending.expiresAt());
-    }
+    PendingEmailDto toDto(PendingEmailChangeView pending);
 }
