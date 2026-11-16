@@ -15,5 +15,6 @@ public interface ProfileDocumentJpaRepository extends JpaRepository<ProfileDocum
 
     Optional<ProfileDocumentEntity> findByIdAndUserId(Long id, Long userId);
 
-    boolean existsByUserIdAndDocTypeAndContentSha256(Long userId, DocumentType docType, String contentSha256);
+    Optional<ProfileDocumentEntity> findByUserIdAndDocTypeAndContentSha256(
+            Long userId, DocumentType docType, String contentSha256);
 }

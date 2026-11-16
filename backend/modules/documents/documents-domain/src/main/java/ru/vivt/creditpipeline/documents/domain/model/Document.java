@@ -19,4 +19,20 @@ public record Document(
         String storageKey,
         long uploadedBy,
         OffsetDateTime uploadedAt,
-        Long sourceProfileDocumentId) {}
+        Long sourceProfileDocumentId) {
+
+    /** Копия метаданных со ссылкой на профильный оригинал: для ответа после переноса. */
+    public static Document copyOf(Document source, Long profileDocumentId) {
+        return new Document(
+                source.id,
+                source.applicationId,
+                source.docType,
+                source.fileName,
+                source.mimeType,
+                source.sizeBytes,
+                source.storageKey,
+                source.uploadedBy,
+                source.uploadedAt,
+                profileDocumentId);
+    }
+}

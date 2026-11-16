@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.vivt.creditpipeline.accounts.api.model.CurrentUser;
 import ru.vivt.creditpipeline.accounts.api.port.CurrentUserQuery;
+import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException;
 import ru.vivt.creditpipeline.applications.api.error.InvalidStatusTransitionException;
 import ru.vivt.creditpipeline.applications.api.event.ApplicationSubmittedEvent;
 import ru.vivt.creditpipeline.applications.api.event.DocumentsRequestedEvent;
@@ -129,6 +130,21 @@ public class ApplicationDocumentFlowService implements ApplicationDocumentFlow {
             transition(application, ApplicationEvent.RESUBMIT, null);
             events.publishEvent(new ApplicationSubmittedEvent(applicationId));
         });
+    }
+
+    @Override
+    public boolean awaitingDocuments(long applicationId) {
+        return applications
+                .findById(applicationId)
+                .map(application -> application.status() == ApplicationStatus.NEEDS_DOCUMENTS)
+                .orElse(false);
+    }
+
+    @Override
+    public long requireOwnerUserId(long applicationId) {
+        CreditApplication application =
+                applications.findById(applicationId).orElseThrow(ApplicationNotFoundException::new);
+        return clientUserId(application);
     }
 
     /** Получатель уведомления — учётная запись владельца заявки, а не сам клиентский профиль. */

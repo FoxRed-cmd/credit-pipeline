@@ -196,11 +196,13 @@ class ProfileDocumentsServiceTest {
         }
 
         @Override
-        public boolean existsSameContent(long userId, DocumentType docType, String contentSha256) {
+        public Optional<ProfileDocument> findByUserIdAndDocTypeAndContentSha256(
+                long userId, DocumentType docType, String contentSha256) {
             return storage.values().stream()
-                    .anyMatch(document -> document.userId() == userId
+                    .filter(document -> document.userId() == userId
                             && document.docType() == docType
-                            && contentSha256.equals(document.contentSha256()));
+                            && contentSha256.equals(document.contentSha256()))
+                    .findFirst();
         }
 
         @Override

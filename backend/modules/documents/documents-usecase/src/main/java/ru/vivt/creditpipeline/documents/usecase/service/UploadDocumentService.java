@@ -9,6 +9,7 @@ import ru.vivt.creditpipeline.documents.domain.model.Document;
 import ru.vivt.creditpipeline.documents.domain.model.DocumentStorageKeys;
 import ru.vivt.creditpipeline.documents.domain.service.DocumentPackagePolicy;
 import ru.vivt.creditpipeline.documents.usecase.command.UploadDocumentCommand;
+import ru.vivt.creditpipeline.documents.usecase.port.in.SyncApplicationDocumentsToProfile;
 import ru.vivt.creditpipeline.documents.usecase.port.in.UploadDocument;
 import ru.vivt.creditpipeline.documents.usecase.port.out.DocumentRepository;
 import ru.vivt.creditpipeline.documents.usecase.port.out.DocumentStorage;
@@ -19,6 +20,9 @@ import ru.vivt.creditpipeline.documents.usecase.validation.DocumentFileValidator
 /**
  * Проверяет доступ и файл, кладёт объект в хранилище и сохраняет метаданные.
  * После сохранения сообщает модулю заявок, стал ли пакет полным.
+ *
+ * <p>Пока банк ждёт документы ({@code NEEDS_DOCUMENTS}), файл сразу попадает и в личную
+ * библиотеку клиента (ADR 0024); в черновике это произойдёт при подаче заявки.
  */
 @Service
 @Transactional
@@ -27,15 +31,21 @@ public class UploadDocumentService implements UploadDocument {
     private final ApplicationDocumentFlow flow;
     private final DocumentRepository documents;
     private final DocumentStorage storage;
+    private final SyncApplicationDocumentsToProfile documentsToProfile;
     private final DocumentFileValidator validator;
     private final DocumentPackagePolicy packagePolicy;
     private final Clock clock;
 
     public UploadDocumentService(
-            ApplicationDocumentFlow flow, DocumentRepository documents, DocumentStorage storage, Clock clock) {
+            ApplicationDocumentFlow flow,
+            DocumentRepository documents,
+            DocumentStorage storage,
+            SyncApplicationDocumentsToProfile documentsToProfile,
+            Clock clock) {
         this.flow = flow;
         this.documents = documents;
         this.storage = storage;
+        this.documentsToProfile = documentsToProfile;
         this.validator = new DocumentFileValidator();
         this.packagePolicy = new DocumentPackagePolicy();
         this.clock = clock;
@@ -60,8 +70,16 @@ public class UploadDocumentService implements UploadDocument {
                 uploadedBy,
                 OffsetDateTime.now(clock),
                 null));
+        Document result = saved;
+        if (flow.awaitingDocuments(applicationId)) {
+            Long profileDocumentId = documentsToProfile.sync(applicationId).profileDocumentIdOf(saved.id());
+            if (profileDocumentId != null) {
+                // Клиент сразу видит, что файл сохранён в профиле: ссылка на оригинал уже есть.
+                result = Document.copyOf(saved, profileDocumentId);
+            }
+        }
 
         flow.documentUploaded(applicationId, packagePolicy.isComplete(documents.findDocTypes(applicationId)));
-        return new DocumentWithLink(saved, storage.presign(storageKey));
+        return new DocumentWithLink(result, storage.presign(result.storageKey()));
     }
 }

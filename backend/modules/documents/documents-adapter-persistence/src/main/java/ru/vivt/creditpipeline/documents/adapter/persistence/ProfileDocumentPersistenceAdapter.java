@@ -49,8 +49,11 @@ class ProfileDocumentPersistenceAdapter implements ProfileDocumentRepository {
     }
 
     @Override
-    public boolean existsSameContent(long userId, DocumentType docType, String contentSha256) {
-        return documents.existsByUserIdAndDocTypeAndContentSha256(userId, docType, contentSha256);
+    public Optional<ProfileDocument> findByUserIdAndDocTypeAndContentSha256(
+            long userId, DocumentType docType, String contentSha256) {
+        return documents
+                .findByUserIdAndDocTypeAndContentSha256(userId, docType, contentSha256)
+                .map(mapper::toDomain);
     }
 
     @Override

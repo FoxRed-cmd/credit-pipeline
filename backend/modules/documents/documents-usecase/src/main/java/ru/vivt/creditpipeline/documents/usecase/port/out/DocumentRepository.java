@@ -12,6 +12,9 @@ public interface DocumentRepository {
     /** Сохраняет новый документ и возвращает его с присвоенным идентификатором. */
     Document save(Document document);
 
+    /** Проставляет документу заявки ссылку на профильный оригинал (копию в библиотеке). */
+    void linkToProfileDocument(long documentId, long profileDocumentId);
+
     Optional<Document> findByIdAndApplicationId(long documentId, long applicationId);
 
     /** Копия конкретного документа профиля в заявке, если её уже подтягивали. */

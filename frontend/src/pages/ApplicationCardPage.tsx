@@ -374,8 +374,16 @@ export function ApplicationCardPage() {
     setSubmitting(true);
     setActionProblem(null);
     try {
+      // Документы, загруженные сразу в заявку, при подаче попадают в личную библиотеку.
+      const savedToProfile = application.documents.some(
+        (document) => !document.sourceProfileDocumentId,
+      );
       await submitApplication(id);
-      setNotice("Заявка отправлена. Дальше её ведёт конвейер банка.");
+      setNotice(
+        savedToProfile
+          ? "Заявка отправлена. Документы сохранены в профиле — их можно использовать в следующих заявках."
+          : "Заявка отправлена. Дальше её ведёт конвейер банка.",
+      );
       refresh();
     } catch (mutationError) {
       setActionProblem(await readProblem(mutationError));
@@ -503,13 +511,21 @@ export function ApplicationCardPage() {
     setUploading(true);
     setActionProblem(null);
     try {
-      await Promise.all(
+      const uploaded = await Promise.all(
         files.map((file) => uploadDocument(id, file, guessDocumentType(file.name, docType))),
       );
-      setNotice(
+      // Пока банк ждёт документы, загруженный файл сразу попадает и в профиль (ADR 0024).
+      const savedToProfile = uploaded.some((document) => document.sourceProfileDocumentId != null);
+      const savedText =
         files.length === 1
-          ? "Документ загружен. Если пакет стал полным, заявка продолжится автоматически."
-          : `Загружено файлов: ${files.length}. Если пакет стал полным, заявка продолжится автоматически.`,
+          ? "Документ сохранён в профиле — его можно использовать в следующих заявках."
+          : "Документы сохранены в профиле — их можно использовать в следующих заявках.";
+      setNotice(
+        savedToProfile
+          ? `${files.length === 1 ? "Документ загружен." : `Загружено файлов: ${files.length}.`} ${savedText} ` +
+              "Если пакет стал полным, заявка продолжится автоматически."
+          : `${files.length === 1 ? "Документ загружен." : `Загружено файлов: ${files.length}.`} ` +
+              "Если пакет стал полным, заявка продолжится автоматически.",
       );
       refresh();
     } catch (mutationError) {
