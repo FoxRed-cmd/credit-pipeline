@@ -345,6 +345,13 @@ a:hover {
   background: var(--surface-sunken);
   color: var(--ink-900);
 }
+/* Bootstrap красит :disabled собственными переменными — возвращаем призрачной кнопке
+   прозрачную рамку, иначе заблокированное действие выглядит как вторичная кнопка. */
+.btn--ghost:disabled {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-500);
+}
 .btn--danger {
   background: var(--surface);
   border-color: var(--danger-line);

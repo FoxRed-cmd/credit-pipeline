@@ -114,7 +114,7 @@ export function useAdminUsers(filter: AdminUsersFilter) {
 export function useAuditLog(filter: AuditLogQuery) {
   return useQuery({
     queryKey: ["admin-audit", filter],
-    queryFn: () => listAuditLog({ ...filter, size: 20 }),
+    queryFn: () => listAuditLog({ ...filter, size: filter.size ?? 20 }),
     placeholderData: keepPreviousData,
   });
 }
@@ -122,13 +122,20 @@ export function useAuditLog(filter: AuditLogQuery) {
 export interface AdminDeliveriesFilter {
   page: number;
   status?: DeliveryStatus;
+  /** Размер страницы; 100 нужен сводке для счётчиков статусов. */
+  size?: number;
 }
 
 /** Очередь писем админки: статус и страница считаются на сервере. */
 export function useAdminDeliveries(filter: AdminDeliveriesFilter) {
   return useQuery({
     queryKey: ["admin-deliveries", filter],
-    queryFn: () => listAdminDeliveries({ page: filter.page, size: 20, status: filter.status }),
+    queryFn: () =>
+      listAdminDeliveries({
+        page: filter.page,
+        size: filter.size ?? 20,
+        status: filter.status,
+      }),
     placeholderData: keepPreviousData,
   });
 }

@@ -6,6 +6,7 @@ import { useProblem } from "../api/useProblem";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
 import { Icon } from "../components/Icon";
 import { EmptyState, PageHeader } from "../components/PageChrome";
+import { Pagination } from "../components/Pagination";
 import { StatusBadge } from "../components/StatusBadge";
 import { formatDate, formatMoney, formatPercent } from "../format";
 import { STATUS_LABELS, STATUS_VARIANTS } from "../status";
@@ -169,7 +170,6 @@ export function OfficerApplicationsPage() {
   const data = applications.data;
   const totalPages = data?.totalPages ?? 0;
   const totalElements = data?.totalElements ?? 0;
-  const start = page * PAGE_SIZE;
   const items = data?.content ?? [];
   const selectedStatusSet = useMemo(() => new Set(statuses), [statuses]);
   // API отдаёт не больше 100 строк: на больших реестрах счётчики были бы занижены,
@@ -363,43 +363,14 @@ export function OfficerApplicationsPage() {
                   </tbody>
                 </table>
               </div>
-              <div className="pagination">
-                <span>
-                  Показано {start + 1}–{Math.min(start + items.length, totalElements)} из{" "}
-                  {totalElements}
-                </span>
-                <div className="pagination__pages">
-                  <button
-                    type="button"
-                    className="page-btn"
-                    aria-label="Предыдущая страница"
-                    disabled={page === 0}
-                    onClick={() => setPage((current) => Math.max(0, current - 1))}
-                  >
-                    <Icon name="chevron-left" size="sm" />
-                  </button>
-                  {Array.from({ length: totalPages }, (_, index) => (
-                    <button
-                      type="button"
-                      key={index}
-                      className="page-btn"
-                      aria-current={page === index ? "true" : undefined}
-                      onClick={() => setPage(index)}
-                    >
-                      {index + 1}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    className="page-btn"
-                    aria-label="Следующая страница"
-                    disabled={page + 1 >= totalPages}
-                    onClick={() => setPage((current) => current + 1)}
-                  >
-                    <Icon name="chevron-right" size="sm" />
-                  </button>
-                </div>
-              </div>
+              <Pagination
+                page={page}
+                pageSize={PAGE_SIZE}
+                totalPages={totalPages}
+                totalElements={totalElements}
+                visibleCount={items.length}
+                onPageChange={setPage}
+              />
             </>
           ) : (
             <EmptyState

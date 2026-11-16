@@ -70,6 +70,29 @@ function clientCrumbs(pathname: string, detail?: string): { section?: Crumb; cur
   return { current: "" };
 }
 
+/** Хлебные крошки администратора: разделы админки и общий для ролей реестр заявок. */
+function adminCrumbs(pathname: string, detail?: string): { section?: Crumb; current: string } {
+  if (pathname.startsWith("/officer/")) {
+    return officerCrumbs(pathname, detail);
+  }
+  if (pathname.startsWith("/admin/users")) {
+    return { current: "Пользователи" };
+  }
+  if (pathname.startsWith("/admin/audit")) {
+    return { current: "Журнал аудита" };
+  }
+  if (pathname.startsWith("/admin/deliveries")) {
+    return { current: "Доставки писем" };
+  }
+  if (pathname.startsWith("/dashboard")) {
+    return { current: "Дашборд" };
+  }
+  if (pathname.startsWith("/notifications")) {
+    return { current: "Уведомления" };
+  }
+  return { current: "" };
+}
+
 /** Хлебные крошки специалиста: реестр и рабочее место, как в прототипе. */
 function officerCrumbs(pathname: string, detail?: string): { section?: Crumb; current: string } {
   const registry: Crumb = { label: "Реестр заявок", to: "/officer/applications" };
@@ -146,20 +169,15 @@ export function AppShell({ nav }: AppShellProps) {
   const current = [...nav].reverse().find((item) => location.pathname.startsWith(item.to));
   const isClient = role === "CLIENT";
   const isOfficer = role === "OFFICER";
-  const usesProfileName = isClient || isOfficer;
-  const displayName = usesProfileName ? displayNameOf(claims) : email || "Гость";
-  const initials = usesProfileName
-    ? formatInitials(displayName)
-    : email
-      ? email.slice(0, 2).toUpperCase()
-      : "КП";
+  const displayName = role ? displayNameOf(claims) : "Гость";
+  const initials = formatInitials(displayName);
   const trail = isClient
     ? clientCrumbs(location.pathname, clientDetail)
     : isOfficer
       ? officerCrumbs(location.pathname, officerDetail)
-      : { current: "" };
+      : adminCrumbs(location.pathname, officerDetail);
   const roleLabel = role ? ROLE_LABEL[role] : "";
-  const sideMail = usesProfileName ? email || roleLabel : roleLabel || "Без роли";
+  const sideMail = email || roleLabel || "Без роли";
 
   const handleLogout = async () => {
     queryClient.clear();
@@ -215,7 +233,7 @@ export function AppShell({ nav }: AppShellProps) {
               title="Выйти"
               onClick={() => void handleLogout()}
             >
-              <Icon name="logout" size={isClient || isOfficer ? undefined : "sm"} />
+              <Icon name="logout" />
             </button>
           </div>
         </div>
@@ -238,27 +256,15 @@ export function AppShell({ nav }: AppShellProps) {
           >
             <Icon name="menu" />
           </button>
-          {isClient || isOfficer ? (
-            <div className="topbar__crumbs">
-              {trail.section ? (
-                <>
-                  <Link to={trail.section.to ?? "/"}>{trail.section.label}</Link>
-                  <Icon name="chevron-right" size="sm" />
-                </>
-              ) : null}
-              <span className="topbar__current">{trail.current}</span>
-            </div>
-          ) : (
-            <div className="topbar__crumbs">
-              <Link to={home}>Кредитный конвейер</Link>
-              {current ? (
-                <>
-                  <span aria-hidden="true">/</span>
-                  <span className="topbar__current">{current.label}</span>
-                </>
-              ) : null}
-            </div>
-          )}
+          <div className="topbar__crumbs">
+            {trail.section ? (
+              <>
+                <Link to={trail.section.to ?? "/"}>{trail.section.label}</Link>
+                <Icon name="chevron-right" size="sm" />
+              </>
+            ) : null}
+            <span className="topbar__current">{trail.current}</span>
+          </div>
           <div className="topbar__right">
             <span
               className={`conn${connectionState === "online" ? "" : " conn--off"}`}
@@ -288,7 +294,7 @@ export function AppShell({ nav }: AppShellProps) {
             <ClientCrumbContext.Provider value={setClientDetail}>
               <Outlet />
             </ClientCrumbContext.Provider>
-          ) : isOfficer ? (
+          ) : isOfficer || role === "ADMIN" ? (
             <OfficerCrumbContext.Provider value={setOfficerDetail}>
               <Outlet />
             </OfficerCrumbContext.Provider>
@@ -323,11 +329,22 @@ const OFFICER_NAV: NavItem[] = [
 ];
 
 const ADMIN_NAV: NavItem[] = [
-  { to: "/admin/users", label: "Пользователи" },
-  { to: "/admin/audit", label: "Аудит" },
-  { to: "/admin/deliveries", label: "Доставки" },
-  { to: "/dashboard", label: "Дашборд" },
-  { to: "/notifications", label: "Уведомления" },
+  { to: "/dashboard", label: "Дашборд", icon: "grid", group: "Операционная работа" },
+  {
+    to: "/officer/applications",
+    label: "Реестр заявок",
+    icon: "list",
+    group: "Операционная работа",
+  },
+  { to: "/admin/users", label: "Пользователи", icon: "users", group: "Администрирование" },
+  { to: "/admin/audit", label: "Журнал аудита", icon: "shield", group: "Администрирование" },
+  {
+    to: "/admin/deliveries",
+    label: "Доставки писем",
+    icon: "mail",
+    group: "Администрирование",
+  },
+  { to: "/notifications", label: "Уведомления", icon: "bell", group: "Сервис" },
 ];
 
 export function ClientLayout() {
@@ -335,7 +352,9 @@ export function ClientLayout() {
 }
 
 export function OfficerLayout() {
-  return <AppShell nav={OFFICER_NAV} />;
+  // Администратор открывает реестр из своего меню: навигация должна остаться админской.
+  const role = currentRole();
+  return <AppShell nav={role === "ADMIN" ? ADMIN_NAV : OFFICER_NAV} />;
 }
 
 export function AdminLayout() {

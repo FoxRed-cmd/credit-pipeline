@@ -1,27 +1,35 @@
-import { useState } from "react";
-import { Alert, Badge, Button, Form, Table } from "react-bootstrap";
+import { useMemo, useState } from "react";
 import { retryAdminDelivery } from "../api/client";
-import { readProblem, type ApiProblem } from "../api/errors";
+import { readProblem } from "../api/errors";
 import type { DeliveryDto, DeliveryStatus } from "../api/generated";
-import { useAdminDeliveries, type AdminDeliveriesFilter } from "../api/hooks";
+import { useAdminDeliveries } from "../api/hooks";
 import { useProblem } from "../api/useProblem";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
+import { Icon } from "../components/Icon";
+import { Notice } from "../components/Notice";
 import { EmptyState, PageHeader } from "../components/PageChrome";
+import { Pagination } from "../components/Pagination";
 import { formatDateTime } from "../format";
-import {
-  DELIVERY_STATUS_LABELS,
-  DELIVERY_STATUS_VARIANTS,
-  NOTIFICATION_TYPE_LABELS,
-} from "../status";
+import { DELIVERY_STATUS_LABELS, DELIVERY_STATUS_TONES, NOTIFICATION_TYPE_LABELS } from "../status";
 
-const STATUS_ORDER: DeliveryStatus[] = ["PENDING", "SENDING", "SENT", "FAILED", "DEAD"];
+const PAGE_SIZE = 10;
+
+/** Порядок статусов в фильтре — как в прототипе; SENDING не выносим в отдельную кнопку. */
+const STATUS_FILTERS: Array<{ value: "" | DeliveryStatus; label: string }> = [
+  { value: "", label: "Все" },
+  { value: "SENT", label: "Доставлено" },
+  { value: "PENDING", label: "В очереди" },
+  { value: "FAILED", label: "Ошибка" },
+  { value: "DEAD", label: "Не доставлено" },
+];
 
 /** Повторять имеет смысл только то, что не ушло: PENDING уже стоит в очереди. */
 const RETRYABLE: ReadonlySet<DeliveryStatus> = new Set(["FAILED", "DEAD"]);
 
 interface RetryNotice {
-  recipient?: string;
-  type: DeliveryDto["notificationType"];
+  tone: "ok" | "danger";
+  title: string;
+  detail?: string;
 }
 
 /**
@@ -30,190 +38,212 @@ interface RetryNotice {
  * её при следующем проходе.
  */
 export function AdminDeliveriesPage() {
-  const [filter, setFilter] = useState<AdminDeliveriesFilter>({ page: 0 });
+  const [status, setStatus] = useState<"" | DeliveryStatus>("");
+  const [page, setPage] = useState(0);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [notice, setNotice] = useState<RetryNotice | null>(null);
-  const [retryError, setRetryError] = useState<ApiProblem | null>(null);
 
-  const deliveries = useAdminDeliveries(filter);
+  const deliveries = useAdminDeliveries({
+    page,
+    size: PAGE_SIZE,
+    status: status || undefined,
+  });
+  // Счётчики считаются по всей очереди: так фильтр показывает, сколько писем в каждом статусе.
+  const countsQuery = useAdminDeliveries({ page: 0, size: 100 });
   const problem = useProblem(deliveries.error);
   const totalPages = deliveries.data?.totalPages ?? 0;
+  const content = deliveries.data?.content ?? [];
+
+  const counts = useMemo(() => {
+    const result: Partial<Record<DeliveryStatus, number>> = {};
+    for (const delivery of countsQuery.data?.content ?? []) {
+      result[delivery.status] = (result[delivery.status] ?? 0) + 1;
+    }
+    return result;
+  }, [countsQuery.data]);
+
+  // API отдаёт не больше 100 строк: при большей очереди цифры были бы занижены.
+  const countsTruncated =
+    (countsQuery.data?.totalElements ?? 0) > (countsQuery.data?.content.length ?? 0);
 
   const retry = async (delivery: DeliveryDto) => {
     setBusyId(delivery.id);
     setNotice(null);
-    setRetryError(null);
     try {
       await retryAdminDelivery(delivery.id);
-      setNotice({ recipient: delivery.recipientEmail, type: delivery.notificationType });
-      await deliveries.refetch();
+      setNotice({
+        tone: "ok",
+        title: "Письмо возвращено в очередь",
+        detail: `«${NOTIFICATION_TYPE_LABELS[delivery.notificationType] ?? delivery.notificationType}» для ${
+          delivery.recipientEmail ?? "получателя без адреса"
+        }. Попытки сброшены; отправка произойдёт при следующем проходе шедуллера.`,
+      });
+      await Promise.all([deliveries.refetch(), countsQuery.refetch()]);
     } catch (error) {
-      setRetryError(await readProblem(error));
+      const failure = await readProblem(error);
+      setNotice({
+        tone: "danger",
+        title: "Повторить не удалось",
+        detail: failure.detail ? `${failure.title} — ${failure.detail}` : failure.title,
+      });
     } finally {
       setBusyId(null);
     }
   };
 
-  if (deliveries.isPending) {
-    return <LoadingBlock label="Загружаем очередь писем…" />;
-  }
-
-  if (deliveries.error || !deliveries.data) {
-    return problem ? (
-      <ErrorPanel problem={problem} onRetry={() => void deliveries.refetch()} />
-    ) : (
-      <LoadingBlock label="Загружаем очередь писем…" />
-    );
-  }
-
-  const content = deliveries.data.content;
+  const countOf = (value: "" | DeliveryStatus): number | null => {
+    if (value === "") {
+      return null;
+    }
+    return countsTruncated ? null : (counts[value] ?? 0);
+  };
 
   return (
     <>
       <PageHeader
-        eyebrow="Администрирование"
         title="Доставки писем"
-        description="Транзакционный outbox: письмо пишется в очередь вместе с уведомлением, а SMTP-сбой не откатывает бизнес-операцию."
+        description="Очередь исходящих писем и результат попыток доставки."
       />
 
-      <Form className="d-flex flex-wrap gap-2 align-items-end mb-3">
-        <Form.Group controlId="deliveryStatus" className="mb-0">
-          <Form.Label className="small text-muted mb-1">Статус</Form.Label>
-          <Form.Select
-            value={filter.status ?? ""}
-            onChange={(event) =>
-              setFilter({
-                page: 0,
-                status:
-                  event.target.value === "" ? undefined : (event.target.value as DeliveryStatus),
-              })
-            }
-          >
-            <option value="">Все статусы</option>
-            {STATUS_ORDER.map((status) => (
-              <option key={status} value={status}>
-                {DELIVERY_STATUS_LABELS[status]}
-              </option>
-            ))}
-          </Form.Select>
-        </Form.Group>
-        {filter.status ? (
-          <Button variant="outline-secondary" onClick={() => setFilter({ page: 0 })}>
-            Сбросить
-          </Button>
-        ) : null}
-      </Form>
+      <div className="toolbar">
+        <div className="segmented" role="group" aria-label="Фильтр по статусу доставки">
+          {STATUS_FILTERS.map((filter) => {
+            const count = countOf(filter.value);
+            return (
+              <button
+                type="button"
+                key={filter.value || "all"}
+                className="segmented__btn"
+                aria-pressed={status === filter.value}
+                onClick={() => {
+                  setStatus(filter.value);
+                  setPage(0);
+                }}
+              >
+                {filter.label}
+                {count === null ? null : ` ${count}`}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {notice ? (
-        <Alert variant="success" dismissible onClose={() => setNotice(null)}>
-          Письмо «{NOTIFICATION_TYPE_LABELS[notice.type]}» для{" "}
-          {notice.recipient ?? "получателя без адреса"} снова в очереди. Попытки сброшены; отправка
-          произойдёт при следующем проходе шедуллера.
-        </Alert>
+        <div style={{ marginBottom: "var(--space-4)" }}>
+          <Notice variant={notice.tone} title={notice.title}>
+            {notice.detail ? <p>{notice.detail}</p> : null}
+          </Notice>
+        </div>
       ) : null}
 
-      {retryError ? (
-        <Alert variant="warning" dismissible onClose={() => setRetryError(null)}>
-          Повторить не удалось: {retryError.title}
-          {retryError.detail ? ` — ${retryError.detail}` : ""}
-        </Alert>
+      {deliveries.isPending && !deliveries.data ? (
+        <LoadingBlock label="Загружаем очередь писем…" />
       ) : null}
 
-      {content.length === 0 ? (
-        <EmptyState
-          title="Доставок не найдено"
-          description={
-            filter.status
-              ? "В этом статусе писем нет. Выберите другой статус или сбросьте фильтр."
-              : "Outbox пуст: все уведомления уже доставлены или ещё не создавались."
-          }
-        />
-      ) : (
-        <>
-          <Table className="applications-table" hover responsive>
-            <thead>
-              <tr>
-                <th>Получатель</th>
-                <th>Письмо</th>
-                <th>Статус</th>
-                <th>Попытки</th>
-                <th>Последняя ошибка</th>
-                <th>Следующая попытка</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {content.map((delivery) => (
-                <tr key={delivery.id}>
-                  <td>{delivery.recipientEmail ?? "нет адреса"}</td>
-                  <td>
-                    {NOTIFICATION_TYPE_LABELS[delivery.notificationType] ??
-                      delivery.notificationType}
-                  </td>
-                  <td>
-                    <Badge
-                      bg={DELIVERY_STATUS_VARIANTS[delivery.status] ?? "secondary"}
-                      className="status-badge"
-                    >
-                      {DELIVERY_STATUS_LABELS[delivery.status] ?? delivery.status}
-                    </Badge>
-                  </td>
-                  <td>{delivery.attempts}</td>
-                  <td className="delivery-error">{delivery.lastError ?? "—"}</td>
-                  <td className="text-nowrap">
-                    {delivery.status === "SENT" ? "—" : formatDateTime(delivery.nextAttemptAt)}
-                  </td>
-                  <td className="text-end">
-                    {RETRYABLE.has(delivery.status) ? (
-                      delivery.recipientEmail ? (
-                        <Button
-                          size="sm"
-                          variant="outline-primary"
-                          disabled={busyId === delivery.id}
-                          onClick={() => void retry(delivery)}
-                        >
-                          {busyId === delivery.id ? "Повторяем…" : "Повторить"}
-                        </Button>
-                      ) : (
-                        <span className="text-muted small" title="Письмо некуда отправить">
-                          Нет адреса
-                        </span>
-                      )
-                    ) : null}
-                  </td>
+      {deliveries.error && problem ? (
+        <ErrorPanel problem={problem} onRetry={() => void deliveries.refetch()} />
+      ) : null}
+
+      {deliveries.data ? (
+        <div className="panel panel--flush">
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">Получатель</th>
+                  <th scope="col">Письмо</th>
+                  <th scope="col">Статус</th>
+                  <th scope="col">Попытки</th>
+                  <th scope="col">Последняя ошибка</th>
+                  <th scope="col">Следующая попытка</th>
+                  <th scope="col" />
                 </tr>
-              ))}
-            </tbody>
-          </Table>
-
-          <div className="d-flex justify-content-between align-items-center">
-            <span className="text-muted small">
-              Всего: {deliveries.data.totalElements}; страница {deliveries.data.page + 1} из{" "}
-              {Math.max(totalPages, 1)}
-            </span>
-            <div className="d-flex gap-2">
-              <Button
-                size="sm"
-                variant="outline-secondary"
-                disabled={filter.page === 0}
-                onClick={() =>
-                  setFilter((current) => ({ ...current, page: Math.max(0, current.page - 1) }))
-                }
-              >
-                Назад
-              </Button>
-              <Button
-                size="sm"
-                variant="outline-secondary"
-                disabled={filter.page + 1 >= totalPages}
-                onClick={() => setFilter((current) => ({ ...current, page: current.page + 1 }))}
-              >
-                Вперёд
-              </Button>
-            </div>
+              </thead>
+              <tbody>
+                {content.length === 0 ? (
+                  <tr>
+                    <td colSpan={7}>
+                      <EmptyState
+                        icon={<Icon name="mail" size="lg" />}
+                        title="Доставок нет"
+                        description={
+                          status
+                            ? "В очереди нет писем с выбранным статусом."
+                            : "Outbox пуст: все уведомления уже доставлены или ещё не создавались."
+                        }
+                      />
+                    </td>
+                  </tr>
+                ) : null}
+                {content.map((delivery) => (
+                  <tr key={delivery.id}>
+                    <td>
+                      {delivery.recipientEmail ? (
+                        <span className="cell-main">{delivery.recipientEmail}</span>
+                      ) : (
+                        <span className="muted">нет адреса</span>
+                      )}
+                    </td>
+                    <td>
+                      {NOTIFICATION_TYPE_LABELS[delivery.notificationType] ??
+                        delivery.notificationType}
+                    </td>
+                    <td>
+                      <span className={`badge badge--${DELIVERY_STATUS_TONES[delivery.status]}`}>
+                        <span className="badge__dot" aria-hidden="true" />
+                        {DELIVERY_STATUS_LABELS[delivery.status] ?? delivery.status}
+                      </span>
+                    </td>
+                    <td className="td-num">{delivery.attempts}</td>
+                    <td>
+                      {delivery.lastError ? (
+                        <span className="delivery-error">{delivery.lastError}</span>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      {delivery.status === "SENT" ? "—" : formatDateTime(delivery.nextAttemptAt)}
+                    </td>
+                    <td style={{ textAlign: "right" }}>
+                      {RETRYABLE.has(delivery.status) ? (
+                        delivery.recipientEmail ? (
+                          <button
+                            type="button"
+                            className="btn btn--secondary btn--sm"
+                            disabled={busyId === delivery.id}
+                            onClick={() => void retry(delivery)}
+                          >
+                            <Icon name="refresh" size="sm" />
+                            {busyId === delivery.id ? "Повторяем…" : "Повторить"}
+                          </button>
+                        ) : (
+                          <span className="text-muted small" title="Письмо некуда отправить">
+                            Нет адреса
+                          </span>
+                        )
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </>
-      )}
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            totalPages={totalPages}
+            totalElements={deliveries.data.totalElements}
+            visibleCount={content.length}
+            onPageChange={setPage}
+          />
+        </div>
+      ) : null}
+
+      <p className="meta" style={{ marginTop: "var(--space-3)" }}>
+        Повтор сбрасывает счётчик попыток и возвращает письмо в очередь. Недоставленные письма
+        остаются в журнале.
+      </p>
     </>
   );
 }

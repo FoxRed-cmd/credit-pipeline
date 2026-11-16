@@ -1,16 +1,44 @@
-import { useState } from "react";
-import { Alert, Button, Form, Table } from "react-bootstrap";
+import { useMemo, useState } from "react";
 import { updateAdminUser } from "../api/client";
 import { readProblem, type ApiProblem } from "../api/errors";
 import type { UserListItemDto } from "../api/generated";
 import { useAdminUsers } from "../api/hooks";
 import { useProblem } from "../api/useProblem";
-import { ROLE_LABEL, type AppRole } from "../auth/keycloak";
+import { keycloak, ROLE_LABEL, type AppRole } from "../auth/keycloak";
+import { Dialog } from "../components/Dialog";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
+import { Field } from "../components/Field";
+import { Icon } from "../components/Icon";
+import { Notice } from "../components/Notice";
 import { EmptyState, PageHeader } from "../components/PageChrome";
-import { formatDateTime } from "../format";
+import { Pagination } from "../components/Pagination";
+import { formatDateTime, formatInitials, formatPlural } from "../format";
+import { useDebouncedValue } from "../useDebouncedValue";
 
 const ROLES: AppRole[] = ["CLIENT", "OFFICER", "ADMIN"];
+
+const ROLE_ORDER: Record<AppRole, number> = { ADMIN: 0, OFFICER: 1, CLIENT: 2 };
+
+/** Тона бейджей ролей — как в прототипе: админ акцентный, специалист синий, клиент нейтральный. */
+const ROLE_TONE: Record<AppRole, string> = {
+  ADMIN: "accent",
+  OFFICER: "info",
+  CLIENT: "neutral",
+};
+
+const USER_PLURAL = ["пользователь", "пользователя", "пользователей"] as const;
+
+/** Keycloak отдаёт ФИО в порядке «Имя Фамилия»: для сортировки берём последнее слово. */
+function lastNameOf(user: UserListItemDto): string {
+  const parts = (user.fullName ?? "").trim().split(/\s+/).filter(Boolean);
+  return parts.length > 1 ? parts[parts.length - 1] : (user.fullName ?? user.email);
+}
+
+/** Ошибка изменения учётной записи показывается в строке, которую не удалось изменить. */
+interface RowError {
+  id: number;
+  message: string;
+}
 
 /**
  * Справочник учётных записей. Роль и признак «включён» живут в Keycloak, поэтому каждое
@@ -19,181 +47,296 @@ const ROLES: AppRole[] = ["CLIENT", "OFFICER", "ADMIN"];
  */
 export function AdminUsersPage() {
   const [searchDraft, setSearchDraft] = useState("");
-  const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [busyId, setBusyId] = useState<number | null>(null);
-  const [rowError, setRowError] = useState<{ id: number; problem: ApiProblem } | null>(null);
+  const [successNotice, setSuccessNotice] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<RowError | null>(null);
+  const [roleUser, setRoleUser] = useState<UserListItemDto | null>(null);
+  const [roleDraft, setRoleDraft] = useState<AppRole>("CLIENT");
+  const [roleError, setRoleError] = useState<string | null>(null);
 
+  const search = useDebouncedValue(searchDraft, 300).trim();
   const users = useAdminUsers({ page, search });
   const problem = useProblem(users.error);
   const totalPages = users.data?.totalPages ?? 0;
+  const selfEmail = keycloak.tokenParsed?.email ?? "";
 
-  const change = async (user: UserListItemDto, request: { enabled?: boolean; role?: AppRole }) => {
-    if (user.id == null) {
+  const sorted = useMemo(() => {
+    const content = [...(users.data?.content ?? [])];
+    return content.sort(
+      (left, right) =>
+        ROLE_ORDER[left.role] - ROLE_ORDER[right.role] ||
+        lastNameOf(left).localeCompare(lastNameOf(right), "ru"),
+    );
+  }, [users.data]);
+
+  const changeAccess = async (user: UserListItemDto, enabled: boolean) => {
+    setRowError(null);
+    setSuccessNotice(null);
+    if (user.email === selfEmail) {
+      setRowError({ id: user.id, message: "Нельзя отключить собственную учётную запись." });
       return;
     }
     setBusyId(user.id);
-    setRowError(null);
     try {
-      await updateAdminUser(user.id, request);
+      await updateAdminUser(user.id, { enabled });
       await users.refetch();
+      setSuccessNotice(enabled ? "Доступ включён" : "Доступ отключён");
     } catch (error) {
-      setRowError({ id: user.id, problem: await readProblem(error) });
+      const failure: ApiProblem = await readProblem(error);
+      setRowError({
+        id: user.id,
+        message: failure.detail ? `${failure.title} — ${failure.detail}` : failure.title,
+      });
     } finally {
       setBusyId(null);
     }
   };
 
-  if (users.isPending) {
-    return <LoadingBlock label="Загружаем пользователей из Keycloak…" />;
-  }
+  const openRoleDialog = (user: UserListItemDto) => {
+    setRowError(null);
+    setSuccessNotice(null);
+    setRoleUser(user);
+    setRoleDraft(user.role);
+    setRoleError(null);
+  };
 
-  if (users.error || !users.data) {
-    return problem ? (
-      <ErrorPanel problem={problem} onRetry={() => void users.refetch()} />
-    ) : (
-      <LoadingBlock label="Загружаем пользователей из Keycloak…" />
-    );
-  }
+  const closeRoleDialog = () => {
+    if (busyId !== null) {
+      return;
+    }
+    setRoleUser(null);
+    setRoleError(null);
+  };
 
-  const content = users.data.content;
+  const saveRole = async () => {
+    if (!roleUser) {
+      return;
+    }
+    if (roleDraft === roleUser.role) {
+      setRoleUser(null);
+      return;
+    }
+    setBusyId(roleUser.id);
+    setRoleError(null);
+    setRowError(null);
+    setSuccessNotice(null);
+    try {
+      await updateAdminUser(roleUser.id, { role: roleDraft });
+      await users.refetch();
+      setSuccessNotice(`Роль обновлена: ${roleUser.email} — ${ROLE_LABEL[roleDraft]}.`);
+      setRoleUser(null);
+    } catch (error) {
+      const failure: ApiProblem = await readProblem(error);
+      const message = failure.detail ? `${failure.title} — ${failure.detail}` : failure.title;
+      setRoleError(message);
+      setRowError({ id: roleUser.id, message });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const totalElements = users.data?.totalElements ?? 0;
 
   return (
     <>
       <PageHeader
-        eyebrow="Администрирование"
         title="Пользователи"
-        description="Роли и блокировка меняются в Keycloak и действуют не позже срока жизни access-токена (15 минут)."
+        description="Справочник учётных записей и ролей. Роли синхронизируются с Keycloak в продуктивной системе."
       />
 
-      <Form
-        className="d-flex flex-wrap gap-2 align-items-end mb-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setPage(0);
-          setSearch(searchDraft.trim());
-        }}
-      >
-        <Form.Group controlId="adminUserSearch" className="mb-0">
-          <Form.Label className="small text-muted mb-1">Поиск по email или имени</Form.Label>
-          <Form.Control
+      <div className="toolbar">
+        <div className="toolbar__search">
+          <Icon name="search" size="sm" />
+          <input
+            className="input"
             type="search"
             value={searchDraft}
-            placeholder="client@example.com"
-            onChange={(event) => setSearchDraft(event.target.value)}
-          />
-        </Form.Group>
-        <Button type="submit" variant="primary">
-          Найти
-        </Button>
-        {search ? (
-          <Button
-            variant="outline-secondary"
-            onClick={() => {
-              setSearchDraft("");
-              setSearch("");
+            onChange={(event) => {
+              setSearchDraft(event.target.value);
               setPage(0);
             }}
-          >
-            Сбросить
-          </Button>
-        ) : null}
-      </Form>
+            placeholder="Поиск по email или ФИО"
+            aria-label="Поиск пользователей"
+          />
+        </div>
+        <span className="meta" style={{ marginLeft: "auto" }}>
+          {totalElements} {formatPlural(totalElements, USER_PLURAL)}
+        </span>
+      </div>
 
-      {content.length === 0 ? (
-        <EmptyState
-          title="Пользователей не найдено"
-          description={search ? "Измените запрос поиска." : "В Keycloak ещё нет учётных записей."}
-        />
-      ) : (
-        <>
-          <Table className="applications-table" hover responsive>
-            <thead>
-              <tr>
-                <th>Email</th>
-                <th>ФИО</th>
-                <th>Роль</th>
-                <th>Включён</th>
-                <th>Создан</th>
-              </tr>
-            </thead>
-            <tbody>
-              {content.map((user) => (
-                <tr key={user.id}>
-                  <td>{user.email}</td>
-                  <td>{user.fullName ?? "—"}</td>
-                  <td>
-                    <Form.Select
-                      size="sm"
-                      aria-label={`Роль ${user.email}`}
-                      value={user.role}
-                      disabled={busyId === user.id}
-                      onChange={(event) =>
-                        void change(user, { role: event.target.value as AppRole })
-                      }
-                    >
-                      {ROLES.map((role) => (
-                        <option key={role} value={role}>
-                          {ROLE_LABEL[role]}
-                        </option>
-                      ))}
-                    </Form.Select>
-                    {rowError?.id === user.id ? (
-                      <div className="text-danger small mt-1" role="alert">
-                        {rowError.problem.title}
-                        {rowError.problem.detail ? ` — ${rowError.problem.detail}` : ""}
-                      </div>
-                    ) : null}
-                  </td>
-                  <td>
-                    <Form.Check
-                      type="switch"
-                      id={`user-enabled-${user.id}`}
-                      className="mb-0"
-                      checked={user.enabled}
-                      disabled={busyId === user.id}
-                      aria-label={`Включён ${user.email}`}
-                      onChange={(event) => void change(user, { enabled: event.target.checked })}
-                    />
-                  </td>
-                  <td>{formatDateTime(user.createdAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-
-          <div className="d-flex justify-content-between align-items-center">
-            <span className="text-muted small">
-              Всего: {users.data.totalElements}; страница {users.data.page + 1} из{" "}
-              {Math.max(totalPages, 1)}
-            </span>
-            <div className="d-flex gap-2">
-              <Button
-                size="sm"
-                variant="outline-secondary"
-                disabled={page === 0}
-                onClick={() => setPage((current) => Math.max(0, current - 1))}
-              >
-                Назад
-              </Button>
-              <Button
-                size="sm"
-                variant="outline-secondary"
-                disabled={page + 1 >= totalPages}
-                onClick={() => setPage((current) => current + 1)}
-              >
-                Вперёд
-              </Button>
-            </div>
-          </div>
-        </>
-      )}
-
-      {rowError ? (
-        <Alert variant="warning" className="mt-3" dismissible onClose={() => setRowError(null)}>
-          Keycloak не применил изменение: {rowError.problem.title}. Остальные строки доступны.
-        </Alert>
+      {successNotice ? (
+        <div style={{ marginBottom: "var(--space-4)" }}>
+          <Notice variant="ok" title={successNotice} />
+        </div>
       ) : null}
+
+      {users.isPending && !users.data ? (
+        <LoadingBlock label="Загружаем пользователей из Keycloak…" />
+      ) : null}
+
+      {users.error && problem ? (
+        <ErrorPanel problem={problem} onRetry={() => void users.refetch()} />
+      ) : null}
+
+      {users.data ? (
+        <div className="panel panel--flush">
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">Пользователь</th>
+                  <th scope="col">Роль</th>
+                  <th scope="col">Создан</th>
+                  <th scope="col">Доступ</th>
+                  <th scope="col" />
+                </tr>
+              </thead>
+              <tbody>
+                {sorted.length === 0 ? (
+                  <tr>
+                    <td colSpan={5}>
+                      <EmptyState
+                        icon={<Icon name="users" size="lg" />}
+                        title="Ничего не найдено"
+                        description={
+                          search
+                            ? "Измените поисковый запрос."
+                            : "В Keycloak ещё нет учётных записей."
+                        }
+                      />
+                    </td>
+                  </tr>
+                ) : null}
+                {sorted.map((user) => (
+                  <tr key={user.id}>
+                    <td>
+                      <div className="ds-row">
+                        <span className="avatar avatar--light" aria-hidden="true">
+                          {formatInitials(user.fullName ?? user.email)}
+                        </span>
+                        <div>
+                          <span className="cell-main">{user.fullName ?? user.email}</span>
+                          <span className="cell-sub">{user.email}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <span className={`badge badge--${ROLE_TONE[user.role]}`}>
+                        <span className="badge__dot" aria-hidden="true" />
+                        {ROLE_LABEL[user.role]}
+                      </span>
+                    </td>
+                    <td>{formatDateTime(user.createdAt)}</td>
+                    <td>
+                      <div className="ds-row" style={{ gap: "var(--space-2)" }}>
+                        <label className="switch">
+                          <input
+                            type="checkbox"
+                            checked={user.enabled}
+                            disabled={busyId === user.id}
+                            aria-label={`Доступ пользователя ${user.email}`}
+                            onChange={(event) => void changeAccess(user, event.target.checked)}
+                          />
+                          <span className="switch__track" />
+                        </label>
+                        <span className="meta">{user.enabled ? "включён" : "отключён"}</span>
+                      </div>
+                    </td>
+                    <td style={{ textAlign: "right" }}>
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--sm"
+                        disabled={user.email === selfEmail}
+                        onClick={() => openRoleDialog(user)}
+                      >
+                        Изменить роль
+                      </button>
+                      {rowError?.id === user.id ? (
+                        <div
+                          className="row-error"
+                          role="alert"
+                          style={{ marginTop: 4, marginLeft: "auto", maxWidth: "16rem" }}
+                        >
+                          {rowError.message}
+                        </div>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {totalPages > 1 ? (
+            <Pagination
+              page={page}
+              pageSize={users.data.size}
+              totalPages={totalPages}
+              totalElements={totalElements}
+              visibleCount={sorted.length}
+              onPageChange={setPage}
+            />
+          ) : null}
+        </div>
+      ) : null}
+
+      <p className="meta" style={{ marginTop: "var(--space-3)" }}>
+        Отключение доступа блокирует вход, но не удаляет историю заявок и аудита.
+      </p>
+
+      <Dialog
+        open={roleUser !== null}
+        title="Изменить роль"
+        subtitle={roleUser ? `${roleUser.fullName ?? roleUser.email} · ${roleUser.email}` : ""}
+        onClose={closeRoleDialog}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={closeRoleDialog}
+              disabled={busyId !== null}
+            >
+              Отмена
+            </button>
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() => void saveRole()}
+              disabled={busyId !== null}
+            >
+              {busyId !== null ? "Сохраняем…" : "Сохранить"}
+            </button>
+          </>
+        }
+      >
+        <Field id="roleSelect" label="Роль">
+          <select
+            id="roleSelect"
+            className="select"
+            value={roleDraft}
+            onChange={(event) => setRoleDraft(event.target.value as AppRole)}
+          >
+            {ROLES.map((role) => (
+              <option key={role} value={role}>
+                {ROLE_LABEL[role]}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <div style={{ marginTop: "var(--space-4)" }}>
+          <Notice>
+            Роль определяет доступные разделы. Изменение фиксируется в журнале аудита.
+          </Notice>
+        </div>
+        {roleError ? (
+          <div style={{ marginTop: "var(--space-4)" }}>
+            <Notice variant="danger" title="Не удалось изменить роль">
+              <p>{roleError}</p>
+            </Notice>
+          </div>
+        ) : null}
+      </Dialog>
     </>
   );
 }

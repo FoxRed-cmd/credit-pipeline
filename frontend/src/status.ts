@@ -87,19 +87,21 @@ export const DECISION_MODE_LABELS: Record<DecisionMode, string> = {
   MANUAL: "решение специалиста",
 };
 
+/** Подписи доставок совпадают с прототипом админки. */
 export const DELIVERY_STATUS_LABELS: Record<DeliveryStatus, string> = {
   PENDING: "В очереди",
   SENDING: "Отправляется",
-  SENT: "Отправлено",
-  FAILED: "Ошибка, будет повтор",
-  DEAD: "Повторы исчерпаны",
+  SENT: "Доставлено",
+  FAILED: "Ошибка",
+  DEAD: "Не доставлено",
 };
 
-export const DELIVERY_STATUS_VARIANTS: Record<DeliveryStatus, string> = {
-  PENDING: "secondary",
+/** Тона бейджей дизайн-системы: ошибка и исчерпанные повторы одинаково красные. */
+export const DELIVERY_STATUS_TONES: Record<DeliveryStatus, string> = {
+  PENDING: "info",
   SENDING: "info",
-  SENT: "success",
-  FAILED: "warning",
+  SENT: "ok",
+  FAILED: "danger",
   DEAD: "danger",
 };
 

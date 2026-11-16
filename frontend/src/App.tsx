@@ -54,7 +54,7 @@ export default function App() {
 
             <Route
               element={
-                <RequireRole roles={["OFFICER"]}>
+                <RequireRole roles={["OFFICER", "ADMIN"]}>
                   <OfficerLayout />
                 </RequireRole>
               }
