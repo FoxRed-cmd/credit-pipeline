@@ -123,7 +123,8 @@ backend/
     ├── clients/                    api, domain, usecase, adapter-web, adapter-persistence
     ├── applications/               api, domain, usecase, adapter-web, adapter-persistence
     ├── documents/                  api, domain, usecase, adapter-web,
-    │                               adapter-persistence, adapter-storage, adapter-event
+    │                               adapter-persistence, adapter-storage, adapter-ocr,
+    │                               adapter-event
     ├── notifications/              domain, usecase, adapter-web, adapter-persistence,
     │                               adapter-event, adapter-mail
     ├── scoring/                    api, domain, usecase, adapter-persistence,
@@ -162,18 +163,18 @@ app  →  adapter/*  →  usecase  →  domain
 `app/src/test/java/ru/vivt/creditpipeline/architecture`. У каждого бизнес-модуля своя
 PostgreSQL-схема:
 
-| Модуль                  | Схема                   | Версии миграций | Подмодули                                                                                  |
-| ----------------------- | ----------------------- | --------------- | ------------------------------------------------------------------------------------------ |
-| `accounts`              | `accounts`              | 1000–1999       | api, domain, usecase, adapter-web, adapter-security, adapter-persistence, adapter-keycloak |
-| `clients`               | `clients`               | 2000–2999       | api, domain, usecase, adapter-web, adapter-persistence                                     |
-| `applications`          | `applications`          | 3000–3999       | api, domain, usecase, adapter-web, adapter-persistence                                     |
-| `documents`             | `documents`             | 4000–4999       | api, domain, usecase, adapter-web, adapter-persistence, adapter-storage, adapter-event     |
-| `notifications`         | `notifications`         | 5000–5999       | domain, usecase, adapter-web, adapter-persistence, adapter-event, adapter-mail             |
-| `scoring`               | `scoring`               | 6000–6999       | api, domain, usecase, adapter-persistence, adapter-bureau, adapter-event                   |
-| `decision`              | `decision`              | 7000–7999       | api, domain, usecase, adapter-persistence, adapter-event, adapter-pdf                      |
-| `audit`                 | `audit`                 | 8000–8999       | api, domain, usecase, adapter-persistence, adapter-web                                     |
-| `identity-verification` | `identity_verification` | 9000–9999       | api, domain, usecase, adapter-persistence, adapter-sms                                     |
-| `pipeline`              | `pipeline`              | 10000–10999     | api, usecase, adapter-event, adapter-persistence, adapter-temporal                         |
+| Модуль                  | Схема                   | Версии миграций | Подмодули                                                                                           |
+| ----------------------- | ----------------------- | --------------- | --------------------------------------------------------------------------------------------------- |
+| `accounts`              | `accounts`              | 1000–1999       | api, domain, usecase, adapter-web, adapter-security, adapter-persistence, adapter-keycloak          |
+| `clients`               | `clients`               | 2000–2999       | api, domain, usecase, adapter-web, adapter-persistence                                              |
+| `applications`          | `applications`          | 3000–3999       | api, domain, usecase, adapter-web, adapter-persistence                                              |
+| `documents`             | `documents`             | 4000–4999       | api, domain, usecase, adapter-web, adapter-persistence, adapter-storage, adapter-ocr, adapter-event |
+| `notifications`         | `notifications`         | 5000–5999       | domain, usecase, adapter-web, adapter-persistence, adapter-event, adapter-mail                      |
+| `scoring`               | `scoring`               | 6000–6999       | api, domain, usecase, adapter-persistence, adapter-bureau, adapter-event                            |
+| `decision`              | `decision`              | 7000–7999       | api, domain, usecase, adapter-persistence, adapter-event, adapter-pdf                               |
+| `audit`                 | `audit`                 | 8000–8999       | api, domain, usecase, adapter-persistence, adapter-web                                              |
+| `identity-verification` | `identity_verification` | 9000–9999       | api, domain, usecase, adapter-persistence, adapter-sms                                              |
+| `pipeline`              | `pipeline`              | 10000–10999     | api, usecase, adapter-event, adapter-persistence, adapter-temporal                                  |
 
 `public` остаётся только под `flyway_schema_history`; между схемами нет внешних ключей —
 модули ссылаются друг на друга идентификаторами, а существование ссылки проверяет сервис.

@@ -909,6 +909,26 @@ paths:
           description: 'There is no content to send for this request, but the headers may be useful. '
       tags:
         - Documents
+  /api/v1/me/documents/{docId}/recognize:
+    post:
+      operationId: Documents_recognizePassport
+      description: Распознать скан паспорта для предзаполнения профиля. Доступно только для PASSPORT в JPEG или PNG; файл остаётся в хранилище и наружу не передаётся.
+      parameters:
+        - name: docId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PassportRecognitionDto'
+      tags:
+        - Documents
   /api/v1/me/email:
     post:
       operationId: Me_requestEmailChange
@@ -1819,6 +1839,34 @@ components:
         - DECISION_MADE
         - CONTRACT_READY
       description: Тип уведомления.
+    PassportRecognitionDto:
+      type: object
+      required:
+        - confident
+      properties:
+        lastName:
+          type: string
+          description: Фамилия кириллицей в регистре «Фамилия».
+        firstName:
+          type: string
+          description: Имя.
+        middleName:
+          type: string
+          description: Отчество, если оно есть в паспорте.
+        birthDate:
+          type: string
+          format: date
+          description: Дата рождения по ISO 8601.
+        passportSeries:
+          type: string
+          description: Серия паспорта — 4 цифры.
+        passportNumber:
+          type: string
+          description: Номер паспорта — 6 цифр.
+        confident:
+          type: boolean
+          description: Все обязательные поля найдены; false — часть полей не распознана, их нужно заполнить вручную.
+      description: 'Поля, распознанные на скане паспорта. Непрочитанные и неуверенные значения отсутствуют: их клиент заполняет вручную.'
     PendingEmailDto:
       type: object
       required:

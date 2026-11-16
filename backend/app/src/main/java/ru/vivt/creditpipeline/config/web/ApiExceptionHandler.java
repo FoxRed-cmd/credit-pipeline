@@ -33,6 +33,7 @@ import ru.vivt.creditpipeline.decision.api.error.ContractNotFoundException;
 import ru.vivt.creditpipeline.documents.api.error.DocumentNotFoundException;
 import ru.vivt.creditpipeline.documents.api.error.DocumentStorageException;
 import ru.vivt.creditpipeline.documents.api.error.DocumentTooLargeException;
+import ru.vivt.creditpipeline.documents.api.error.PassportNotRecognizedException;
 import ru.vivt.creditpipeline.documents.api.error.UnsupportedMediaTypeException;
 import ru.vivt.creditpipeline.identity.api.error.OtpInvalidException;
 import ru.vivt.creditpipeline.identity.api.error.OtpRateLimitedException;
@@ -279,6 +280,15 @@ class ApiExceptionHandler {
                 "/errors/unsupported-media-type",
                 "Неподдерживаемый тип файла",
                 exception.getMessage()));
+    }
+
+    @ExceptionHandler(PassportNotRecognizedException.class)
+    ResponseEntity<ProblemDetail> passportNotRecognized(PassportNotRecognizedException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.UNPROCESSABLE_CONTENT,
+                "/errors/passport-not-recognized",
+                "Паспорт не распознан",
+                exception.getMessage() + "; заполните поля вручную"));
     }
 
     @ExceptionHandler(DocumentStorageException.class)
