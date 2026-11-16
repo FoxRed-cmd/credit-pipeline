@@ -25,4 +25,12 @@ public interface UserJpaRepository extends JpaRepository<UserEntity, Long> {
             @Param("keycloakId") UUID keycloakId,
             @Param("email") String email,
             @Param("createdAt") OffsetDateTime createdAt);
+
+    /**
+     * Адрес меняется одним UPDATE: уникальный индекс срабатывает сразу, поэтому гонку за
+     * адрес при подтверждении смены почты видно как конфликт, а не как ошибку коммита.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update UserEntity user set user.email = :email where user.id = :id")
+    int updateEmail(@Param("id") Long id, @Param("email") String email);
 }

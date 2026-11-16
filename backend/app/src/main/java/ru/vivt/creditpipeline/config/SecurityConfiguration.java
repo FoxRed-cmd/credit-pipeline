@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -36,6 +37,10 @@ public class SecurityConfiguration {
                         .permitAll()
                         .requestMatchers(
                                 "/openapi.yaml", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/error")
+                        .permitAll()
+                        // Ссылка из письма о смене почты открывается без входа: доказательство —
+                        // сам одноразовый токен. Закрыт точечно, anyRequest не ослаблен.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/email/confirm")
                         .permitAll()
                         // Рукопожатие WebSocket не несёт JWT: браузер не умеет ставить заголовки.
                         // Кадр CONNECT проверяет тот же JWT в StompAuthChannelInterceptor.

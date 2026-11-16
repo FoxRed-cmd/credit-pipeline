@@ -9,6 +9,9 @@ model MeDto {
   role: Role;
   clientProfile?: ClientProfileDto;
   employeeProfile?: EmployeeProfileDto;
+
+  @doc("Ожидающая подтверждения смена почты; до перехода по ссылке действует email.")
+  pendingEmail?: PendingEmailDto;
 }
 
 @doc("Профиль клиента — физического лица, подающего заявку.")

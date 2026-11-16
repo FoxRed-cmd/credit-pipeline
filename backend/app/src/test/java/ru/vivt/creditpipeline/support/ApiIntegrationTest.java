@@ -122,6 +122,7 @@ public abstract class ApiIntegrationTest {
         registry.add("app.documents.bucket", () -> "documents");
         registry.add("app.sms.mock", () -> true);
         registry.add("app.identity-verification.secret", () -> "test-identity-secret");
+        registry.add("app.email-change.secret", () -> "test-email-change-secret");
         // Интеграционные тесты не поднимают Temporal: воркеры и релей outbox выключены,
         // клиент создаётся лениво и не стучится в localhost:7233.
         registry.add("spring.temporal.start-workers", () -> false);

@@ -4,6 +4,7 @@ info:
   version: 1.0.0
 tags:
   - name: Me
+  - name: EmailConfirmation
   - name: ClientProfile
   - name: Applications
   - name: Documents
@@ -804,6 +805,26 @@ paths:
                 $ref: '#/components/schemas/ApplicationDto'
       tags:
         - Applications
+  /api/v1/auth/email/confirm:
+    post:
+      operationId: EmailConfirmation_confirmEmail
+      description: 'Подтверждает новый адрес без входа в систему: ссылка одноразовая и живёт 24 часа.'
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailChangeConfirmationDto'
+      tags:
+        - EmailConfirmation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmEmailRequest'
   /api/v1/dashboard/summary:
     get:
       operationId: Dashboard_getDashboardSummary
@@ -888,6 +909,35 @@ paths:
           description: 'There is no content to send for this request, but the headers may be useful. '
       tags:
         - Documents
+  /api/v1/me/email:
+    post:
+      operationId: Me_requestEmailChange
+      description: 'Запросить смену почты: требует свежего входа и присылает ссылку на новый адрес.'
+      parameters: []
+      responses:
+        '202':
+          description: The request has been accepted for processing, but processing has not yet completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingEmailDto'
+      tags:
+        - Me
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestEmailChangeRequest'
+    delete:
+      operationId: Me_cancelEmailChange
+      description: Отменить ожидающую смену почты; активное ожидание у пользователя одно.
+      parameters: []
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+      tags:
+        - Me
   /api/v1/me/profile:
     put:
       operationId: ClientProfile_updateMyProfile
@@ -1280,6 +1330,15 @@ components:
           format: date-time
           description: 'Когда профиль заблокирован после первого ручного решения: ФИО, дата рождения и паспорт больше не меняются.'
       description: Профиль клиента — физического лица, подающего заявку.
+    ConfirmEmailRequest:
+      type: object
+      required:
+        - token
+      properties:
+        token:
+          type: string
+          description: Одноразовый токен; в базе хранится только его хеш.
+      description: Токен из ссылки в письме на новый адрес.
     ConfirmIdentityRequest:
       type: object
       required:
@@ -1575,6 +1634,15 @@ components:
         - EMPLOYMENT_PROOF
         - OTHER
       description: Тип приложенного документа.
+    EmailChangeConfirmationDto:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          description: Адрес, который теперь действует и служит логином.
+      description: Подтверждённая смена почты.
     EmployeeProfileDto:
       type: object
       required:
@@ -1685,6 +1753,10 @@ components:
           $ref: '#/components/schemas/ClientProfileDto'
         employeeProfile:
           $ref: '#/components/schemas/EmployeeProfileDto'
+        pendingEmail:
+          allOf:
+            - $ref: '#/components/schemas/PendingEmailDto'
+          description: Ожидающая подтверждения смена почты; до перехода по ссылке действует email.
       description: 'Текущий пользователь: учётная запись и связанный профиль.'
     NotificationChannel:
       type: string
@@ -1728,6 +1800,25 @@ components:
         - DECISION_MADE
         - CONTRACT_READY
       description: Тип уведомления.
+    PendingEmailDto:
+      type: object
+      required:
+        - newEmail
+        - requestedAt
+        - expiresAt
+      properties:
+        newEmail:
+          type: string
+          description: Новый адрес, который ждёт подтверждения по ссылке из письма.
+        requestedAt:
+          type: string
+          format: date-time
+          description: Когда запросили смену адреса.
+        expiresAt:
+          type: string
+          format: date-time
+          description: До какого момента действует ссылка из письма.
+      description: 'Смена почты: до подтверждения по ссылке действует прежний адрес (ADR 0023).'
     ProblemDetail:
       type: object
       required:
@@ -1783,6 +1874,15 @@ components:
           items:
             $ref: '#/components/schemas/DocumentType'
       description: Запрос специалистом дополнительных документов.
+    RequestEmailChangeRequest:
+      type: object
+      required:
+        - newEmail
+      properties:
+        newEmail:
+          type: string
+          description: Новый адрес почты — он же будущий логин.
+      description: 'Запрос на смену почты: требует свежего повторного входа.'
     Role:
       type: string
       enum:

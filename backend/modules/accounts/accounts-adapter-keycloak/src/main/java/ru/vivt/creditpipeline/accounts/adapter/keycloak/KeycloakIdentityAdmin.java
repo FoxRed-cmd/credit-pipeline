@@ -140,6 +140,45 @@ public class KeycloakIdentityAdmin implements IdentityAdmin {
     }
 
     @Override
+    public void changeEmail(UUID keycloakId, String newEmail) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("email", newEmail);
+        body.put("username", newEmail);
+        call(() -> http.put()
+                .uri(uri -> uri.path(adminBase + "/users/{id}").build(keycloakId))
+                .headers(headers -> headers.setBearerAuth(accessToken()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .toBodilessEntity());
+    }
+
+    /**
+     * Keycloak фильтрует пользователей параметром {@code email} без учёта регистра; сравнение
+     * в коде страхует от версий, где фильтр вернёт более широкий список.
+     */
+    @Override
+    public boolean emailTaken(String email) {
+        if (email == null || email.isBlank()) {
+            return false;
+        }
+        List<KeycloakUser> found = call(() -> http.get()
+                .uri(uri -> uri.path(adminBase + "/users")
+                        .queryParam("email", email.trim())
+                        .queryParam("briefRepresentation", true)
+                        .queryParam("max", 5)
+                        .build())
+                .headers(headers -> headers.setBearerAuth(accessToken()))
+                .retrieve()
+                .body(new ParameterizedTypeReference<List<KeycloakUser>>() {}));
+        return found != null
+                && found.stream()
+                        .map(KeycloakUser::email)
+                        .filter(candidate -> candidate != null)
+                        .anyMatch(candidate -> candidate.equalsIgnoreCase(email.trim()));
+    }
+
+    @Override
     public void assignRole(UUID keycloakId, Role role) {
         String mappings = adminBase + "/users/{id}/role-mappings/realm";
         List<KeycloakRole> current = call(() -> http.get()

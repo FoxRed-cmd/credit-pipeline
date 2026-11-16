@@ -53,6 +53,6 @@ class UserPersistenceAdapter implements UserRepository {
 
     @Override
     public void updateEmail(Long id, String email) {
-        repository.findById(id).ifPresent(entity -> entity.setEmail(email));
+        repository.updateEmail(id, email);
     }
 }

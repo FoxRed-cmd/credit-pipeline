@@ -15,9 +15,9 @@ import ru.vivt.creditpipeline.audit.api.model.AuditAction;
 import ru.vivt.creditpipeline.audit.api.model.AuditEntry;
 import ru.vivt.creditpipeline.audit.api.port.AuditRecorder;
 import ru.vivt.creditpipeline.identity.api.error.OtpRateLimitedException;
-import ru.vivt.creditpipeline.identity.api.error.ReauthenticationRequiredException;
 import ru.vivt.creditpipeline.identity.api.model.IdentityApplicationState;
 import ru.vivt.creditpipeline.identity.api.model.IdentityChallenge;
+import ru.vivt.creditpipeline.identity.api.port.FreshAuthentication;
 import ru.vivt.creditpipeline.identity.api.port.StartIdentityVerification;
 import ru.vivt.creditpipeline.identity.domain.model.IdentityChannel;
 import ru.vivt.creditpipeline.identity.domain.model.IdentityVerification;
@@ -40,6 +40,7 @@ public class StartIdentityVerificationService implements StartIdentityVerificati
     private final IdentityVerificationRepository verifications;
     private final SmsGateway smsGateway;
     private final IdentityCodeHasher hasher;
+    private final FreshAuthentication freshAuthentication;
     private final AuditRecorder audit;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
@@ -49,12 +50,14 @@ public class StartIdentityVerificationService implements StartIdentityVerificati
             IdentityVerificationRepository verifications,
             SmsGateway smsGateway,
             IdentityCodeHasher hasher,
+            FreshAuthentication freshAuthentication,
             AuditRecorder audit,
             Clock clock) {
         this.access = access;
         this.verifications = verifications;
         this.smsGateway = smsGateway;
         this.hasher = hasher;
+        this.freshAuthentication = freshAuthentication;
         this.audit = audit;
         this.clock = clock;
     }
@@ -65,7 +68,7 @@ public class StartIdentityVerificationService implements StartIdentityVerificati
         Instant now = Instant.now(clock);
         OffsetDateTime timestamp = OffsetDateTime.ofInstant(now, clock.getZone());
 
-        requireFreshAuthentication(owned, now);
+        requireFreshAuthentication(owned);
         IdentityApplicationState application = owned.application();
         if (!application.approved()) {
             throw new InvalidStatusTransitionException("Подтверждение личности доступно только для одобренной заявки");
@@ -105,14 +108,8 @@ public class StartIdentityVerificationService implements StartIdentityVerificati
                 dispatch.debugCode().orElse(null));
     }
 
-    private void requireFreshAuthentication(IdentityApplicationAccess.OwnedApplication owned, Instant now) {
-        Instant authenticatedAt = owned.user().authenticatedAt();
-        if (authenticatedAt == null
-                || authenticatedAt
-                        .plus(IdentityVerificationPolicy.AUTH_TIME_MAX_AGE)
-                        .isBefore(now)) {
-            throw new ReauthenticationRequiredException();
-        }
+    private void requireFreshAuthentication(IdentityApplicationAccess.OwnedApplication owned) {
+        freshAuthentication.requireFresh(owned.user().authenticatedAt());
     }
 
     private void requireSendLimits(long clientId, OffsetDateTime now) {

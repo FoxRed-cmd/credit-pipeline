@@ -15,6 +15,10 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import ru.vivt.creditpipeline.accounts.api.error.AccountNotFoundException;
+import ru.vivt.creditpipeline.accounts.api.error.EmailAlreadyTakenException;
+import ru.vivt.creditpipeline.accounts.api.error.EmailChangeTokenExpiredException;
+import ru.vivt.creditpipeline.accounts.api.error.EmailChangeTokenInvalidException;
+import ru.vivt.creditpipeline.accounts.api.error.EmailChangeTokenUsedException;
 import ru.vivt.creditpipeline.accounts.api.error.KeycloakUnavailableException;
 import ru.vivt.creditpipeline.api.model.FieldError;
 import ru.vivt.creditpipeline.applications.api.error.ApplicationNotFoundException;
@@ -219,6 +223,34 @@ class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> accountNotFound(AccountNotFoundException exception) {
         return response(ApiProblems.problem(
                 HttpStatus.NOT_FOUND, "/errors/not-found", "Учётная запись не найдена", exception.getMessage()));
+    }
+
+    /** Адрес занят: это конфликт с чужими данными, а не ошибка формата поля. */
+    @ExceptionHandler(EmailAlreadyTakenException.class)
+    ResponseEntity<ProblemDetail> emailAlreadyTaken(EmailAlreadyTakenException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.CONFLICT, "/errors/email-already-taken", "Адрес уже занят", exception.getMessage()));
+    }
+
+    @ExceptionHandler(EmailChangeTokenInvalidException.class)
+    ResponseEntity<ProblemDetail> emailChangeTokenInvalid(EmailChangeTokenInvalidException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.BAD_REQUEST,
+                "/errors/email-change-token-invalid",
+                "Ссылка недействительна",
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(EmailChangeTokenExpiredException.class)
+    ResponseEntity<ProblemDetail> emailChangeTokenExpired(EmailChangeTokenExpiredException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.GONE, "/errors/email-change-token-expired", "Срок ссылки истёк", exception.getMessage()));
+    }
+
+    @ExceptionHandler(EmailChangeTokenUsedException.class)
+    ResponseEntity<ProblemDetail> emailChangeTokenUsed(EmailChangeTokenUsedException exception) {
+        return response(ApiProblems.problem(
+                HttpStatus.GONE, "/errors/email-change-token-used", "Ссылка уже использована", exception.getMessage()));
     }
 
     @ExceptionHandler(KeycloakUnavailableException.class)
