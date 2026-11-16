@@ -14,6 +14,7 @@ import { Field } from "../components/Field";
 import { Notice } from "../components/Notice";
 import { PageHeader } from "../components/PageChrome";
 import { ProfileDocumentLibrary } from "../components/ProfileDocumentLibrary";
+import { ProfileEmailSection } from "../components/ProfileEmailSection";
 import { formatDate, formatInitials, formatPlural } from "../format";
 
 const profileSchema = z.object({
@@ -464,22 +465,6 @@ export function ProfilePage() {
                     </Field>
                   )}
                 />
-
-                <Field
-                  id="email"
-                  label="Почта"
-                  className="span-2"
-                  hint="Почта учётной записи: здесь только просмотр, изменить её можно будет отдельно."
-                >
-                  <input
-                    id="email"
-                    className="input"
-                    type="email"
-                    autoComplete="email"
-                    value={me?.email ?? ""}
-                    readOnly
-                  />
-                </Field>
               </div>
 
               <div className="form-actions">
@@ -579,6 +564,8 @@ export function ProfilePage() {
           </div>
         </aside>
       </div>
+
+      <ProfileEmailSection email={me?.email ?? ""} pendingEmail={me?.pendingEmail} />
 
       <section className="panel" style={{ marginTop: "var(--space-6)" }}>
         <div className="panel__head">

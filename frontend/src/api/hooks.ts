@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { ApplicationStatus, DecisionMode, DeliveryStatus } from "./generated";
 import {
+  confirmEmailChange,
   fetchApplication,
   fetchDashboardSummary,
   fetchMe,
@@ -20,6 +21,21 @@ export function useMe(options?: { enabled?: boolean }) {
     queryFn: fetchMe,
     staleTime: 60_000,
     enabled: options?.enabled ?? true,
+  });
+}
+
+/**
+ * Подтверждение новой почты по ссылке из письма. Токен одноразовый, поэтому повторных
+ * попыток нет: ошибка «ссылка использована» повтором не лечится. Ожидающий адрес после
+ * успеха приходит из {@code /me} — страница инвалидирует {@code ["me"]}.
+ */
+export function useEmailConfirmation(token: string | null) {
+  return useQuery({
+    queryKey: ["email-confirmation", token],
+    queryFn: () => confirmEmailChange(token ?? ""),
+    enabled: Boolean(token),
+    retry: false,
+    staleTime: Infinity,
   });
 }
 

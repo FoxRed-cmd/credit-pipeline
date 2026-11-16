@@ -8,6 +8,7 @@ import {
   ContractApi,
   DashboardApi,
   DocumentsApi,
+  EmailConfirmationApi,
   MeApi,
   NotificationsApi,
   type ApplicationCardDto,
@@ -32,10 +33,12 @@ import {
   type DeclineApplicationRequest,
   type DocumentDto,
   type DocumentType,
+  type EmailChangeConfirmationDto,
   type IdentityChallengeDto,
   type IdentityVerificationDto,
   type MeDto,
   type NotificationsListNotifications200Response,
+  type PendingEmailDto,
   type RequestDocumentsRequest,
   type ScoringResultDto,
   type UpdateApplicationRequest,
@@ -51,6 +54,7 @@ const configuration = new Configuration({
 
 const meApi = new MeApi(configuration);
 const clientProfileApi = new ClientProfileApi(configuration);
+const emailConfirmationApi = new EmailConfirmationApi(configuration);
 const applicationsApi = new ApplicationsApi(configuration);
 const documentsApi = new DocumentsApi(configuration);
 const contractApi = new ContractApi(configuration);
@@ -66,6 +70,24 @@ export function fetchMe(): Promise<MeDto> {
 
 export function saveProfile(profile: ClientProfileDto): Promise<ClientProfileDto> {
   return clientProfileApi.clientProfileUpdateMyProfile({ clientProfileDto: profile });
+}
+
+/**
+ * Запрос смены почты: бэкенд требует свежего входа, а адрес меняется только после
+ * перехода по ссылке из письма (ADR 0023).
+ */
+export function requestEmailChange(newEmail: string): Promise<PendingEmailDto> {
+  return meApi.meRequestEmailChange({ requestEmailChangeRequest: { newEmail } });
+}
+
+/** Отмена ожидающей смены почты; действующий адрес при этом не меняется. */
+export function cancelEmailChange(): Promise<void> {
+  return meApi.meCancelEmailChange();
+}
+
+/** Публичное подтверждение адреса по ссылке из письма: работает без входа. */
+export function confirmEmailChange(token: string): Promise<EmailChangeConfirmationDto> {
+  return emailConfirmationApi.emailConfirmationConfirmEmail({ confirmEmailRequest: { token } });
 }
 
 export function createApplication(request: CreateApplicationRequest) {

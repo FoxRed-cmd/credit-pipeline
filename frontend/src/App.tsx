@@ -7,6 +7,7 @@ import { NotificationsProvider } from "./notifications/NotificationsProvider";
 import { ForbiddenPage, NotFoundPage } from "./pages/AccessPages";
 import { ApplicationCardPage } from "./pages/ApplicationCardPage";
 import { CallbackPage } from "./pages/CallbackPage";
+import { EmailConfirmPage } from "./pages/EmailConfirmPage";
 import { HomeRedirect } from "./pages/HomeRedirect";
 import { LoginPage } from "./pages/LoginPage";
 import { MyApplicationsPage } from "./pages/MyApplicationsPage";
@@ -38,6 +39,8 @@ export default function App() {
             <Route path="/" element={<HomeRedirect />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/auth/callback" element={<CallbackPage />} />
+            {/* Ссылка из письма о смене почты открывается без входа (ADR 0023). */}
+            <Route path="/email/confirm" element={<EmailConfirmPage />} />
 
             <Route
               element={
