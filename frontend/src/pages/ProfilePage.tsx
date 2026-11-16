@@ -1,27 +1,33 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { saveProfile } from "../api/client";
 import { applyFieldErrors, readProblem, type ApiProblem } from "../api/errors";
 import { useMe, useProfileDocuments } from "../api/hooks";
 import { useProblem } from "../api/useProblem";
-import {
-  serializeDate,
-  type ClientProfileDto,
-  type MeDto,
-  type PassportRecognitionDto,
-} from "../api/generated";
+import { type ClientProfileDto, type MeDto, type PassportRecognitionDto } from "../api/generated";
 import { keycloak } from "../auth/keycloak";
 import { ErrorPanel, LoadingBlock } from "../components/Feedback";
 import { Field } from "../components/Field";
+import { MaskedInput } from "../components/MaskedInput";
+import { formatPassport, formatPhone } from "../input-masks";
 import { Notice } from "../components/Notice";
 import { PageHeader } from "../components/PageChrome";
 import { PassportRecognitionCard } from "../components/PassportRecognitionCard";
 import { ProfileDocumentLibrary } from "../components/ProfileDocumentLibrary";
 import { ProfileEmailSection } from "../components/ProfileEmailSection";
 import { formatDate, formatInitials, formatPlural } from "../format";
+import {
+  appliedRecognizedFields,
+  isAttested,
+  planRecognition,
+  RECOGNIZED_FIELDS,
+  attestationRequired as attestationIsRequired,
+  type RecognitionState,
+  type RecognizedField,
+} from "../profile-recognition";
 
 const profileSchema = z.object({
   lastName: z.string().trim().min(1, "Укажите фамилию").max(100, "Не длиннее 100 символов"),
@@ -70,115 +76,6 @@ const EMPTY_FORM: ProfileFormValues = {
   passport: "",
 };
 
-function formatPhone(value: string): string {
-  let digits = value.replace(/\D/g, "");
-  if (digits.startsWith("8")) {
-    digits = `7${digits.slice(1)}`;
-  }
-  if (!digits.startsWith("7")) {
-    digits = `7${digits}`;
-  }
-  const rest = digits.slice(1, 11);
-  let formatted = "+7";
-  if (rest.length > 0) {
-    formatted += ` ${rest.slice(0, 3)}`;
-  }
-  if (rest.length > 3) {
-    formatted += ` ${rest.slice(3, 6)}`;
-  }
-  if (rest.length > 6) {
-    formatted += `-${rest.slice(6, 8)}`;
-  }
-  if (rest.length > 8) {
-    formatted += `-${rest.slice(8, 10)}`;
-  }
-  return formatted;
-}
-
-function formatPassport(value: string): string {
-  const digits = value.replace(/\D/g, "").slice(0, 10);
-  return digits.length > 4 ? `${digits.slice(0, 4)} ${digits.slice(4)}` : digits;
-}
-
-function caretForDigits(formatted: string, digitCount: number): number {
-  if (digitCount <= 0) {
-    return 0;
-  }
-  let seen = 0;
-  for (let index = 0; index < formatted.length; index += 1) {
-    if (/\d/.test(formatted.charAt(index))) {
-      seen += 1;
-      if (seen === digitCount) {
-        return index + 1;
-      }
-    }
-  }
-  return formatted.length;
-}
-
-interface MaskedInputProps {
-  id: string;
-  value: string;
-  format: (value: string) => string;
-  onChange: (value: string) => void;
-  onBlur: () => void;
-  type?: string;
-  inputMode?: "text" | "tel" | "numeric";
-  autoComplete?: string;
-  placeholder?: string;
-  invalid?: boolean;
-  disabled?: boolean;
-}
-
-/** Маска телефона и паспорта с сохранением позиции каретки. */
-function MaskedInput({
-  id,
-  value,
-  format,
-  onChange,
-  onBlur,
-  type = "text",
-  inputMode,
-  autoComplete,
-  placeholder,
-  invalid,
-  disabled,
-}: MaskedInputProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const pendingDigits = useRef<number | null>(null);
-
-  useEffect(() => {
-    const input = inputRef.current;
-    if (pendingDigits.current === null || !input) {
-      return;
-    }
-    const position = caretForDigits(input.value, pendingDigits.current);
-    input.setSelectionRange(position, position);
-    pendingDigits.current = null;
-  }, [value]);
-
-  return (
-    <input
-      ref={inputRef}
-      id={id}
-      className="input"
-      type={type}
-      inputMode={inputMode}
-      autoComplete={autoComplete}
-      placeholder={placeholder}
-      aria-invalid={invalid}
-      disabled={disabled}
-      value={value}
-      onBlur={onBlur}
-      onChange={(event) => {
-        const caret = event.target.selectionStart ?? 0;
-        pendingDigits.current = event.target.value.slice(0, caret).replace(/\D/g, "").length;
-        onChange(format(event.target.value));
-      }}
-    />
-  );
-}
-
 function toFormValues(profile: ClientProfileDto): ProfileFormValues {
   return {
     lastName: profile.lastName,
@@ -211,32 +108,6 @@ function claimsName(): Pick<ProfileFormValues, "lastName" | "firstName"> {
     lastName: claims.family_name?.trim() ?? "",
     firstName: claims.given_name?.trim() ?? "",
   };
-}
-
-/** Поля, которые заполняет распознавание паспорта; телефон оно не трогает. */
-type RecognizedField = "lastName" | "firstName" | "middleName" | "birthDate" | "passport";
-
-const RECOGNIZED_FIELDS: RecognizedField[] = [
-  "lastName",
-  "firstName",
-  "middleName",
-  "birthDate",
-  "passport",
-];
-
-interface RecognitionState {
-  /** Что именно подставлено: по этим значениям рисуются отметки и сбрасывается подтверждение. */
-  applied: Partial<Record<RecognizedField, string>>;
-  /** `false` — часть полей не распознана или распознана неуверенно. */
-  confident: boolean;
-  /** Итоговое ФИО отличается от имени учётной записи: профиль обновит Keycloak (ADR 0021). */
-  nameDiffers: boolean;
-  /** Все поля уже заполнены, а «Заменить заполненные поля» не включено. */
-  nothingApplied: boolean;
-}
-
-function normalizeName(value: string): string {
-  return value.trim().toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ");
 }
 
 export function ProfilePage() {
@@ -280,48 +151,19 @@ export function ProfilePage() {
 
   /** Подставляет распознанные данные: по умолчанию только в пустые поля. */
   const applyRecognition = (recognized: PassportRecognitionDto) => {
-    const current = getValues();
-    const candidates: Array<[RecognizedField, string]> = [
-      ["lastName", recognized.lastName?.trim() ?? ""],
-      ["firstName", recognized.firstName?.trim() ?? ""],
-      ["middleName", recognized.middleName?.trim() ?? ""],
-      ["birthDate", recognized.birthDate ? serializeDate(recognized.birthDate) : ""],
-      [
-        "passport",
-        recognized.passportSeries && recognized.passportNumber
-          ? formatPassport(`${recognized.passportSeries}${recognized.passportNumber}`)
-          : "",
-      ],
-    ];
-    const applied: Partial<Record<RecognizedField, string>> = {};
-    for (const [field, value] of candidates) {
-      if (!value) {
-        continue;
-      }
-      const filled =
-        field === "passport"
-          ? current.passport.replace(/\D/g, "").length > 0
-          : (current[field] ?? "").trim().length > 0;
-      if (filled && !replaceFilled) {
-        continue;
-      }
-      setValue(field, value, { shouldDirty: true });
-      applied[field] = value;
-    }
-
-    const claims = claimsName();
-    const lastName = applied.lastName ?? current.lastName;
-    const firstName = applied.firstName ?? current.firstName;
-    const nameDiffers =
-      (Boolean(claims.lastName) && normalizeName(lastName) !== normalizeName(claims.lastName)) ||
-      (Boolean(claims.firstName) && normalizeName(firstName) !== normalizeName(claims.firstName));
-
-    setRecognition({
-      applied,
-      confident: recognized.confident,
-      nameDiffers,
-      nothingApplied: Object.keys(applied).length === 0,
+    const plan = planRecognition({
+      recognized,
+      current: getValues(),
+      replaceFilled,
+      accountName: claimsName(),
     });
+    for (const field of RECOGNIZED_FIELDS) {
+      const value = plan.patch[field];
+      if (value !== undefined) {
+        setValue(field, value, { shouldDirty: true });
+      }
+    }
+    setRecognition(plan.state);
     setAttestedValues(null);
     setSaved(false);
   };
@@ -379,20 +221,13 @@ export function ProfilePage() {
   const documentsChangedAt = profile?.documentsChangedAt;
   const locked = Boolean(profile?.profileLockedAt);
   // Значения, которые всё ещё пришли из скана: правка снимает отметку и требование галочки.
-  const appliedFields = recognition
-    ? RECOGNIZED_FIELDS.filter((field) => {
-        const applied = recognition.applied[field];
-        return applied !== undefined && values[field] === applied;
-      })
-    : [];
+  const appliedFields = appliedRecognizedFields(recognition, values);
   const recognitionActive = appliedFields.length > 0;
   // Галочка действует, пока распознанные поля не изменились после подтверждения.
-  const attested =
-    attestedValues !== null &&
-    RECOGNIZED_FIELDS.every((field) => attestedValues[field] === values[field]);
+  const attested = isAttested(attestedValues, values);
   // После распознавания без отметки «Сверено с паспортом» сохранять нельзя. Замок профиля
   // снимает требование: ФИО, дату рождения и паспорт всё равно не изменить.
-  const requiresAttestation = !locked && recognitionActive;
+  const requiresAttestation = attestationIsRequired(locked, recognitionActive);
   const hasFilledFields =
     values.lastName.trim().length > 0 ||
     values.firstName.trim().length > 0 ||
