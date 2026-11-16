@@ -1088,6 +1088,7 @@ components:
         - termMonths
         - status
         - hasBorrowerProfile
+        - documentsCurrent
         - createdAt
         - updatedAt
       properties:
@@ -1122,6 +1123,9 @@ components:
           type: string
           format: date-time
           description: Когда специалист проверил пакет документов клиента; null — пакет ещё не проверяли.
+        documentsCurrent:
+          type: boolean
+          description: 'Документы актуальны: проверены, не менялись после проверки и не старше 12 месяцев.'
         decisionMode:
           allOf:
             - $ref: '#/components/schemas/DecisionMode'
@@ -1222,6 +1226,7 @@ components:
         - phone
         - email
         - passportMasked
+        - documentsCurrent
       properties:
         id:
           type: integer
@@ -1241,6 +1246,13 @@ components:
           type: string
           format: date-time
           description: Когда специалист проверил пакет документов; null — пакет ещё не проверяли.
+        documentsChangedAt:
+          type: string
+          format: date-time
+          description: Когда клиент менял набор документов после проверки; null — не менял.
+        documentsCurrent:
+          type: boolean
+          description: 'Документы актуальны: проверены, не менялись после проверки и не старше 12 месяцев.'
         profileLockedAt:
           type: string
           format: date-time
@@ -1275,6 +1287,13 @@ components:
           type: string
           format: date-time
           description: Когда сотрудник проверил пакет документов; актуальность — 12 месяцев.
+        documentsChangedAt:
+          type: string
+          format: date-time
+          description: Когда клиент последний раз менял набор обязательных документов; после проверки сбрасывает её.
+        documentsCurrent:
+          type: boolean
+          description: 'Документы актуальны: проверены, не менялись после проверки и не старше 12 месяцев. Только по таким возможно автоодобрение. В ответах /me заполняется всегда; необязательное поле — модель общая с запросом PUT /me/profile.'
         profileLockedAt:
           type: string
           format: date-time

@@ -331,7 +331,7 @@ export function OfficerApplicationsPage() {
                           <td>
                             <span className="cell-main nowrap">{application.clientName}</span>
                             <span className="cell-sub">
-                              {application.documentsVerifiedAt
+                              {application.documentsCurrent
                                 ? "Документы проверены"
                                 : "Документы не проверены"}
                             </span>

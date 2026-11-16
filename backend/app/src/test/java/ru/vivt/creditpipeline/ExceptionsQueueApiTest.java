@@ -327,7 +327,7 @@ class ExceptionsQueueApiTest extends ApiIntegrationTest {
     }
 
     @Test
-    void manualRejectionClosesExceptionWithoutContractOrVerifiedDocuments() throws Exception {
+    void manualRejectionClosesExceptionWithoutContractButVerifiesDocuments() throws Exception {
         Session client = newClient();
         long applicationId = submitWithPackage(client);
         String officer = token("OFFICER");
@@ -341,15 +341,16 @@ class ExceptionsQueueApiTest extends ApiIntegrationTest {
         var card = get("/api/v1/applications/" + applicationId, officer);
         assertThat((String) JsonPath.read(card.body(), "$.status")).isEqualTo("REJECTED");
         assertThat((Object) JsonPath.read(card.body(), "$.contract")).isNull();
+        // Ручное решение проверяет документы независимо от исхода (ADR 0024).
         assertThat((Object) JsonPath.read(card.body(), "$.client.documentsVerifiedAt"))
-                .isNull();
+                .isNotNull();
         assertThat((String) JsonPath.read(card.body(), "$.decision.reason"))
                 .isEqualTo("Недостаточно подтверждённого дохода");
         assertThat(jdbc.queryForObject(
                         "select documents_verified_at from clients.clients where id = ?",
                         OffsetDateTime.class,
                         clientId(client.email())))
-                .isNull();
+                .isNotNull();
     }
 
     @Test

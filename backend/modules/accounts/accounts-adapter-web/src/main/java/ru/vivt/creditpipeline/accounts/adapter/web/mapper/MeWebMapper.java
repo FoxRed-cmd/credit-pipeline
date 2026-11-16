@@ -41,6 +41,8 @@ public class MeWebMapper {
                 client.passportNumber());
         dto.setMiddleName(client.middleName());
         dto.setDocumentsVerifiedAt(client.documentsVerifiedAt());
+        dto.setDocumentsChangedAt(client.documentsChangedAt());
+        dto.setDocumentsCurrent(client.documentsCurrent());
         dto.setProfileLockedAt(client.profileLockedAt());
         return dto;
     }

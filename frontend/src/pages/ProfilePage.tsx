@@ -256,7 +256,10 @@ export function ProfilePage() {
   }
 
   const verifiedAt = profile?.documentsVerifiedAt;
-  // Замок профиля и проверенность документов — независимые отметки (ADR 0022, 0024).
+  // Проверенность считается сервером: проверено, не менялось после проверки, не старше
+  // 12 месяцев (ADR 0024). Замок профиля — независимая отметка (ADR 0022).
+  const documentsCurrent = Boolean(profile?.documentsCurrent);
+  const documentsChangedAt = profile?.documentsChangedAt;
   const locked = Boolean(profile?.profileLockedAt);
 
   return (
@@ -493,7 +496,7 @@ export function ProfilePage() {
               <div className="panel__title">Статус документов</div>
             </div>
             <div className="panel__body">
-              {verifiedAt ? (
+              {documentsCurrent ? (
                 <>
                   <div className="ds-row">
                     <span className="badge badge--ok">
@@ -502,6 +505,20 @@ export function ProfilePage() {
                     </span>
                     <span className="meta">{formatDate(verifiedAt)}</span>
                   </div>
+                </>
+              ) : verifiedAt ? (
+                <>
+                  <div className="ds-row">
+                    <span className="badge badge--warn">
+                      <span className="badge__dot" aria-hidden="true" />
+                      Не проверены
+                    </span>
+                  </div>
+                  <p className="meta" style={{ marginTop: "var(--space-3)" }}>
+                    Документы проверяли {formatDate(verifiedAt)}, но набор изменился
+                    {documentsChangedAt ? ` ${formatDate(documentsChangedAt)}` : ""} — следующую
+                    заявку рассмотрит кредитный специалист. Замок профиля при этом остаётся.
+                  </p>
                 </>
               ) : (
                 <>

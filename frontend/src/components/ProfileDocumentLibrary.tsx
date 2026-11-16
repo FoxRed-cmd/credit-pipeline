@@ -9,6 +9,7 @@ import {
   DOCUMENT_TYPES,
   DOCUMENT_UPLOAD_HINT,
   MAX_DOCUMENT_BYTES,
+  REQUIRED_DOCUMENT_TYPES,
   guessDocumentType,
   missingRequiredTypes,
   sortDocumentsByType,
@@ -42,7 +43,14 @@ export function ProfileDocumentLibrary({
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const selection = selectedIds ?? [];
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["profile-documents"] });
+  const refresh = async (types: DocumentType[] = []) => {
+    await queryClient.invalidateQueries({ queryKey: ["profile-documents"] });
+    // Изменение набора обязательных документов сбрасывает проверку (ADR 0024): статус в
+    // профиле и карточке специалиста приходит из /me, поэтому его тоже надо обновить.
+    if (types.some((type) => REQUIRED_DOCUMENT_TYPES.includes(type))) {
+      await queryClient.invalidateQueries({ queryKey: ["me"] });
+    }
+  };
 
   const upload = useMutation({
     mutationFn: ({ files, type }: { files: File[]; type: DocumentType }) =>
@@ -59,7 +67,7 @@ export function ProfileDocumentLibrary({
           ...new Set([...selection, ...uploaded.map((document) => document.id)]),
         ]);
       }
-      await refresh();
+      await refresh(uploaded.map((document) => document.docType));
     },
     onError: async (error) => {
       setNotice(null);
@@ -68,15 +76,15 @@ export function ProfileDocumentLibrary({
   });
 
   const remove = useMutation({
-    mutationFn: (id: number) => deleteMyDocument(id),
-    onSuccess: async (_result, id) => {
+    mutationFn: (document: DocumentDto) => deleteMyDocument(document.id),
+    onSuccess: async (_result, document) => {
       setProblem(null);
       setNotice("Документ удалён из профиля.");
       if (selectable) {
-        onSelectionChange?.(selection.filter((value) => value !== id));
+        onSelectionChange?.(selection.filter((value) => value !== document.id));
       }
       setDeletingId(null);
-      await refresh();
+      await refresh([document.docType]);
     },
     onError: async (error) => {
       setDeletingId(null);
@@ -284,8 +292,11 @@ export function ProfileDocumentLibrary({
         onCancel={() => setPendingDeleteId(null)}
         onConfirm={() => {
           if (pendingDeleteId !== null) {
-            setDeletingId(pendingDeleteId);
-            remove.mutate(pendingDeleteId);
+            const document = documents.find((item) => item.id === pendingDeleteId);
+            if (document) {
+              setDeletingId(document.id);
+              remove.mutate(document);
+            }
             setPendingDeleteId(null);
           }
         }}

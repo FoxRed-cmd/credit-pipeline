@@ -2,14 +2,19 @@ package ru.vivt.creditpipeline.clients.domain.model;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import ru.vivt.creditpipeline.clients.domain.service.DocumentSetCurrency;
 
 /**
  * Профиль клиента — физического лица. Ссылка на учётную запись хранится идентификатором:
  * учётные записи принадлежат соседнему модулю, и профиль не тянет его модель.
  *
+ * <p>{@code documentsVerifiedAt} — когда специалист проверил набор документов,
+ * {@code documentsChangedAt} — когда клиент менял набор после этого (ADR 0024). Проверка
+ * актуальна, пока набор не менялся и прошло не больше 12 месяцев.
+ *
  * <p>{@code profileLockedAt} — замок профиля (ADR 0022): после первого ручного решения
  * специалиста ФИО, дата рождения и паспорт клиентом не меняются. Отметка не зависит от
- * {@code documentsVerifiedAt}.
+ * проверки документов и сбросом проверки не снимается.
  */
 public record Client(
         Long id,
@@ -22,6 +27,7 @@ public record Client(
         String passportSeries,
         String passportNumber,
         OffsetDateTime documentsVerifiedAt,
+        OffsetDateTime documentsChangedAt,
         OffsetDateTime profileLockedAt) {
 
     public String fullName() {
@@ -30,6 +36,11 @@ public record Client(
             name.append(' ').append(middleName);
         }
         return name.toString();
+    }
+
+    /** Актуальные документы: проверены, не менялись после проверки, не старше 12 месяцев. */
+    public boolean documentsCurrent(OffsetDateTime now) {
+        return DocumentSetCurrency.isCurrent(documentsVerifiedAt, documentsChangedAt, now);
     }
 
     public Client withProfile(
@@ -51,6 +62,55 @@ public record Client(
                 newPassportSeries,
                 newPassportNumber,
                 documentsVerifiedAt,
+                documentsChangedAt,
                 profileLockedAt);
+    }
+
+    public Client withDocumentsVerifiedAt(OffsetDateTime verifiedAt) {
+        return new Client(
+                id,
+                userId,
+                lastName,
+                firstName,
+                middleName,
+                birthDate,
+                phone,
+                passportSeries,
+                passportNumber,
+                verifiedAt,
+                documentsChangedAt,
+                profileLockedAt);
+    }
+
+    public Client withDocumentsChangedAt(OffsetDateTime changedAt) {
+        return new Client(
+                id,
+                userId,
+                lastName,
+                firstName,
+                middleName,
+                birthDate,
+                phone,
+                passportSeries,
+                passportNumber,
+                documentsVerifiedAt,
+                changedAt,
+                profileLockedAt);
+    }
+
+    public Client withProfileLockedAt(OffsetDateTime lockedAt) {
+        return new Client(
+                id,
+                userId,
+                lastName,
+                firstName,
+                middleName,
+                birthDate,
+                phone,
+                passportSeries,
+                passportNumber,
+                documentsVerifiedAt,
+                documentsChangedAt,
+                lockedAt);
     }
 }

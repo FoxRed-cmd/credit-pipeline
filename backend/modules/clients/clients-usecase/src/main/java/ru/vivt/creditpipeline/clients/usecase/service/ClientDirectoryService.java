@@ -1,5 +1,7 @@
 package ru.vivt.creditpipeline.clients.usecase.service;
 
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +20,7 @@ import ru.vivt.creditpipeline.clients.usecase.port.out.ClientRepository;
 /**
  * Справочник клиентов: обогащает профиль email из {@code accounts-api} и вычисляет
  * маску паспорта. Пакетное чтение делает один запрос к клиентам и один к пользователям.
+ * Актуальность документов считается здесь же, чтобы все читатели видели одно состояние.
  */
 @Service
 @Transactional(readOnly = true)
@@ -25,10 +28,12 @@ public class ClientDirectoryService implements ClientDirectory {
 
     private final ClientRepository clients;
     private final UserDirectory users;
+    private final Clock clock;
 
-    public ClientDirectoryService(ClientRepository clients, UserDirectory users) {
+    public ClientDirectoryService(ClientRepository clients, UserDirectory users, Clock clock) {
         this.clients = clients;
         this.users = users;
+        this.clock = clock;
     }
 
     @Override
@@ -55,8 +60,10 @@ public class ClientDirectoryService implements ClientDirectory {
         List<Client> found = clients.findAllByIds(clientIds);
         List<Long> userIds = found.stream().map(Client::userId).distinct().toList();
         Map<Long, UserSummary> usersById = users.findAllByIds(userIds);
+        OffsetDateTime now = OffsetDateTime.now(clock);
         return found.stream()
-                .collect(Collectors.toMap(Client::id, client -> toProfile(client, usersById.get(client.userId()))));
+                .collect(
+                        Collectors.toMap(Client::id, client -> toProfile(client, usersById.get(client.userId()), now)));
     }
 
     @Override
@@ -78,10 +85,10 @@ public class ClientDirectoryService implements ClientDirectory {
     }
 
     private ClientProfile toProfile(Client client) {
-        return toProfile(client, users.findById(client.userId()).orElse(null));
+        return toProfile(client, users.findById(client.userId()).orElse(null), OffsetDateTime.now(clock));
     }
 
-    private static ClientProfile toProfile(Client client, UserSummary user) {
+    private static ClientProfile toProfile(Client client, UserSummary user, OffsetDateTime now) {
         return new ClientProfile(
                 client.id(),
                 client.userId(),
@@ -95,6 +102,8 @@ public class ClientDirectoryService implements ClientDirectory {
                 client.passportNumber(),
                 PassportMasker.mask(client.passportNumber()),
                 client.documentsVerifiedAt(),
+                client.documentsChangedAt(),
+                client.documentsCurrent(now),
                 client.profileLockedAt());
     }
 }

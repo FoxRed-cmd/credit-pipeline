@@ -39,6 +39,10 @@ public class ProfileDocumentEntity {
     @Column(name = "size_bytes", nullable = false)
     private Integer sizeBytes;
 
+    /** SHA-256 содержимого; null у строк, загруженных до появления хеша (ADR 0024). */
+    @Column(name = "content_sha256", length = 64)
+    private String contentSha256;
+
     @Column(name = "storage_key", nullable = false, unique = true, length = 255)
     private String storageKey;
 
@@ -53,6 +57,7 @@ public class ProfileDocumentEntity {
             String fileName,
             String mimeType,
             Integer sizeBytes,
+            String contentSha256,
             String storageKey,
             OffsetDateTime uploadedAt) {
         this.userId = userId;
@@ -60,6 +65,7 @@ public class ProfileDocumentEntity {
         this.fileName = fileName;
         this.mimeType = mimeType;
         this.sizeBytes = sizeBytes;
+        this.contentSha256 = contentSha256;
         this.storageKey = storageKey;
         this.uploadedAt = uploadedAt;
     }
@@ -86,6 +92,10 @@ public class ProfileDocumentEntity {
 
     public Integer getSizeBytes() {
         return sizeBytes;
+    }
+
+    public String getContentSha256() {
+        return contentSha256;
     }
 
     public String getStorageKey() {

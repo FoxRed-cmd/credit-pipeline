@@ -122,8 +122,11 @@ public class OfficerReviewService implements RequestDocumentsUseCase, OfficerRev
                 decision.reason(),
                 now,
                 DecisionMode.MANUAL);
+        // Ручное решение — и одобрение, и отказ — означает, что человек посмотрел документы:
+        // набор получает отметку проверки (ADR 0024), профиль — постоянный замок (ADR 0022).
+        // Автоотказ сюда не попадает и не проверяет ничего.
+        clientDocuments.markVerified(saved.clientId(), now);
         if (decision.approved()) {
-            clientDocuments.markVerified(saved.clientId(), now);
             events.publishEvent(new ApplicationApprovedEvent(saved.id(), saved.clientId(), saved.number()));
             events.publishEvent(new ApplicationDecisionMadeEvent(
                     saved.id(), saved.clientId(), saved.number(), true, false, decision.reason()));
@@ -131,8 +134,6 @@ public class OfficerReviewService implements RequestDocumentsUseCase, OfficerRev
             events.publishEvent(new ApplicationDecisionMadeEvent(
                     saved.id(), saved.clientId(), saved.number(), false, false, decision.reason()));
         }
-        // Ручное решение — и одобрение, и отказ — означает, что человек посмотрел документы:
-        // профиль получает постоянный замок (ADR 0022). Автоотказ сюда не попадает.
         lockProfile(saved, decision);
     }
 

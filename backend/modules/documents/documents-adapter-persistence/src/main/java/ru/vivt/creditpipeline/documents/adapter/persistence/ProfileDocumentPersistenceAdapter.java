@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import ru.vivt.creditpipeline.documents.adapter.persistence.entity.ProfileDocumentEntity;
 import ru.vivt.creditpipeline.documents.adapter.persistence.mapper.ProfileDocumentPersistenceMapper;
 import ru.vivt.creditpipeline.documents.adapter.persistence.repository.ProfileDocumentJpaRepository;
+import ru.vivt.creditpipeline.documents.domain.model.DocumentType;
 import ru.vivt.creditpipeline.documents.domain.model.ProfileDocument;
 import ru.vivt.creditpipeline.documents.usecase.port.out.ProfileDocumentRepository;
 
@@ -45,6 +46,11 @@ class ProfileDocumentPersistenceAdapter implements ProfileDocumentRepository {
         return documents.findByUserIdAndIdIn(userId, ids).stream()
                 .map(mapper::toDomain)
                 .toList();
+    }
+
+    @Override
+    public boolean existsSameContent(long userId, DocumentType docType, String contentSha256) {
+        return documents.existsByUserIdAndDocTypeAndContentSha256(userId, docType, contentSha256);
     }
 
     @Override

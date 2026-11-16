@@ -2,7 +2,11 @@ package ru.vivt.creditpipeline.clients.usecase.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -21,7 +25,8 @@ class ClientDirectoryServiceTest {
 
     private final InMemoryClients clients = new InMemoryClients();
     private final RecordingUsers users = new RecordingUsers();
-    private final ClientDirectoryService directory = new ClientDirectoryService(clients, users);
+    private final ClientDirectoryService directory = new ClientDirectoryService(
+            clients, users, Clock.fixed(Instant.parse("2026-11-16T12:00:00Z"), ZoneOffset.UTC));
 
     @Test
     void batchLookupEnrichesEmailsWithOneUserQueryAndMasksPassports() {
@@ -67,7 +72,41 @@ class ClientDirectoryServiceTest {
         assertThat(directory.findClientIdByUserId(99L)).isEmpty();
     }
 
+    @Test
+    void documentsAreCurrentOnlyWhenVerifiedAfterTheLastChange() {
+        clients.put(client(
+                10L,
+                1L,
+                "Иванов",
+                "123456",
+                OffsetDateTime.parse("2026-11-01T10:00:00Z"),
+                OffsetDateTime.parse("2026-11-10T10:00:00Z")));
+        clients.put(client(
+                11L,
+                2L,
+                "Петров",
+                "654321",
+                OffsetDateTime.parse("2026-11-10T10:00:00Z"),
+                OffsetDateTime.parse("2026-11-01T10:00:00Z")));
+
+        Map<Long, ClientProfile> profiles = directory.findAllByIds(List.of(10L, 11L));
+
+        assertThat(profiles.get(10L).documentsCurrent()).isFalse();
+        assertThat(profiles.get(10L).documentsChangedAt()).isEqualTo(OffsetDateTime.parse("2026-11-10T10:00:00Z"));
+        assertThat(profiles.get(11L).documentsCurrent()).isTrue();
+    }
+
     private static Client client(long id, long userId, String lastName, String passportNumber) {
+        return client(id, userId, lastName, passportNumber, null, null);
+    }
+
+    private static Client client(
+            long id,
+            long userId,
+            String lastName,
+            String passportNumber,
+            OffsetDateTime verifiedAt,
+            OffsetDateTime changedAt) {
         return new Client(
                 id,
                 userId,
@@ -78,7 +117,8 @@ class ClientDirectoryServiceTest {
                 "+79990000000",
                 "1234",
                 passportNumber,
-                null,
+                verifiedAt,
+                changedAt,
                 null);
     }
 

@@ -35,6 +35,9 @@ model ApplicationListItemDto {
   @doc("Когда специалист проверил пакет документов клиента; null — пакет ещё не проверяли.")
   documentsVerifiedAt?: utcDateTime;
 
+  @doc("Документы актуальны: проверены, не менялись после проверки и не старше 12 месяцев.")
+  documentsCurrent: boolean;
+
   @doc("Способ последнего кредитного решения; null — решение ещё не принято.")
   decisionMode?: DecisionMode;
 
@@ -54,6 +57,12 @@ model ClientDto {
 
   @doc("Когда специалист проверил пакет документов; null — пакет ещё не проверяли.")
   documentsVerifiedAt?: utcDateTime;
+
+  @doc("Когда клиент менял набор документов после проверки; null — не менял.")
+  documentsChangedAt?: utcDateTime;
+
+  @doc("Документы актуальны: проверены, не менялись после проверки и не старше 12 месяцев.")
+  documentsCurrent: boolean;
 
   @doc("Когда профиль заблокирован после первого ручного решения; null — данные ещё можно менять.")
   profileLockedAt?: utcDateTime;

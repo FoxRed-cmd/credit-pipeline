@@ -200,15 +200,16 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
           : undefined))
       : undefined;
 
-  const documentsBadge = client.documentsVerifiedAt ? (
+  // Документы актуальны, если проверены, не менялись после проверки и не старше 12 месяцев.
+  const documentsBadge = client.documentsCurrent ? (
     <span className="badge badge--ok">
       <span className="badge__dot" aria-hidden="true" />
-      проверены {formatDate(client.documentsVerifiedAt)}
+      документы проверены {formatDate(client.documentsVerifiedAt)}
     </span>
   ) : (
     <span className="badge badge--warn">
       <span className="badge__dot" aria-hidden="true" />
-      не проверены
+      документы не проверены
     </span>
   );
 

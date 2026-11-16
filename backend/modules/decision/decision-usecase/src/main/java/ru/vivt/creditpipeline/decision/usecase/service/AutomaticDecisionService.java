@@ -42,7 +42,6 @@ import ru.vivt.creditpipeline.scoring.api.port.ScoringRunsView;
 public class AutomaticDecisionService implements ApplyAutomaticDecision {
 
     private static final int KNOWN_CLIENT_MONTHS = 12;
-    private static final int DOCUMENTS_VALID_MONTHS = 12;
 
     private final ApplicationScoringView applications;
     private final ScoringRunsView scoringRuns;
@@ -95,8 +94,8 @@ public class AutomaticDecisionService implements ApplyAutomaticDecision {
 
         OffsetDateTime now = OffsetDateTime.now(clock);
         boolean knownClient = applications.isKnownClient(application.clientId(), now.minusMonths(KNOWN_CLIENT_MONTHS));
-        boolean documentsCurrent = client.documentsVerifiedAt() != null
-                && !client.documentsVerifiedAt().isBefore(now.minusMonths(DOCUMENTS_VALID_MONTHS));
+        // Актуальность документов считает модуль клиентов: проверено, не менялось, не старше 12 месяцев.
+        boolean documentsCurrent = client.documentsCurrent();
         int ageAtMaturity = Period.between(
                         client.birthDate(), LocalDate.now(clock).plusMonths(application.termMonths()))
                 .getYears();
