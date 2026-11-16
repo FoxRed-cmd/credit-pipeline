@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ru.vivt.creditpipeline.accounts.api.model.CurrentUser;
 import ru.vivt.creditpipeline.accounts.api.model.Role;
 import ru.vivt.creditpipeline.accounts.api.port.CurrentUserQuery;
+import ru.vivt.creditpipeline.accounts.api.port.IdentityNameSync;
 import ru.vivt.creditpipeline.clients.domain.model.Client;
 import ru.vivt.creditpipeline.clients.usecase.command.UpdateClientProfileCommand;
 import ru.vivt.creditpipeline.clients.usecase.port.in.UpdateMyProfile;
@@ -21,12 +22,17 @@ public class UpdateMyProfileService implements UpdateMyProfile {
     private final CurrentUserQuery currentUserQuery;
     private final ClientRepository clients;
     private final ProfileRequestValidator validator;
+    private final IdentityNameSync identityNames;
 
     public UpdateMyProfileService(
-            CurrentUserQuery currentUserQuery, ClientRepository clients, ProfileRequestValidator validator) {
+            CurrentUserQuery currentUserQuery,
+            ClientRepository clients,
+            ProfileRequestValidator validator,
+            IdentityNameSync identityNames) {
         this.currentUserQuery = currentUserQuery;
         this.clients = clients;
         this.validator = validator;
+        this.identityNames = identityNames;
     }
 
     @Override
@@ -65,7 +71,10 @@ public class UpdateMyProfileService implements UpdateMyProfile {
                         normalized.phone(),
                         normalized.passportSeries(),
                         normalized.passportNumber());
-        return clients.save(candidate);
+        Client saved = clients.save(candidate);
+        // Keycloak догоняет имя профиля best-effort: сбой Admin API не отменяет сохранение.
+        identityNames.sync(account.keycloakId(), saved.firstName(), saved.lastName());
+        return saved;
     }
 
     private void assertPassportIsFree(UpdateClientProfileCommand command, Client current) {

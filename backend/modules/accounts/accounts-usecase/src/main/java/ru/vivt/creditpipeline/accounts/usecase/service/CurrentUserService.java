@@ -37,7 +37,14 @@ public class CurrentUserService implements CurrentUserQuery {
                 .orElseGet(() ->
                         users.insertIfAbsent(tokenUser.keycloakId(), tokenUser.email(), OffsetDateTime.now(clock)));
         String email = syncEmail(user, tokenUser.email());
-        return new CurrentUser(user.id(), email, tokenUser.role(), tokenUser.authenticatedAt());
+        return new CurrentUser(
+                user.id(),
+                tokenUser.keycloakId(),
+                email,
+                tokenUser.role(),
+                tokenUser.givenName(),
+                tokenUser.familyName(),
+                tokenUser.authenticatedAt());
     }
 
     /** Возвращает email, который в итоге записан в учётку. */

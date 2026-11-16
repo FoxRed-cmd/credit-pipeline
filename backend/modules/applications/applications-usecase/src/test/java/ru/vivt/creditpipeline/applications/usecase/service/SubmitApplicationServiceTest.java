@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,7 +52,8 @@ class SubmitApplicationServiceTest {
     private static final long CLIENT_ID = 10L;
     private static final long APPLICATION_ID = 100L;
 
-    private final CurrentUserQuery currentUserQuery = () -> new CurrentUser(USER_ID, EMAIL, Role.CLIENT, null);
+    private final CurrentUserQuery currentUserQuery =
+            () -> new CurrentUser(USER_ID, UUID.randomUUID(), EMAIL, Role.CLIENT, null, null, null);
     private final ClientProfile client = new ClientProfile(
             CLIENT_ID,
             USER_ID,

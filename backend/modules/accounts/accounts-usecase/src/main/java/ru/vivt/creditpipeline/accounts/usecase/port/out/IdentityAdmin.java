@@ -19,6 +19,9 @@ public interface IdentityAdmin {
 
     void setEnabled(UUID keycloakId, boolean enabled);
 
+    /** Обновляет {@code given_name}/{@code family_name}; остальные поля учётной записи не трогает. */
+    void updateNames(UUID keycloakId, String firstName, String lastName);
+
     /** Заменяет роль CLIENT/OFFICER/ADMIN, не трогая остальные realm-роли. */
     void assignRole(UUID keycloakId, Role role);
 }
