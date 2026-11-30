@@ -17,6 +17,12 @@ detect_compose() {
     exit 1
   fi
   COMPOSE+=(-p "$PROJECT_NAME")
+
+  # Том Keycloak удаляем напрямую: podman-compose не умеет `rm` контейнера.
+  case "${COMPOSE[0]}" in
+    docker) RUNTIME=docker ;;
+    *) RUNTIME=podman ;;
+  esac
 }
 
 detect_compose
@@ -112,7 +118,18 @@ up() {
   client3@example.com   CLIENT
 
 Остановить: ./run.sh down        Логи: ./run.sh logs
+Сбросить Keycloak: ./run.sh reset-keycloak
 EOF
+}
+
+# Возвращает Keycloak к seed-состоянию из realm-export.json. Том с данными удаляется,
+# поэтому зарегистрированные пользователи и смены почты пропадут.
+reset_keycloak() {
+  echo "Сбрасываю Keycloak: realm будет импортирован заново, локальные пользователи Keycloak"
+  echo "и смены почты пропадут. Профили и заявки в PostgreSQL останутся."
+  "${COMPOSE[@]}" down
+  "${RUNTIME}" volume rm -f "${PROJECT_NAME}_keycloak-data" >/dev/null 2>&1 || true
+  up
 }
 
 down() {
@@ -133,12 +150,13 @@ restart() {
 
 case "${1:-up}" in
   up) up ;;
+  reset-keycloak) reset_keycloak ;;
   down) shift; down "$@" ;;
   restart) shift; restart "$@" ;;
   logs) shift; logs "$@" ;;
   ps | status) status ;;
   *)
-    echo "Использование: ./run.sh [up|down|restart|logs|ps]" >&2
+    echo "Использование: ./run.sh [up|down|restart|logs|ps|reset-keycloak]" >&2
     exit 2
     ;;
 esac

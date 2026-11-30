@@ -1,0 +1,105 @@
+@startuml
+' Рисунок 3 — диаграмма классов: расчёты, решения и уведомления.
+!pragma layout smetana
+!include style.puml
+hide empty members
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam defaultFontSize 14
+
+package "scoring.domain.model" as scoring {
+  class ScoringProfile {
+    - amount : BigDecimal
+    - termMonths : int
+    - monthlyIncome : BigDecimal
+    - employmentType : EmploymentType
+    - birthDate : LocalDate
+  }
+
+  class BureauReport {
+    - overdueCount24Months : int
+    - currentDelinquency : boolean
+    - activeLoans : int
+    - existingMonthlyPayments : BigDecimal
+  }
+
+  class ScoringRun {
+    - score : int
+    - pdn : BigDecimal
+    - monthlyPayment : BigDecimal
+    - factors : ScoringFactors
+    - recommendation : String
+    - modelVersion : String
+  }
+}
+
+package "decision.domain.model" as decision {
+  class CreditDecision {
+    - decision : DecisionType
+    - reason : String
+    - approvedAmount : BigDecimal
+    - interestRate : BigDecimal
+    - mode : DecisionMode
+    - decidedBy : Long
+  }
+
+  class CreditContract {
+    - number : String
+    - amount : BigDecimal
+    - termMonths : int
+    - interestRate : BigDecimal
+    - monthlyPayment : BigDecimal
+    - signedAt : OffsetDateTime
+    + withSignature(signed) : CreditContract
+  }
+}
+
+package "notifications.domain.model" as notifications {
+  class Notification {
+    - userId : long
+    - applicationId : Long
+    - type : NotificationType
+    - subject : String
+    - readAt : OffsetDateTime
+    + isUnread() : boolean
+  }
+
+  class NotificationDelivery {
+    - channel : DeliveryChannel
+    - status : DeliveryStatus
+    - attempts : int
+    - nextAttemptAt : OffsetDateTime
+    + isRetryable() : boolean
+  }
+}
+
+package "audit.domain.model" as audit {
+  class AuditRecord {
+    - actorId : Long
+    - action : String
+    - entityType : String
+    - entityId : Long
+    - createdAt : OffsetDateTime
+  }
+}
+
+package "identity.domain.model" as identity {
+  class IdentityVerification {
+    - clientId : long
+    - applicationId : Long
+    - status : IdentityVerificationStatus
+    - attempts : int
+    - expiresAt : OffsetDateTime
+    - validUntil : OffsetDateTime
+    + isActive(now) : boolean
+  }
+}
+
+ScoringProfile ..> BureauReport
+ScoringRun ..> ScoringProfile
+ScoringRun ..> BureauReport
+CreditDecision "1" -- "1" ScoringRun
+CreditContract "1" -- "1" CreditDecision
+Notification "1" *-- "*" NotificationDelivery
+
+@enduml

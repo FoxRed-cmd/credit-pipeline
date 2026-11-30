@@ -37,6 +37,7 @@ application-local.yml
 logs/
 tmp/
 docs/~$*
+.~lock.*#
 *.tmp
 
 # Данные контейнеров, загрузки пользователей

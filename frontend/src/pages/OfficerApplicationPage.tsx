@@ -214,15 +214,17 @@ function Workplace({ application }: { application: ApplicationCardDto }) {
   );
 
   // Замок профиля и проверенность документов — независимые отметки (ADR 0022, 0024).
+  // В карточке специалиста замок показываем как подтверждение профиля: это отметка, что
+  // ФИО, дата рождения и паспорт проверены сотрудником, а не блокировка.
   const profileBadge = client.profileLockedAt ? (
-    <span className="badge badge--warn">
+    <span className="badge badge--ok">
       <span className="badge__dot" aria-hidden="true" />
-      профиль заблокирован {formatDate(client.profileLockedAt)}
+      профиль подтверждён {formatDate(client.profileLockedAt)}
     </span>
   ) : (
     <span className="badge badge--neutral">
       <span className="badge__dot" aria-hidden="true" />
-      не заблокирован
+      профиль не подтверждён
     </span>
   );
 

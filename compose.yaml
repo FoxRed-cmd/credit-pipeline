@@ -71,9 +71,12 @@ services:
     ports:
       - "8081:8080"
     volumes:
+      # Данные Keycloak (пользователи, пароли, смены почты) живут в томе, а не в слое
+      # контейнера: иначе любое пересоздание контейнера возвращает realm к seed-состоянию.
+      - keycloak-data:/opt/keycloak/data
       - ./infra/keycloak:/opt/keycloak/data/import:ro,z
       # Тема лежит отдельно от каталога импорта: Keycloak читает её в рантайме,
-      # а импорт realm — только при первом старте (ADR 0020).
+      # а импорт realm — только при первом старте с пустым томом (ADR 0020).
       - ./infra/keycloak/themes/credit-pipeline:/opt/keycloak/themes/credit-pipeline:ro,z
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000'"]
@@ -189,3 +192,4 @@ services:
 volumes:
   postgres-data:
   minio-data:
+  keycloak-data:

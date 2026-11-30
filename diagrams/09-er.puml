@@ -1,0 +1,144 @@
+@startuml
+' Рисунок 17 — схема данных кредитного конвейера (ядро).
+!pragma layout smetana
+!include style.puml
+hide empty members
+skinparam defaultFontSize 13
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #2E75B6
+  FontColor #17365D
+}
+
+entity "accounts.users" as users {
+  * id : bigserial <<PK>>
+  --
+  * keycloak_id : uuid
+  * email : varchar(255)
+}
+
+entity "clients.clients" as clients {
+  * id : bigserial <<PK>>
+  --
+  * user_id : bigint
+  * last_name : varchar(100)
+  * phone : varchar(20)
+  * passport_series : char(4)
+  * passport_number : char(6)
+  documents_verified_at : timestamptz
+  profile_locked_at : timestamptz
+}
+
+entity "applications.credit_applications" as applications {
+  * id : bigserial <<PK>>
+  --
+  * number : varchar(20)
+  * client_id : bigint
+  * amount : numeric(14,2)
+  * term_months : smallint
+  * status : varchar(24)
+  current_score : smallint
+  current_pdn : numeric(5,2)
+  approval_expires_at : timestamptz
+  decision_mode : varchar(8)
+}
+
+entity "applications.borrower_profiles" as profiles {
+  * id : bigserial <<PK>>
+  --
+  * application_id : bigint
+  * monthly_income : numeric(12,2)
+  * employment_type : varchar(24)
+  * employment_start_date : date
+  * existing_monthly_payments : numeric(12,2)
+}
+
+entity "applications.application_status_history" as history {
+  * id : bigserial <<PK>>
+  --
+  * application_id : bigint
+  from_status : varchar(24)
+  * to_status : varchar(24)
+  * event : varchar(32)
+  changed_by_user_id : bigint
+  * changed_at : timestamptz
+}
+
+entity "documents.application_documents" as documents {
+  * id : bigserial <<PK>>
+  --
+  * application_id : bigint
+  * doc_type : varchar(24)
+  * file_name : varchar(255)
+  * mime_type : varchar(100)
+  * storage_key : varchar(255)
+  * uploaded_at : timestamptz
+}
+
+entity "scoring.scoring_runs" as scoring_runs {
+  * id : bigserial <<PK>>
+  --
+  * application_id : bigint
+  * score : smallint
+  * pdn : numeric(5,2)
+  * monthly_payment : numeric(12,2)
+  factor_credit_history : numeric(4,3)
+  model_version : varchar(16)
+}
+
+entity "decision.credit_decisions" as decisions {
+  * id : bigserial <<PK>>
+  --
+  * application_id : bigint
+  * decision : varchar(16)
+  reason : text
+  approved_amount : numeric(14,2)
+  * mode : varchar(8)
+  * created_at : timestamptz
+}
+
+entity "decision.credit_contracts" as contracts {
+  * id : bigserial <<PK>>
+  --
+  * application_id : bigint
+  * decision_id : bigint
+  * number : varchar(20)
+  * amount : numeric(14,2)
+  * interest_rate : numeric(5,2)
+  * monthly_payment : numeric(12,2)
+  signed_at : timestamptz
+}
+
+entity "notifications.notifications" as notifications {
+  * id : bigserial <<PK>>
+  --
+  * user_id : bigint
+  application_id : bigint
+  * type : varchar(24)
+  * subject : varchar(255)
+  read_at : timestamptz
+}
+
+entity "identity_verification.identity_verifications" as identity {
+  * id : bigserial <<PK>>
+  --
+  * client_id : bigint
+  application_id : bigint
+  * status : varchar(16)
+  * attempts : smallint
+  * expires_at : timestamptz
+  valid_until : timestamptz
+}
+
+users ||..o{ clients : "1 — 0..1"
+clients ||..o{ applications : "1 — 0..N"
+applications ||--|| profiles : "1 — 1"
+applications ||--o{ history : "1 — 0..N"
+applications ||..o{ documents : "1 — 0..N"
+applications ||..o{ scoring_runs : "1 — 0..N"
+applications ||..o{ decisions : "1 — 0..N"
+decisions ||..|| contracts : "1 — 1"
+applications ||..o{ notifications : "0..1 — 0..N"
+clients ||..o{ identity : "1 — 0..N"
+
+@enduml

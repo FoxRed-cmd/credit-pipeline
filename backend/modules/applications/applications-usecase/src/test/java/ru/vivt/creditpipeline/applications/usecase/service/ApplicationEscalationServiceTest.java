@@ -196,7 +196,7 @@ class ApplicationEscalationServiceTest {
         }
 
         @Override
-        public boolean hasIssuedSince(long clientId, OffsetDateTime since) {
+        public boolean hasIssuedOrApprovedSince(long clientId, OffsetDateTime since) {
             throw new AssertionError("Известность клиента в этом сценарии не проверяется");
         }
     }

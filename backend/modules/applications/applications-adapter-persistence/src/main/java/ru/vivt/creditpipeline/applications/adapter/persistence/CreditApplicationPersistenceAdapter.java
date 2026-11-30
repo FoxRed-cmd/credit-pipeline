@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import ru.vivt.creditpipeline.applications.adapter.persistence.entity.CreditApplicationEntity;
 import ru.vivt.creditpipeline.applications.adapter.persistence.mapper.CreditApplicationPersistenceMapper;
 import ru.vivt.creditpipeline.applications.adapter.persistence.repository.CreditApplicationJpaRepository;
+import ru.vivt.creditpipeline.applications.adapter.persistence.repository.StatusHistoryJpaRepository;
 import ru.vivt.creditpipeline.applications.domain.model.ApplicationStatus;
 import ru.vivt.creditpipeline.applications.domain.model.CreditApplication;
 import ru.vivt.creditpipeline.applications.usecase.port.out.ApplicationRows;
@@ -28,12 +29,20 @@ class CreditApplicationPersistenceAdapter implements CreditApplicationRepository
     private static final List<ApplicationStatus> EXCEPTIONS =
             List.of(ApplicationStatus.UNDER_REVIEW, ApplicationStatus.NEEDS_DOCUMENTS);
 
+    /** Статусы, после которых клиент считается известным (ADR 0025). */
+    private static final List<ApplicationStatus> KNOWN_CLIENT_STATUSES =
+            List.of(ApplicationStatus.ISSUED, ApplicationStatus.APPROVED);
+
     private final CreditApplicationJpaRepository repository;
+    private final StatusHistoryJpaRepository history;
     private final CreditApplicationPersistenceMapper mapper;
 
     CreditApplicationPersistenceAdapter(
-            CreditApplicationJpaRepository repository, CreditApplicationPersistenceMapper mapper) {
+            CreditApplicationJpaRepository repository,
+            StatusHistoryJpaRepository history,
+            CreditApplicationPersistenceMapper mapper) {
         this.repository = repository;
+        this.history = history;
         this.mapper = mapper;
     }
 
@@ -79,10 +88,19 @@ class CreditApplicationPersistenceAdapter implements CreditApplicationRepository
         return mapper.toDomain(repository.saveAndFlush(entity));
     }
 
+    /**
+     * Возвращает истину, если у клиента была выдача или одобрение за период. Текущие статусы
+     * покрывают действующие заявки: у {@code ISSUED}/{@code APPROVED} после перехода нет
+     * других записей, поэтому {@code updated_at} — это время перехода. История нужна для
+     * одобренных заявок, которые клиент затем отклонил или которые истекли: после перехода
+     * в {@code CANCELLED}/{@code EXPIRED} сам статус уже не говорит об одобрении.
+     */
     @Override
-    public boolean hasIssuedSince(long clientId, OffsetDateTime since) {
-        return repository.existsByClientIdAndStatusAndUpdatedAtGreaterThanEqual(
-                clientId, ApplicationStatus.ISSUED, since);
+    public boolean hasIssuedOrApprovedSince(long clientId, OffsetDateTime since) {
+        return repository.existsByClientIdAndStatusInAndUpdatedAtGreaterThanEqual(
+                        clientId, KNOWN_CLIENT_STATUSES, since)
+                || history.existsByApplicationClientIdAndToStatusInAndChangedAtGreaterThanEqual(
+                        clientId, KNOWN_CLIENT_STATUSES, since);
     }
 
     @Override

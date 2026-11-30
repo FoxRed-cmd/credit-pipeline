@@ -17,3 +17,8 @@
 ## Комментарии
 
 Изменение поведения и мотивация — ADR [0019](../../../docs/adr/0019-auto-approval-limits.md).
+
+- 2026-11-16: пункт про `ISSUED` уточнён — известный клиент теперь `ISSUED` или `APPROVED`
+  за 12 месяцев, включая одобренные, которые затем перешли в `CANCELLED`/`EXPIRED`
+  (тикет [29](29-known-client-approved-offer.md), ADR
+  [0025](../../../docs/adr/0025-known-client-includes-approved.md)).
