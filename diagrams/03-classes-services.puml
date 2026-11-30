@@ -1,0 +1,85 @@
+@startuml
+' Рисунок 4 — диаграмма классов: сервисный слой и порты.
+!pragma layout smetana
+!include style.puml
+left to right direction
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam defaultFontSize 14
+
+package "applications" as appServices {
+  class SubmitApplicationService {
+    + submit(id) : CreditApplication
+  }
+
+  class SignContractService {
+    + sign(id) : ContractSummary
+  }
+
+
+  class ApplicationTransitions {
+    + {static} byUser(from, event, role) : Optional
+    + {static} bySystem(from, event) : Optional
+  }
+}
+
+package "documents" as documents {
+  class CheckDocumentPackageService {
+    + check(id) : DocumentCheckResult
+  }
+}
+
+package "scoring" as scoring {
+  class RunScoringService {
+    + run(id) : ScoringStepResult
+  }
+
+  class ScoringCalculator {
+    + calculate(profile, bureau, asOf, rate) : ScoringResult
+    + monthlyPayment(amount, term, rate) : BigDecimal
+    + debtLoad(profile, bureau, payment) : BigDecimal
+  }
+}
+
+package "decision" as decision {
+  class AutomaticDecisionService {
+    + apply(id) : DecisionResult
+  }
+
+  class ManualDecisionService {
+    + decide(id, request) : DecisionSummary
+  }
+
+  class EnsureContractService {
+    + ensure(id) : ContractSummary
+  }
+}
+
+package "ports" as ports {
+  interface CreditBureauClient {
+    + fetchReport(client) : BureauReport
+  }
+
+  interface ApplicationDocumentFlow {
+    + startDocumentCheck(id) : void
+  }
+
+  interface IdentityVerificationQuery {
+    + hasValidVerification(id, now) : boolean
+  }
+
+  interface ContractSigning {
+    + markSigned(id, at) : ContractSummary
+  }
+}
+
+SubmitApplicationService ..> ApplicationTransitions : проверяет переход
+CheckDocumentPackageService ..> ApplicationDocumentFlow : меняет статус
+RunScoringService ..> CreditBureauClient : запрашивает историю
+RunScoringService ..> ScoringCalculator : считает балл и ПДН
+ManualDecisionService ..> EnsureContractService : формирует договор
+AutomaticDecisionService ..> EnsureContractService : одобрение
+SignContractService ..> IdentityVerificationQuery : проверяет подтверждение
+SignContractService ..> ContractSigning : фиксирует подпись
+
+@enduml

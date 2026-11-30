@@ -1,39 +1,35 @@
 @startuml
-' Рисунок 5.1 — подача и автоматическое прохождение заявки.
+' Рисунок 10 — подача заявки.
 !include style.puml
 autonumber
 
 participant "ApplicationsApi" as Api
-participant "CreditApplicationService" as App
-participant "AutoDecisionPolicy" as Policy
-participant "ScoringService" as Scoring
+participant "SubmitApplicationService" as Submit
+participant "ApplicationTransitions" as Transitions
+participant "StatusHistoryRepository" as History
 
 [-> Api : submit(id)
 activate Api
-Api -> App : submit(id)
-activate App
-App -> App : registerApplication(...)
-App -> Scoring : calculateScore(profile)
-activate Scoring
-Scoring --> App : score: int
-deactivate Scoring
-App -> Scoring : calculateDebtLoad(income, obligations, amount, termMonths)
-activate Scoring
-Scoring --> App : pdn: BigDecimal
-deactivate Scoring
-App -> Policy : decide(application, scoring, clientDocumentsVerifiedAt)
-activate Policy
-Policy --> App : outcome: ApplicationEvent
-deactivate Policy
-App -> App : applyTransition(AUTO_APPROVED)
-App --> Api : dto: ApplicationDto
-deactivate App
-[<-- Api : 201 Created, dto
+Api -> Submit : submit(id)
+activate Submit
+Submit -> Transitions : byUser(DRAFT, SUBMIT, CLIENT)
+activate Transitions
+Transitions --> Submit : SUBMITTED: ApplicationStatus
+deactivate Transitions
+Submit -> History : append(StatusHistory)
+activate History
+History --> Submit : entry: StatusHistory
+deactivate History
+Submit --> Api : application: CreditApplication
+deactivate Submit
+[<-- Api : 202 Accepted, карточка заявки
 deactivate Api
 
-note over App
-  notifyClient(...) вызывает слушатель события
-  после applyTransition(...) — вне четырёх объектов.
+note over Submit
+  Проверяются профиль клиента, анкета
+  и полный пакет документов; событие
+  ApplicationSubmittedEvent уходит в outbox
+  команд воркфлоу.
 end note
 
 @enduml

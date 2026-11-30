@@ -1,36 +1,35 @@
 @startuml
-' Рисунок 5.3 — пересчёт скоринга специалистом.
+' Рисунок 12 — расчёт скорингового балла.
 !include style.puml
 autonumber
 
-participant "ApplicationsApi" as Api
-participant "ScoringService" as Scoring
+participant "ApplicationWorkflow" as Workflow
+participant "RunScoringService" as Scoring
 participant "CreditBureauClient" as Bureau
-participant "ScoringRunRepository" as Repo
+participant "ScoringCalculator" as Calculator
 
-[-> Api : rerunScoring(id)
-activate Api
-Api -> Scoring : rerunScoring(id)
+[-> Workflow : runScoring(id)
+activate Workflow
+Workflow -> Scoring : run(id)
 activate Scoring
 Scoring -> Bureau : fetchReport(client)
 activate Bureau
 Bureau --> Scoring : report: BureauReport
 deactivate Bureau
-Scoring -> Scoring : calculateScore(profile, report)
-Scoring -> Scoring : calculateDebtLoad(income, obligations, amount, termMonths)
-Scoring -> Repo : save(run)
-activate Repo
-Repo --> Scoring : runId: UUID
-deactivate Repo
-Scoring -> Scoring : referOrDecide(...)
-Scoring --> Api : outcome: ApplicationEvent
+Scoring -> Calculator : calculate(profile, report, asOf, rate)
+activate Calculator
+Calculator --> Scoring : result: ScoringResult
+deactivate Calculator
+Scoring -> Scoring : save(ScoringRun)
+Scoring --> Workflow : stepResult: ScoringStepResult
 deactivate Scoring
-[<-- Api : 200 OK, outcome
-deactivate Api
+[<-- Workflow : SCORED / NOT_APPLICABLE / ALREADY_CALCULATED
+deactivate Workflow
 
 note over Scoring
-  notifyClient(...) вызывает слушатель события
-  после referOrDecide(...) — вне диаграммы.
+  Внутри calculate выполняется поиск
+  неподвижной точки «ставка → платёж →
+  ПДН → балл» (не более 20 итераций).
 end note
 
 @enduml

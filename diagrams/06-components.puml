@@ -1,117 +1,57 @@
 @startuml
-' Дополнительная диаграмма — компоненты Maven-агрегатора (ADR 0017).
+' Рисунок 14 — компонентная диаграмма Maven-модулей.
 !pragma layout smetana
 !include style.puml
+hide empty members
 skinparam componentStyle rectangle
-left to right direction
+skinparam defaultFontSize 14
 
-package "backend/pom.xml — агрегатор" {
-  [app] as app
-  [contract] as contract
-  [shared-kernel] as shared
+package "backend/pom.xml — агрегатор" as backend {
+  component "app\nSpring Boot, security,\nFlyway, OpenAPI" as app
+  component "contract\nсгенерированные\nинтерфейсы и DTO" as contract
+  component "shared-kernel\nMoney, ошибки\nвалидации" as kernel
 
-  package "modules/accounts" {
-    [accounts-api] as accountsApi
-    [accounts-domain] as accountsDomain
-    [accounts-usecase] as accountsUsecase
-    [accounts-adapter-web] as accountsWeb
-    [accounts-adapter-security] as accountsSecurity
-    [accounts-adapter-persistence] as accountsPersistence
-  }
-
-  package "modules/clients" {
-    [clients-api] as clientsApi
-    [clients-domain] as clientsDomain
-    [clients-usecase] as clientsUsecase
-    [clients-adapter-web] as clientsWeb
-    [clients-adapter-persistence] as clientsPersistence
-  }
-
-  package "modules/applications" {
-    [applications-api] as applicationsApi
-    [applications-domain] as applicationsDomain
-    [applications-usecase] as applicationsUsecase
-    [applications-adapter-web] as applicationsWeb
-    [applications-adapter-persistence] as applicationsPersistence
-  }
-
-  package "modules/documents" {
-    [documents-api] as documentsApi
-    [documents-domain] as documentsDomain
-    [documents-usecase] as documentsUsecase
-    [documents-adapter-web] as documentsWeb
-    [documents-adapter-persistence] as documentsPersistence
-    [documents-adapter-storage] as documentsStorage
-    [documents-adapter-event] as documentsEvent
-  }
-
-  package "modules/notifications" {
-    [notifications-domain] as notificationsDomain
-    [notifications-usecase] as notificationsUsecase
-    [notifications-adapter-web] as notificationsWeb
-    [notifications-adapter-persistence] as notificationsPersistence
-    [notifications-adapter-event] as notificationsEvent
+  package "modules" as modules {
+    component "accounts" as accounts
+    component "clients" as clients
+    component "applications" as applications
+    component "documents" as documents
+    component "notifications" as notifications
+    component "scoring" as scoring
+    component "decision" as decision
+    component "audit" as audit
+    component "identity-\nverification" as identity
+    component "pipeline\nоркестрация Temporal" as pipeline
   }
 }
 
-app --> accountsWeb
-app --> accountsSecurity
-app --> accountsPersistence
-app --> clientsWeb
-app --> clientsPersistence
-app --> applicationsWeb
-app --> applicationsPersistence
-app --> documentsWeb
-app --> documentsPersistence
-app --> documentsStorage
-app --> documentsEvent
-app --> notificationsPersistence
-app --> notificationsEvent
-app --> notificationsWeb
 app --> contract
+app --> accounts
+app --> clients
+app --> applications
+app --> documents
+app --> notifications
+app --> scoring
+app --> decision
+app --> audit
+app --> identity
+app --> pipeline
+accounts --> kernel
+clients --> kernel
+applications --> kernel
+documents --> kernel
+notifications --> kernel
+scoring --> kernel
+decision --> kernel
+audit --> kernel
+identity --> kernel
+pipeline --> kernel
 
-accountsWeb --> accountsUsecase
-accountsWeb --> clientsApi
-accountsSecurity --> accountsUsecase
-accountsPersistence --> accountsUsecase
-accountsUsecase --> accountsDomain
-accountsUsecase --> accountsApi
-
-clientsWeb --> clientsUsecase
-clientsWeb --> accountsApi
-clientsPersistence --> clientsUsecase
-clientsUsecase --> clientsDomain
-clientsUsecase --> clientsApi
-clientsUsecase --> accountsApi
-
-applicationsWeb --> applicationsUsecase
-applicationsWeb --> clientsApi
-applicationsPersistence --> applicationsUsecase
-applicationsUsecase --> applicationsDomain
-applicationsUsecase --> applicationsApi
-applicationsUsecase --> accountsApi
-applicationsUsecase --> clientsApi
-
-documentsWeb --> documentsUsecase
-documentsPersistence --> documentsUsecase
-documentsStorage --> documentsUsecase
-documentsEvent --> documentsUsecase
-documentsUsecase --> documentsDomain
-documentsUsecase --> documentsApi
-documentsUsecase --> applicationsApi
-
-notificationsPersistence --> notificationsUsecase
-notificationsEvent --> notificationsUsecase
-notificationsWeb --> notificationsUsecase
-notificationsUsecase --> notificationsDomain
-notificationsEvent --> applicationsApi
-notificationsEvent --> clientsApi
-notificationsEvent --> accountsApi
-notificationsWeb --> applicationsApi
-notificationsWeb --> accountsApi
-
-accountsDomain --> shared
-clientsDomain --> shared
-applicationsDomain --> shared
+note bottom of modules
+  У каждого модуля свои Maven-сабмодули:
+  api, domain, usecase, adapter-web,
+  adapter-persistence и адаптеры интеграций.
+  Межмодульные вызовы идут только через *-api.
+end note
 
 @enduml

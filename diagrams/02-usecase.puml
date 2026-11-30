@@ -1,8 +1,10 @@
 @startuml
-' Рисунок 2.1 — диаграмма вариантов использования.
+' Рисунок 1 — диаграмма вариантов использования.
+!pragma layout smetana
 !include style.puml
 left to right direction
 skinparam packageStyle rectangle
+skinparam defaultFontSize 14
 
 actor "Клиент" as Client
 actor "Сотрудник банка" as Employee
@@ -13,27 +15,35 @@ actor "Бюро кредитных\nисторий" as Bureau
 
 Employee <|-- Officer
 
-usecase "1. Войти в систему" as UC1
-usecase "2. Заполнить профиль клиента" as UC2
-usecase "3. Заполнить анкету заёмщика" as UC3
-usecase "4. Подать кредитную заявку" as UC4
-usecase "5. Загрузить документы" as UC5
-usecase "6. Подписать договор" as UC6
-usecase "7. Просмотреть статус заявки" as UC7
-usecase "8. Просмотреть уведомления" as UC8
-usecase "9. Проверить комплектность документов" as UC9
-usecase "10. Запросить дополнительные документы" as UC10
-usecase "11. Рассчитать скоринг и ПДН" as UC11
-usecase "12. Применить правила кредитной политики" as UC12
-usecase "13. Запросить кредитную историю" as UC13
-usecase "14. Вынести кредитное решение" as UC14
-usecase "15. Сформировать договор" as UC15
-usecase "16. Подтвердить выдачу кредита" as UC16
-usecase "17. Администрировать пользователей" as UC17
-usecase "18. Просмотреть журнал аудита" as UC18
-usecase "19. Подтвердить личность перед подписанием" as UC19
+rectangle "Клиентские сценарии" as clientBlock {
+  usecase "1. Войти в систему" as UC1
+  usecase "2. Заполнить профиль клиента" as UC2
+  usecase "3. Заполнить анкету заёмщика" as UC3
+  usecase "4. Подать кредитную заявку" as UC4
+  usecase "5. Загрузить документы" as UC5
+  usecase "6. Подписать договор" as UC6
+  usecase "7. Просмотреть статус заявки" as UC7
+  usecase "8. Просмотреть уведомления" as UC8
+  usecase "19. Подтвердить личность\nперед подписанием" as UC19
+}
 
-' --- Ассоциации «актёр — вариант использования» ---
+rectangle "Конвейер и кредитная политика" as pipelineBlock {
+  usecase "9. Проверить комплектность\nдокументов" as UC9
+  usecase "10. Запросить дополнительные\nдокументы" as UC10
+  usecase "11. Рассчитать скоринг и ПДН" as UC11
+  usecase "12. Применить правила\nкредитной политики" as UC12
+  usecase "13. Запросить кредитную историю" as UC13
+  usecase "14. Вынести кредитное решение" as UC14
+  usecase "15. Сформировать договор" as UC15
+  usecase "16. Подтвердить выдачу кредита" as UC16
+}
+
+rectangle "Администрирование" as adminBlock {
+  usecase "17. Администрировать\nпользователей" as UC17
+  usecase "18. Просмотреть журнал аудита" as UC18
+}
+
+' --- Ассоциации ---
 Client --- UC1
 Client --- UC2
 Client --- UC3
@@ -76,11 +86,5 @@ UC14 .[#C55A11].> UC12 : <<include>>
 UC10 .[#548235].> UC9 : <<extend>>\n[пакет неполный]
 UC6 .[#548235].> UC15 : <<extend>>\n[клиент отложил подписание]
 
-legend right
-  Ассоциация — сплошная линия
-  Включение — пунктир с <<include>>
-  Расширение — пунктир с <<extend>>
-  Обобщение — сплошная линия со стрелкой
-endlegend
 
 @enduml

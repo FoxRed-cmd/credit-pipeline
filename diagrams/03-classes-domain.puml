@@ -1,0 +1,96 @@
+@startuml
+' Рисунок 2 — диаграмма классов: заявка, клиент и документы.
+!pragma layout smetana
+!include style.puml
+left to right direction
+hide empty members
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam defaultFontSize 14
+
+package "accounts.domain.model" as accounts {
+  class User {
+    - id : Long
+    - keycloakId : UUID
+    - email : String
+  }
+
+  class Employee {
+    - lastName : String
+    - firstName : String
+    - position : String
+    + fullName() : String
+  }
+}
+
+package "clients.domain.model" as clients {
+  class Client {
+    - userId : Long
+    - lastName : String
+    - firstName : String
+    - birthDate : LocalDate
+    - phone : String
+    - passportSeries : String
+    - passportNumber : String
+    - profileLockedAt : OffsetDateTime
+    + documentsCurrent(now : OffsetDateTime) : boolean
+  }
+}
+
+package "applications.domain.model" as applications {
+  class CreditApplication {
+    - number : String
+    - clientId : Long
+    - amount : BigDecimal
+    - termMonths : Integer
+    - status : ApplicationStatus
+    - currentScore : Integer
+    - currentPdn : BigDecimal
+    - approvalExpiresAt : OffsetDateTime
+    + withStatus(target, now) : CreditApplication
+    + approvalExpired(at : OffsetDateTime) : boolean
+  }
+
+  class BorrowerProfile {
+    - monthlyIncome : BigDecimal
+    - incomeConfirmation : IncomeConfirmation
+    - employmentType : EmploymentType
+    - employmentStartDate : LocalDate
+    - existingMonthlyPayments : BigDecimal
+  }
+
+  class StatusHistory {
+    - from : ApplicationStatus
+    - to : ApplicationStatus
+    - event : String
+    - changedByUserId : Long
+    - changedAt : OffsetDateTime
+  }
+}
+
+package "documents.domain.model" as documents {
+  class Document {
+    - docType : DocumentType
+    - fileName : String
+    - mimeType : String
+    - sizeBytes : long
+    - uploadedAt : OffsetDateTime
+  }
+
+  class ProfileDocument {
+    - docType : DocumentType
+    - fileName : String
+    - contentSha256 : String
+    - uploadedAt : OffsetDateTime
+  }
+}
+
+User "1" -- "0..1" Client : учётная запись
+User "1" -- "0..1" Employee : учётная запись
+Client "1" -- "*" CreditApplication : подаёт
+User "1" -- "*" ProfileDocument : владеет
+CreditApplication "1" *-- "1" BorrowerProfile : содержит
+CreditApplication "1" *-- "*" StatusHistory : фиксирует
+CreditApplication "1" -- "*" Document : прикладывает
+
+@enduml

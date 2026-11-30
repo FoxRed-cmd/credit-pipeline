@@ -1,0 +1,39 @@
+@startuml
+' Рисунок 16 — схема развёртывания демонстрационного стенда.
+!pragma layout smetana
+!include style.puml
+skinparam componentStyle rectangle
+skinparam defaultFontSize 14
+
+node "Рабочая станция" as ws {
+  component "Браузер\nReact 19 SPA" as browser
+}
+
+node "frontend (nginx / Vite)\n:5173" as frontend {
+  component "Статическая сборка SPA\nпрокси /api и /ws" as spa
+}
+
+node "backend (Spring Boot)\n:8080" as backend {
+  component "REST API\nSpring Security" as api
+  component "Temporal worker" as worker
+}
+
+node "PostgreSQL 16\n:5432" as db
+node "Keycloak 26\n:8081" as keycloak
+node "MinIO\n:9000 / :9001" as minio
+node "Temporal\n:7233 / UI :8082" as temporal
+node "Mailpit\nSMTP :1025 / UI :8025" as mailpit
+node "SMS-шлюз (мок)" as sms
+
+browser --> spa : HTTPS
+spa --> api : /api, /ws
+api --> db : JDBC
+api --> keycloak : OIDC, JWK
+api --> minio : S3 API
+api --> temporal : gRPC
+worker --> temporal : gRPC
+api --> mailpit : SMTP
+api --> sms : HTTP (мок)
+browser --> keycloak : вход, PKCE
+
+@enduml

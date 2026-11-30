@@ -1,40 +1,39 @@
 @startuml
-' Рисунок 5.2 — проверка документов и запрос дополнительных.
+' Рисунок 11 — проверка комплектности документов.
 !include style.puml
 autonumber
 
-participant "ApplicationsApi" as Api
-participant "DocumentService" as Doc
-participant "DocumentStorage\n(порт MinIO)" as Store
+participant "ApplicationWorkflow" as Workflow
+participant "CheckDocumentPackageService" as Check
+participant "ApplicationDocumentFlow" as Flow
 participant "NotificationService" as Notify
 
-[-> Api : upload(file, type)
-activate Api
-Api -> Doc : upload(file, type)
-activate Doc
-Doc -> Doc : validateMimeAndSize(file, type)
-Doc -> Store : store(key)
-activate Store
-Store --> Doc : document: ApplicationDocument
-deactivate Store
-Doc --> Api : document: ApplicationDocument
-deactivate Doc
-
-Api -> Doc : completePackage(applicationId)
-activate Doc
-Doc -> Doc : validatePackage(application)
-Doc --> Api : packageStatus: INCOMPLETE
-deactivate Doc
-
-Api -> Doc : requestDocuments(application, missingTypes)
-activate Doc
-Doc -> Notify : notifyClient(client, template, payload)
+[-> Workflow : checkDocumentPackage(id)
+activate Workflow
+Workflow -> Check : check(id)
+activate Check
+Check -> Flow : startDocumentCheck(id)
+activate Flow
+Flow --> Check : статус DOCUMENT_CHECK
+deactivate Flow
+Check -> Check : missingTypes(id)
+Check -> Flow : finishDocumentCheck(id, missing)
+activate Flow
+Flow --> Check : NEEDS_DOCUMENTS / SCORING
+deactivate Flow
+Check -> Notify : create(DOCUMENTS_REQUESTED)
 activate Notify
-Notify --> Doc : notificationId: UUID
+Notify --> Check : notification: Notification
 deactivate Notify
-Doc --> Api : status: NEEDS_DOCUMENTS
-deactivate Doc
-[<-- Api : 202 Accepted
-deactivate Api
+Check --> Workflow : result: DocumentCheckResult
+deactivate Check
+[<-- Workflow : COMPLETE / NEEDS_DOCUMENTS
+deactivate Workflow
+
+note over Check
+  Шаг идемпотентен по статусу: повтор после
+  коммита возвращает текущее состояние,
+  а не делает второй переход.
+end note
 
 @enduml
